@@ -1,79 +1,141 @@
 "use client";
 
 import Link from "next/link";
-import { UserPlus, Globe, Search, ShoppingBag, Plus, Grid2X2 } from "lucide-react";
+import { UserPlus, Globe, Search, ShoppingBag, Plus, Grid2X2, X, Minus } from "lucide-react";
 import { useCart } from "../../CartContext";
+import { useState } from "react";
+
+interface Portion {
+  name: string;
+  price: number;
+}
+
+interface MenuItem {
+  id: number;
+  title: string;
+  description: string;
+  category: string;
+  portions: Portion[];
+  image: string;
+}
+
+const ALL_ITEMS: MenuItem[] = [
+  {
+    id: 1,
+    title: "Chicken Cheese Kottu",
+    description: "Roasted chicken, melted cheese, vegetables, and chopped roti mixed with Sri Lankan spices. A classic favorite with a cheesy twist.",
+    category: "Kottu & Roti",
+    portions: [
+      { name: "Regular", price: 1200.00 },
+      { name: "Large", price: 1600.00 }
+    ],
+    image: "https://images.unsplash.com/photo-1634789505298-6cecb52b31a8?q=80&w=600&auto=format&fit=crop"
+  },
+  {
+    id: 2,
+    title: "Seafood Fried Rice",
+    description: "Basmati rice stir-fried with fresh prawns, cuttlefish, egg, and fresh vegetables seasoned with soy and chili.",
+    category: "Signature Dishes",
+    portions: [
+      { name: "Regular", price: 1500.00 },
+      { name: "Family Pack", price: 2800.00 }
+    ],
+    image: "https://images.unsplash.com/photo-1603133872878-f1f510200840?q=80&w=600&auto=format&fit=crop"
+  },
+  {
+    id: 3,
+    title: "Rice and Curry (Chicken)",
+    description: "Authentic Sri Lankan meal with red or white rice served with spicy chicken curry, creamy dhal, mallum, and crispy papadam.",
+    category: "Rice & Curry",
+    portions: [
+      { name: "Standard", price: 850.00 }
+    ],
+    image: "https://images.unsplash.com/photo-1596797038530-2c107229654b?q=80&w=600&auto=format&fit=crop"
+  }
+];
+
+const CATEGORIES = ["All", "Signature Dishes", "Rice & Curry", "Kottu & Roti"];
 
 export default function MenuPage() {
   const { addToCart, cart } = useCart();
   const cartItemCount = cart.reduce((total, item) => total + item.quantity, 0);
 
-  const menuItems = [
-    {
-      id: 1,
-      title: "Chicken Cheese Kottu",
-      description: "Roasted chicken, melted cheese, vegetables, and chopped roti mixed with Sri Lankan spices...",
-      price: "1200.00",
-      rating: "4.8",
-      reviews: "150+",
-      image: "https://images.unsplash.com/photo-1634789505298-6cecb52b31a8?q=80&w=200&auto=format&fit=crop"
-    },
-    {
-      id: 2,
-      title: "Seafood Fried Rice",
-      description: "Basmati rice stir-fried with prawns, cuttlefish, egg, and fresh vegetables...",
-      price: "1500.00",
-      rating: "4.6",
-      reviews: "85+",
-      image: "https://images.unsplash.com/photo-1603133872878-f1f510200840?q=80&w=200&auto=format&fit=crop"
-    },
-    {
-      id: 3,
-      title: "Rice and Curry (Chicken)",
-      description: "Authentic Sri Lankan rice with chicken curry, dhal, mallum, and papadam...",
-      price: "850.00",
-      rating: "4.9",
-      reviews: "210+",
-      image: "https://images.unsplash.com/photo-1596797038530-2c107229654b?q=80&w=200&auto=format&fit=crop"
+  const [activeCategory, setActiveCategory] = useState("All");
+  const [selectedMeal, setSelectedMeal] = useState<MenuItem | null>(null);
+  
+  // Modal state
+  const [selectedPortionIdx, setSelectedPortionIdx] = useState(0);
+  const [modalQuantity, setModalQuantity] = useState(1);
+
+  const filteredItems = activeCategory === "All" 
+    ? ALL_ITEMS 
+    : ALL_ITEMS.filter(item => item.category === activeCategory);
+
+  const openModal = (meal: MenuItem) => {
+    setSelectedMeal(meal);
+    setSelectedPortionIdx(0);
+    setModalQuantity(1);
+  };
+
+  const closeModal = () => {
+    setSelectedMeal(null);
+  };
+
+  const handleAddToCart = () => {
+    if (!selectedMeal) return;
+    const portion = selectedMeal.portions[selectedPortionIdx];
+    
+    // Add to cart with specific portion logic
+    for (let i = 0; i < modalQuantity; i++) {
+      addToCart({
+        id: parseInt(`${selectedMeal.id}${selectedPortionIdx}`), // unique id for portion
+        title: `${selectedMeal.title} (${portion.name})`,
+        price: portion.price,
+        image: selectedMeal.image
+      });
     }
-  ];
+    closeModal();
+  };
 
   return (
-    <div className="min-h-full bg-white pb-24 font-sans text-gray-900">
+    <div className="min-h-full bg-[#111111] pb-24 font-sans text-white relative">
       {/* Top Navigation */}
-      <div className="px-4 pt-4 pb-2 flex items-center justify-between bg-[#f4effc]">
+      <div className="px-4 pt-6 pb-2 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-[#ffb822] rounded-full flex items-center justify-center">
+          <div className="w-10 h-10 bg-[#eec777] rounded-full flex items-center justify-center">
             {/* Pizza Slice Icon placeholder */}
             <span className="text-xl">🍕</span>
           </div>
-          <span className="font-bold text-lg">Colombo Bistro</span>
+          <div>
+            <p className="text-gray-400 text-xs">Good Evening</p>
+            <span className="font-bold text-sm">Colombo Bistro</span>
+          </div>
         </div>
         <div className="flex items-center gap-4">
           <Link href="/auth/signin">
-            <UserPlus className="w-6 h-6 text-gray-700 hover:text-gray-900 transition-colors" />
+            <UserPlus className="w-6 h-6 text-gray-400 hover:text-white transition-colors" />
           </Link>
-          <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full shadow-sm text-sm font-medium">
-            <Globe className="w-4 h-4" />
+          <div className="flex items-center gap-1 bg-[#1e1e1e] px-3 py-1.5 rounded-full border border-[#333] text-sm font-medium">
+            <Globe className="w-4 h-4 text-gray-400" />
             <span>EN</span>
           </div>
         </div>
       </div>
 
       {/* Sub Navigation (Table, Search, Cart) */}
-      <div className="px-4 py-4 flex items-center justify-between border-b border-gray-100">
-        <div className="flex items-center gap-2 bg-[#f4effc] px-4 py-2 rounded-full">
-          <Grid2X2 className="w-4 h-4 text-gray-700" />
-          <span className="font-semibold text-sm">Table 12</span>
+      <div className="px-4 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-2 bg-[#1e1e1e] px-4 py-2 rounded-full border border-[#333]">
+          <Grid2X2 className="w-4 h-4 text-[#eec777]" />
+          <span className="font-semibold text-sm text-gray-300">Table 12</span>
         </div>
         <div className="flex items-center gap-3">
-          <button className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center">
-            <Search className="w-5 h-5 text-gray-600" />
+          <button className="w-10 h-10 rounded-full border border-[#333] bg-[#1e1e1e] flex items-center justify-center">
+            <Search className="w-5 h-5 text-gray-400" />
           </button>
-          <Link href="/le-bistro/cart" className="w-10 h-10 rounded-full bg-[#49278a] flex items-center justify-center relative">
-            <ShoppingBag className="w-5 h-5 text-white" />
+          <Link href="/le-bistro/cart" className="w-10 h-10 rounded-full bg-[#eec777] flex items-center justify-center relative">
+            <ShoppingBag className="w-5 h-5 text-black" />
             {cartItemCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full border-2 border-[#111111] flex items-center justify-center">
                 {cartItemCount}
               </span>
             )}
@@ -81,17 +143,17 @@ export default function MenuPage() {
         </div>
       </div>
 
-      <div className="px-4 py-4">
+      <div className="px-4 py-2">
         {/* Promotional Banner */}
-        <div className="relative rounded-xl overflow-hidden mb-6 h-40">
-          <img src="https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=600&auto=format&fit=crop" className="w-full h-full object-cover" alt="Food Offer" />
-          <div className="absolute inset-0 bg-black/40 p-4 flex flex-col justify-between">
-            <span className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded w-max">
-              Weekend Special Offer
+        <div className="relative rounded-2xl overflow-hidden mb-6 h-44 border border-[#333]">
+          <img src="https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=600&auto=format&fit=crop" className="w-full h-full object-cover opacity-80" alt="Food Offer" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent p-5 flex flex-col justify-between">
+            <span className="bg-[#eec777] text-black text-xs font-bold px-2 py-1 rounded w-max uppercase tracking-wider">
+              Special Offer
             </span>
             <div>
               <h2 className="text-white text-2xl font-bold leading-tight mb-2">Spend Rs. 3000<br/>save Rs. 500</h2>
-              <button className="bg-white text-[#49278a] font-medium text-sm px-4 py-2 rounded-full inline-flex items-center gap-1">
+              <button className="bg-transparent text-[#eec777] border border-[#eec777] font-medium text-sm px-4 py-1.5 rounded-full inline-flex items-center gap-1 hover:bg-[#eec777] hover:text-black transition-colors">
                 Browse offer <span>→</span>
               </button>
             </div>
@@ -99,49 +161,148 @@ export default function MenuPage() {
         </div>
 
         {/* Categories */}
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide mb-6">
-          <button className="whitespace-nowrap px-4 py-2 bg-gray-100 rounded-full text-sm font-medium">Signature Dishes</button>
-          <button className="whitespace-nowrap px-4 py-2 bg-gray-50 rounded-full text-sm font-medium text-gray-500 border border-gray-100">Rice & Curry</button>
-          <button className="whitespace-nowrap px-4 py-2 bg-gray-50 rounded-full text-sm font-medium text-gray-500 border border-gray-100">Kottu & Roti</button>
+        <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide mb-6">
+          {CATEGORIES.map(category => (
+            <button 
+              key={category}
+              onClick={() => setActiveCategory(category)}
+              className={`whitespace-nowrap px-5 py-2 rounded-full text-sm font-medium transition-colors ${
+                activeCategory === category 
+                  ? 'bg-[#eec777] text-black shadow-sm' 
+                  : 'bg-[#1e1e1e] text-gray-400 border border-[#333] hover:text-white hover:border-gray-500'
+              }`}
+            >
+              {category}
+            </button>
+          ))}
         </div>
 
         {/* Section Title */}
-        <h3 className="text-xl font-bold mb-4">Signature Dishes</h3>
+        <div className="flex justify-between items-end mb-4">
+          <h3 className="text-lg font-bold">{activeCategory === "All" ? "Full Menu" : activeCategory}</h3>
+          {activeCategory !== "All" && (
+            <span onClick={() => setActiveCategory("All")} className="text-xs text-[#eec777] font-medium hover:underline cursor-pointer">View All</span>
+          )}
+        </div>
 
         {/* Menu List */}
-        <div className="flex flex-col gap-6">
-          {menuItems.map((item) => (
-            <div key={item.id} className="flex gap-4">
+        <div className="flex flex-col gap-4">
+          {filteredItems.map((item) => (
+            <div 
+              key={item.id} 
+              onClick={() => openModal(item)}
+              className="flex gap-4 bg-[#1e1e1e] p-3 rounded-2xl border border-[#333] cursor-pointer hover:border-[#444] transition-colors"
+            >
               {/* Product Image */}
-              <div className="relative w-32 h-32 flex-shrink-0">
-                <img src={item.image} alt={item.title} className="w-full h-full object-cover rounded-xl" />
-                <div className="absolute bottom-1 left-1 bg-white px-2 py-0.5 rounded-full flex items-center gap-1 text-xs font-bold shadow-sm">
-                  <span>{item.rating}</span>
-                  <span className="text-yellow-400">★</span>
-                  <span className="text-gray-400 text-[10px]">({item.reviews})</span>
-                </div>
+              <div className="relative w-28 h-28 flex-shrink-0">
+                <img src={item.image} alt={item.title} className="w-full h-full object-cover rounded-xl opacity-90" />
               </div>
               
               {/* Product Info */}
               <div className="flex flex-col justify-between py-1 flex-grow">
                 <div>
-                  <h4 className="font-bold text-[15px] leading-tight mb-1">{item.title}</h4>
+                  <h4 className="font-bold text-sm leading-tight mb-1 text-gray-100">{item.title}</h4>
                   <p className="text-gray-400 text-xs line-clamp-2 leading-relaxed">{item.description}</p>
                 </div>
                 <div className="flex items-center justify-between mt-2">
-                  <span className="font-semibold text-[#49278a]">Rs. {item.price}</span>
-                  <button 
-                    onClick={() => addToCart({ id: item.id, title: item.title, price: parseFloat(item.price), image: item.image })}
-                    className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200"
-                  >
-                    <Plus className="w-4 h-4 text-gray-600" />
-                  </button>
+                  <span className="font-semibold text-[#eec777] text-sm">
+                    Rs. {item.portions[0].price.toFixed(2)}
+                  </span>
+                  <div className="w-8 h-8 rounded-full bg-[#333] flex items-center justify-center text-white">
+                    <Plus className="w-4 h-4" />
+                  </div>
                 </div>
               </div>
             </div>
           ))}
         </div>
       </div>
+
+      {/* Meal Detail Modal */}
+      {selectedMeal && (
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-md flex justify-center items-end">
+          <div className="bg-[#111111] w-full max-w-[400px] max-h-[65vh] rounded-t-3xl border-t border-l border-r border-[#333] flex flex-col relative animate-in slide-in-from-bottom-full duration-300">
+            
+            <button 
+              onClick={closeModal}
+              className="absolute top-4 right-4 w-8 h-8 bg-black/50 backdrop-blur-md rounded-full flex items-center justify-center text-white z-10 hover:bg-black/70"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {/* Image Header */}
+            <div className="h-40 w-full flex-shrink-0 relative">
+              <img src={selectedMeal.image} alt={selectedMeal.title} className="w-full h-full object-cover rounded-t-3xl" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#111111] to-transparent"></div>
+            </div>
+
+            {/* Modal Body */}
+            <div className="px-6 py-2 flex-grow overflow-y-auto scrollbar-hide">
+              <h2 className="text-xl font-bold text-white mb-2">{selectedMeal.title}</h2>
+              <p className="text-gray-400 text-sm leading-relaxed mb-6">
+                {selectedMeal.description}
+              </p>
+
+              {/* Portions */}
+              <div className="mb-4">
+                <h3 className="font-bold text-gray-200 mb-3">Select Portion</h3>
+                <div className="flex flex-col gap-2">
+                  {selectedMeal.portions.map((portion, idx) => (
+                    <label 
+                      key={idx}
+                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-colors ${
+                        selectedPortionIdx === idx 
+                          ? 'border-[#eec777] bg-[#eec777]/10' 
+                          : 'border-[#333] bg-[#1a1a1a] hover:border-[#444]'
+                      }`}
+                      onClick={() => setSelectedPortionIdx(idx)}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${selectedPortionIdx === idx ? 'border-[#eec777]' : 'border-gray-500'}`}>
+                          {selectedPortionIdx === idx && <div className="w-2 h-2 rounded-full bg-[#eec777]"></div>}
+                        </div>
+                        <span className="font-medium text-gray-200 text-sm">{portion.name}</span>
+                      </div>
+                      <span className="font-bold text-[#eec777] text-sm">Rs. {portion.price.toFixed(2)}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-[#333] bg-[#111111]">
+              <div className="flex items-center gap-4">
+                {/* Quantity Selector */}
+                <div className="flex items-center justify-between bg-[#1e1e1e] border border-[#333] rounded-full px-4 py-3 w-1/3">
+                  <button 
+                    onClick={() => setModalQuantity(Math.max(1, modalQuantity - 1))}
+                    className="text-gray-400 hover:text-white"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <span className="font-bold text-white text-sm">{modalQuantity}</span>
+                  <button 
+                    onClick={() => setModalQuantity(modalQuantity + 1)}
+                    className="text-gray-400 hover:text-white"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Add to Cart Button */}
+                <button 
+                  onClick={handleAddToCart}
+                  className="flex-grow bg-[#eec777] hover:bg-[#d5b062] text-black font-bold py-3 rounded-full flex items-center justify-between px-6 transition-colors"
+                >
+                  <span className="text-sm">Add to Cart</span>
+                  <span className="text-sm">Rs. {(selectedMeal.portions[selectedPortionIdx].price * modalQuantity).toFixed(2)}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
