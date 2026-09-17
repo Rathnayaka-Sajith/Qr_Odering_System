@@ -13,7 +13,7 @@ export default function WelcomePage({ params }: { params: { restaurantId: string
       </div>
 
       {/* Content Section */}
-      <div className="z-10 px-6 pb-12 flex flex-col items-start w-full">
+      <div className="relative z-10 px-6 pb-12 flex flex-col items-start w-full">
         <h1 className="text-4xl font-sans text-white font-bold mb-4 leading-tight tracking-wide">
           DISCOVER.<br/>RESERVE.<br/>ENJOY.
         </h1>

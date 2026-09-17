@@ -12,8 +12,8 @@ export default function CartPage() {
     <div className="min-h-full bg-[#111111] pb-32 font-sans text-white flex flex-col relative">
       {/* Top Navigation */}
       <div className="px-4 py-4 flex items-center bg-[#1e1e1e] border-b border-[#333]">
-        <Link href="/le-bistro/menu" className="mr-3">
-          <ArrowLeft className="w-5 h-5 text-gray-300" />
+        <Link href="/le-bistro/menu" className="p-3 -m-3 mr-3">
+          <ArrowLeft className="w-6 h-6 text-gray-300" />
         </Link>
         <span className="font-bold text-lg">Your Orders</span>
       </div>
@@ -44,10 +44,10 @@ export default function CartPage() {
                   </div>
                   <div className="flex justify-between items-center mt-2">
                     <span className="font-semibold text-[#eec777] text-sm">Rs. {(item.price * item.quantity).toFixed(2)}</span>
-                    <div className="flex items-center gap-3 bg-[#1e1e1e] rounded-full border border-[#444] px-2 py-1">
-                      <button onClick={() => updateQuantity(item.id, -1)} className="text-gray-400 hover:text-white"><Minus className="w-4 h-4" /></button>
-                      <span className="font-medium text-sm w-4 text-center">{item.quantity}</span>
-                      <button onClick={() => updateQuantity(item.id, 1)} className="text-gray-400 hover:text-white"><Plus className="w-4 h-4" /></button>
+                    <div className="flex items-center gap-1 bg-[#1e1e1e] rounded-full border border-[#444] px-1 py-1">
+                      <button onClick={() => updateQuantity(item.id, -1)} className="w-9 h-9 flex items-center justify-center text-gray-400 active:text-white active:bg-[#333] rounded-full transition-colors"><Minus className="w-5 h-5" /></button>
+                      <span className="font-medium text-sm w-6 text-center">{item.quantity}</span>
+                      <button onClick={() => updateQuantity(item.id, 1)} className="w-9 h-9 flex items-center justify-center text-gray-400 active:text-white active:bg-[#333] rounded-full transition-colors"><Plus className="w-5 h-5" /></button>
                     </div>
                   </div>
                 </div>
@@ -55,8 +55,8 @@ export default function CartPage() {
             ))
           )}
           
-          <Link href="/le-bistro/menu" className="border border-[#eec777] text-[#eec777] hover:bg-[#eec777] hover:text-black transition-colors px-4 py-2 rounded-full text-sm font-medium inline-flex items-center gap-1 mt-2">
-            Add Items <Plus className="w-4 h-4" />
+          <Link href="/le-bistro/menu" className="border border-[#eec777] text-[#eec777] active:bg-[#eec777] active:text-black transition-colors px-6 py-3 rounded-full text-sm font-medium inline-flex items-center gap-2 mt-2">
+            Add Items <Plus className="w-5 h-5" />
           </Link>
         </div>
         

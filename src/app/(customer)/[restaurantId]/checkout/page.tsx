@@ -19,31 +19,31 @@ export default function CheckoutPage() {
     <div className="min-h-full bg-[#111111] pb-32 font-sans text-white flex flex-col relative">
       {/* Top Navigation */}
       <div className="px-4 py-4 flex items-center bg-[#1e1e1e] border-b border-[#333]">
-        <Link href="/le-bistro/cart" className="mr-3">
-          <ArrowLeft className="w-5 h-5 text-gray-300" />
+        <Link href="/le-bistro/cart" className="p-3 -m-3 mr-3">
+          <ArrowLeft className="w-6 h-6 text-gray-300" />
         </Link>
         <span className="font-bold text-lg">Checkout</span>
       </div>
 
       <div className="px-4 py-5 flex-grow">
         {/* Order Info */}
-        <div className="flex justify-between items-center mb-6 border border-[#333] p-3 rounded-xl bg-[#1a1a1a]">
-          <span className="text-gray-400 font-medium text-sm">Order #7548214</span>
-          <span className="text-[#eec777] font-medium text-sm">Table 12</span>
+        <div className="flex justify-between items-center mb-6 border border-[#333] p-4 rounded-xl bg-[#1a1a1a]">
+          <span className="text-gray-400 font-medium text-[15px]">Order #7548214</span>
+          <span className="text-[#eec777] font-medium text-[15px]">Table 12</span>
         </div>
 
         <h2 className="text-2xl font-bold mb-6">Atheeb's Group</h2>
 
         {/* User Group 1 (You) */}
         <div className="mb-4">
-          <h3 className="font-bold mb-3 text-[14px] text-gray-300">Atheeb (you)</h3>
+          <h3 className="font-bold mb-3 text-[15px] text-gray-300">Atheeb (you)</h3>
           {cart.length === 0 ? (
             <p className="text-sm text-gray-500 mb-3 border-b border-[#333] pb-4">Nothing added yet.</p>
           ) : (
             cart.map((item, index) => (
-              <div key={item.id} className={`flex justify-between items-center mb-3 ${index === cart.length - 1 ? 'border-b border-[#333] pb-4' : ''}`}>
+              <div key={item.id} className={`flex justify-between items-center mb-3 py-1 ${index === cart.length - 1 ? 'border-b border-[#333] pb-4' : ''}`}>
                 <span className="text-gray-400 text-[15px]">{item.quantity}x <span className="ml-2 text-gray-100">{item.title}</span></span>
-                <span className="text-[#eec777] font-medium">Rs. {(item.price * item.quantity).toFixed(2)}</span>
+                <span className="text-[#eec777] font-medium text-[15px]">Rs. {(item.price * item.quantity).toFixed(2)}</span>
               </div>
             ))
           )}

@@ -14,11 +14,11 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center text-white">
-      <div className="w-full h-full sm:h-[850px] sm:w-[400px] sm:rounded-[40px] shadow-2xl bg-[#111111] border border-[#222] relative flex flex-col">
+    <div className="min-h-screen bg-[#0a0a0a] flex items-start sm:items-center justify-center text-white">
+      <div className="w-full min-h-screen sm:min-h-0 sm:h-[850px] sm:w-[400px] sm:rounded-[40px] shadow-2xl bg-[#111111] border-0 sm:border border-[#222] relative flex flex-col">
         {/* Header */}
         <div className="px-6 py-6 flex items-center border-b border-[#222]">
-          <button onClick={() => router.back()} className="mr-4">
+          <button onClick={() => router.back()} className="p-3 -m-3 mr-4">
             <ArrowLeft className="w-6 h-6 text-gray-300" />
           </button>
           <span className="font-bold text-xl">Sign In</span>

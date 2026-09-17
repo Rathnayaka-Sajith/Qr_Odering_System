@@ -111,11 +111,11 @@ export default function MenuPage() {
             <span className="font-bold text-sm">Colombo Bistro</span>
           </div>
         </div>
-        <div className="flex items-center gap-4">
-          <Link href="/auth/signin">
+        <div className="flex items-center gap-2">
+          <Link href="/auth/signin" className="p-2 -m-2">
             <UserPlus className="w-6 h-6 text-gray-400 hover:text-white transition-colors" />
           </Link>
-          <div className="flex items-center gap-1 bg-[#1e1e1e] px-3 py-1.5 rounded-full border border-[#333] text-sm font-medium">
+          <div className="flex items-center gap-1 bg-[#1e1e1e] px-4 py-2 ml-2 rounded-full border border-[#333] text-sm font-medium">
             <Globe className="w-4 h-4 text-gray-400" />
             <span>EN</span>
           </div>
@@ -124,15 +124,15 @@ export default function MenuPage() {
 
       {/* Sub Navigation (Table, Search, Cart) */}
       <div className="px-4 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2 bg-[#1e1e1e] px-4 py-2 rounded-full border border-[#333]">
+        <div className="flex items-center gap-2 bg-[#1e1e1e] px-4 py-2.5 rounded-full border border-[#333]">
           <Grid2X2 className="w-4 h-4 text-[#eec777]" />
           <span className="font-semibold text-sm text-gray-300">Table 12</span>
         </div>
         <div className="flex items-center gap-3">
-          <button className="w-10 h-10 rounded-full border border-[#333] bg-[#1e1e1e] flex items-center justify-center">
+          <button className="w-11 h-11 rounded-full border border-[#333] bg-[#1e1e1e] flex items-center justify-center active:bg-[#333] transition-colors">
             <Search className="w-5 h-5 text-gray-400" />
           </button>
-          <Link href="/le-bistro/cart" className="w-10 h-10 rounded-full bg-[#eec777] flex items-center justify-center relative">
+          <Link href="/le-bistro/cart" className="w-11 h-11 rounded-full bg-[#eec777] flex items-center justify-center relative active:bg-[#d5b062] transition-colors">
             <ShoppingBag className="w-5 h-5 text-black" />
             {cartItemCount > 0 && (
               <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full border-2 border-[#111111] flex items-center justify-center">
@@ -148,12 +148,12 @@ export default function MenuPage() {
         <div className="relative rounded-2xl overflow-hidden mb-6 h-44 border border-[#333]">
           <img src="https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=600&auto=format&fit=crop" className="w-full h-full object-cover opacity-80" alt="Food Offer" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent p-5 flex flex-col justify-between">
-            <span className="bg-[#eec777] text-black text-xs font-bold px-2 py-1 rounded w-max uppercase tracking-wider">
+            <span className="bg-[#eec777] text-black text-xs font-bold px-3 py-1.5 rounded w-max uppercase tracking-wider">
               Special Offer
             </span>
             <div>
               <h2 className="text-white text-2xl font-bold leading-tight mb-2">Spend Rs. 3000<br/>save Rs. 500</h2>
-              <button className="bg-transparent text-[#eec777] border border-[#eec777] font-medium text-sm px-4 py-1.5 rounded-full inline-flex items-center gap-1 hover:bg-[#eec777] hover:text-black transition-colors">
+              <button className="bg-transparent text-[#eec777] border border-[#eec777] font-medium text-sm px-5 py-2 rounded-full inline-flex items-center gap-1 active:bg-[#eec777] active:text-black transition-colors">
                 Browse offer <span>→</span>
               </button>
             </div>
@@ -166,10 +166,10 @@ export default function MenuPage() {
             <button 
               key={category}
               onClick={() => setActiveCategory(category)}
-              className={`whitespace-nowrap px-5 py-2 rounded-full text-sm font-medium transition-colors ${
+              className={`whitespace-nowrap px-6 py-2.5 rounded-full text-sm font-medium transition-colors ${
                 activeCategory === category 
                   ? 'bg-[#eec777] text-black shadow-sm' 
-                  : 'bg-[#1e1e1e] text-gray-400 border border-[#333] hover:text-white hover:border-gray-500'
+                  : 'bg-[#1e1e1e] text-gray-400 border border-[#333] active:bg-[#333]'
               }`}
             >
               {category}
@@ -178,10 +178,10 @@ export default function MenuPage() {
         </div>
 
         {/* Section Title */}
-        <div className="flex justify-between items-end mb-4">
+        <div className="flex justify-between items-center mb-4">
           <h3 className="text-lg font-bold">{activeCategory === "All" ? "Full Menu" : activeCategory}</h3>
           {activeCategory !== "All" && (
-            <span onClick={() => setActiveCategory("All")} className="text-xs text-[#eec777] font-medium hover:underline cursor-pointer">View All</span>
+            <button onClick={() => setActiveCategory("All")} className="text-sm text-[#eec777] font-medium p-2 -mr-2 active:opacity-70">View All</button>
           )}
         </div>
 
@@ -191,7 +191,7 @@ export default function MenuPage() {
             <div 
               key={item.id} 
               onClick={() => openModal(item)}
-              className="flex gap-4 bg-[#1e1e1e] p-3 rounded-2xl border border-[#333] cursor-pointer hover:border-[#444] transition-colors"
+              className="flex gap-4 bg-[#1e1e1e] p-3 rounded-2xl border border-[#333] cursor-pointer active:bg-[#252525] transition-colors"
             >
               {/* Product Image */}
               <div className="relative w-28 h-28 flex-shrink-0">
@@ -208,8 +208,8 @@ export default function MenuPage() {
                   <span className="font-semibold text-[#eec777] text-sm">
                     Rs. {item.portions[0].price.toFixed(2)}
                   </span>
-                  <div className="w-8 h-8 rounded-full bg-[#333] flex items-center justify-center text-white">
-                    <Plus className="w-4 h-4" />
+                  <div className="w-9 h-9 rounded-full bg-[#333] flex items-center justify-center text-white pointer-events-none">
+                    <Plus className="w-5 h-5" />
                   </div>
                 </div>
               </div>
@@ -220,50 +220,53 @@ export default function MenuPage() {
 
       {/* Meal Detail Modal */}
       {selectedMeal && (
-        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-md flex justify-center items-end">
-          <div className="bg-[#111111] w-full max-w-[400px] max-h-[65vh] rounded-t-3xl border-t border-l border-r border-[#333] flex flex-col relative animate-in slide-in-from-bottom-full duration-300">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-md flex justify-center items-end" onClick={closeModal}>
+          <div 
+            className="bg-[#111111] w-full max-w-[400px] max-h-[75vh] rounded-t-3xl border-t border-l border-r border-[#333] flex flex-col relative animate-in slide-in-from-bottom-full duration-300"
+            onClick={(e) => e.stopPropagation()} // Prevent clicking inside modal from closing it
+          >
             
             <button 
               onClick={closeModal}
-              className="absolute top-4 right-4 w-8 h-8 bg-black/50 backdrop-blur-md rounded-full flex items-center justify-center text-white z-10 hover:bg-black/70"
+              className="absolute top-4 right-4 w-10 h-10 bg-black/60 backdrop-blur-md rounded-full flex items-center justify-center text-white z-10 active:bg-black/80"
             >
-              <X className="w-5 h-5" />
+              <X className="w-6 h-6" />
             </button>
 
             {/* Image Header */}
-            <div className="h-40 w-full flex-shrink-0 relative">
+            <div className="h-48 w-full flex-shrink-0 relative">
               <img src={selectedMeal.image} alt={selectedMeal.title} className="w-full h-full object-cover rounded-t-3xl" />
               <div className="absolute inset-0 bg-gradient-to-t from-[#111111] to-transparent"></div>
             </div>
 
             {/* Modal Body */}
-            <div className="px-6 py-2 flex-grow overflow-y-auto scrollbar-hide">
-              <h2 className="text-xl font-bold text-white mb-2">{selectedMeal.title}</h2>
-              <p className="text-gray-400 text-sm leading-relaxed mb-6">
+            <div className="px-6 py-4 flex-grow overflow-y-auto scrollbar-hide">
+              <h2 className="text-2xl font-bold text-white mb-2">{selectedMeal.title}</h2>
+              <p className="text-gray-400 text-[15px] leading-relaxed mb-6">
                 {selectedMeal.description}
               </p>
 
               {/* Portions */}
               <div className="mb-4">
                 <h3 className="font-bold text-gray-200 mb-3">Select Portion</h3>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-3">
                   {selectedMeal.portions.map((portion, idx) => (
                     <label 
                       key={idx}
-                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-colors ${
+                      className={`flex items-center justify-between p-4 rounded-xl border cursor-pointer transition-colors ${
                         selectedPortionIdx === idx 
                           ? 'border-[#eec777] bg-[#eec777]/10' 
-                          : 'border-[#333] bg-[#1a1a1a] hover:border-[#444]'
+                          : 'border-[#333] bg-[#1a1a1a] active:bg-[#252525]'
                       }`}
                       onClick={() => setSelectedPortionIdx(idx)}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${selectedPortionIdx === idx ? 'border-[#eec777]' : 'border-gray-500'}`}>
-                          {selectedPortionIdx === idx && <div className="w-2 h-2 rounded-full bg-[#eec777]"></div>}
+                      <div className="flex items-center gap-4">
+                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${selectedPortionIdx === idx ? 'border-[#eec777]' : 'border-gray-500'}`}>
+                          {selectedPortionIdx === idx && <div className="w-2.5 h-2.5 rounded-full bg-[#eec777]"></div>}
                         </div>
-                        <span className="font-medium text-gray-200 text-sm">{portion.name}</span>
+                        <span className="font-medium text-gray-100 text-[15px]">{portion.name}</span>
                       </div>
-                      <span className="font-bold text-[#eec777] text-sm">Rs. {portion.price.toFixed(2)}</span>
+                      <span className="font-bold text-[#eec777] text-[15px]">Rs. {portion.price.toFixed(2)}</span>
                     </label>
                   ))}
                 </div>
@@ -271,32 +274,32 @@ export default function MenuPage() {
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 border-t border-[#333] bg-[#111111]">
+            <div className="p-5 border-t border-[#333] bg-[#111111] pb-8">
               <div className="flex items-center gap-4">
                 {/* Quantity Selector */}
-                <div className="flex items-center justify-between bg-[#1e1e1e] border border-[#333] rounded-full px-4 py-3 w-1/3">
+                <div className="flex items-center justify-between bg-[#1e1e1e] border border-[#333] rounded-full px-2 py-2 w-[120px]">
                   <button 
                     onClick={() => setModalQuantity(Math.max(1, modalQuantity - 1))}
-                    className="text-gray-400 hover:text-white"
+                    className="w-10 h-10 flex items-center justify-center text-gray-400 active:text-white active:bg-[#333] rounded-full transition-colors"
                   >
-                    <Minus className="w-4 h-4" />
+                    <Minus className="w-5 h-5" />
                   </button>
-                  <span className="font-bold text-white text-sm">{modalQuantity}</span>
+                  <span className="font-bold text-white text-[15px]">{modalQuantity}</span>
                   <button 
                     onClick={() => setModalQuantity(modalQuantity + 1)}
-                    className="text-gray-400 hover:text-white"
+                    className="w-10 h-10 flex items-center justify-center text-gray-400 active:text-white active:bg-[#333] rounded-full transition-colors"
                   >
-                    <Plus className="w-4 h-4" />
+                    <Plus className="w-5 h-5" />
                   </button>
                 </div>
 
                 {/* Add to Cart Button */}
                 <button 
                   onClick={handleAddToCart}
-                  className="flex-grow bg-[#eec777] hover:bg-[#d5b062] text-black font-bold py-3 rounded-full flex items-center justify-between px-6 transition-colors"
+                  className="flex-grow bg-[#eec777] active:bg-[#d5b062] text-black font-bold py-4 rounded-full flex items-center justify-between px-6 transition-colors"
                 >
-                  <span className="text-sm">Add to Cart</span>
-                  <span className="text-sm">Rs. {(selectedMeal.portions[selectedPortionIdx].price * modalQuantity).toFixed(2)}</span>
+                  <span className="text-[15px]">Add to Cart</span>
+                  <span className="text-[15px]">Rs. {(selectedMeal.portions[selectedPortionIdx].price * modalQuantity).toFixed(2)}</span>
                 </button>
               </div>
             </div>
