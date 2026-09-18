@@ -1,5 +1,9 @@
+"use client";
+
 import React from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useSession, signOut } from 'next-auth/react';
 import { 
   LayoutDashboard, 
   UtensilsCrossed, 
@@ -15,6 +19,22 @@ export default function SuperAdminLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { data: session, status } = useSession({
+    required: true,
+    onUnauthenticated() {
+      router.push('/auth/login');
+    },
+  });
+
+  const navLinks = [
+    { href: '/super-admin', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/super-admin/restaurants', label: 'Restaurants', icon: UtensilsCrossed },
+    { href: '/super-admin/system-monitoring', label: 'System Monitoring', icon: Activity },
+    { href: '/super-admin/settings', label: 'Settings', icon: Settings },
+  ];
+
   return (
     <div className="flex h-screen bg-gray-50 dark:bg-gray-900 font-sans text-gray-900 dark:text-gray-100">
       {/* Sidebar */}
@@ -29,38 +49,38 @@ export default function SuperAdminLayout({
         </div>
         
         <nav className="flex-1 px-4 space-y-1 mt-6">
-          <Link 
-            href="/super-admin" 
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white group"
-          >
-            <LayoutDashboard className="w-5 h-5 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
-            Dashboard
-          </Link>
-          <Link 
-            href="/super-admin/restaurants" 
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white group"
-          >
-            <UtensilsCrossed className="w-5 h-5 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
-            Restaurants
-          </Link>
-          <Link 
-            href="/super-admin/system-monitoring" 
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white group"
-          >
-            <Activity className="w-5 h-5 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
-            System Monitoring
-          </Link>
-          <Link 
-            href="/super-admin/settings" 
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white group"
-          >
-            <Settings className="w-5 h-5 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
-            Settings
-          </Link>
+          {navLinks.map((link) => {
+            const isActive = link.href === '/super-admin' 
+              ? pathname === link.href 
+              : pathname === link.href || pathname.startsWith(`${link.href}/`);
+            const Icon = link.icon;
+            
+            return (
+              <Link 
+                key={link.href}
+                href={link.href} 
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors group ${
+                  isActive 
+                    ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' 
+                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white'
+                }`}
+              >
+                <Icon className={`w-5 h-5 ${
+                  isActive 
+                    ? 'text-blue-600 dark:text-blue-400' 
+                    : 'text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400'
+                }`} />
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="p-4 border-t border-gray-200 dark:border-gray-700">
-          <button className="flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+          <button 
+            onClick={() => signOut({ callbackUrl: '/auth/login' })}
+            className="flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+          >
             <LogOut className="w-5 h-5" />
             Logout
           </button>
@@ -81,12 +101,16 @@ export default function SuperAdminLayout({
             </button>
             <div className="h-8 w-px bg-gray-200 dark:bg-gray-700"></div>
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center overflow-hidden">
                 <User className="w-5 h-5 text-gray-500 dark:text-gray-400" />
               </div>
               <div className="hidden md:block text-sm">
-                <p className="font-medium text-gray-700 dark:text-gray-200">Admin User</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">admin@qmenu.com</p>
+                <p className="font-medium text-gray-700 dark:text-gray-200">
+                  {status === "loading" ? "Loading..." : "Super Admin"}
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {session?.user?.email || "admin@qmenu.com"}
+                </p>
               </div>
             </div>
           </div>
