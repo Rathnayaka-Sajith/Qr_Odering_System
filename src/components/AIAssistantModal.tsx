@@ -15,6 +15,14 @@ type SpiceLevel = "Mild" | "Medium" | "Hot" | "Extra Hot";
 
 export function AIAssistantModal({ onClose, onSelectMeal }: AIAssistantModalProps) {
   const [step, setStep] = useState<Step>("questionnaire");
+  const [isClosing, setIsClosing] = useState(false);
+
+  const handleClose = () => {
+    setIsClosing(true);
+    setTimeout(() => {
+      onClose();
+    }, 300);
+  };
   
   // Form State
   const [adults, setAdults] = useState(2);
@@ -51,9 +59,18 @@ export function AIAssistantModal({ onClose, onSelectMeal }: AIAssistantModalProp
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex justify-center items-end sm:items-center" onClick={onClose}>
+    <div 
+      className={`fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex justify-center items-end sm:items-center ${
+        isClosing ? 'animate-out fade-out duration-[300ms]' : 'animate-in fade-in duration-[400ms]'
+      }`} 
+      onClick={handleClose}
+    >
       <div 
-        className="bg-[#111111] w-full sm:w-[450px] max-h-[90vh] sm:rounded-3xl rounded-t-3xl border-t sm:border border-[#333] flex flex-col relative animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-10 shadow-2xl overflow-hidden"
+        className={`bg-[#111111] w-full sm:w-[450px] max-h-[90vh] sm:rounded-3xl rounded-t-3xl border-t sm:border border-[#333] flex flex-col relative shadow-2xl overflow-hidden ${
+          isClosing 
+            ? 'animate-out slide-out-to-bottom-full sm:slide-out-to-bottom-10 duration-[300ms] ease-in' 
+            : 'animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-10 duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         
@@ -71,7 +88,7 @@ export function AIAssistantModal({ onClose, onSelectMeal }: AIAssistantModalProp
             </div>
           </div>
           <button 
-            onClick={onClose}
+            onClick={handleClose}
             className="w-8 h-8 rounded-full bg-[#222] flex items-center justify-center text-gray-400 active:scale-90 transition-transform touch-manipulation hover:bg-[#333]"
           >
             <X className="w-5 h-5" />
@@ -196,7 +213,7 @@ export function AIAssistantModal({ onClose, onSelectMeal }: AIAssistantModalProp
                       item={item} 
                       onClick={() => {
                         onSelectMeal(item);
-                        onClose();
+                        handleClose();
                       }} 
                     />
                   </div>
