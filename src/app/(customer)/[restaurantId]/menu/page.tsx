@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { UserPlus, Globe, Search, ShoppingBag, Plus, Grid2X2, X, Minus } from "lucide-react";
+import { UserPlus, Globe, Search, ShoppingBag, Grid2X2 } from "lucide-react";
 import { useCart } from "../../CartContext";
 import { useState } from "react";
+<<<<<<< HEAD
 
 interface Portion {
   name: string;
@@ -128,6 +129,14 @@ const ALL_ITEMS: MenuItem[] = [
 ];
 
 const CATEGORIES = ["All", "Signature Dishes", "Rice & Curry", "Kottu & Roti"];
+=======
+import { MenuItem, ALL_ITEMS, CATEGORIES } from "@/lib/data";
+import { MenuItemCard } from "@/components/MenuItemCard";
+import { CategoryFilter } from "@/components/CategoryFilter";
+import { ProductModal } from "@/components/ProductModal";
+import { PromoCarousel } from "@/components/PromoCarousel";
+import { AIAssistantModal } from "@/components/AIAssistantModal";
+>>>>>>> c72bc365521bcf8da90f784ea88b0002910ee968
 
 export default function MenuPage() {
   const { addToCart, cart } = useCart();
@@ -136,11 +145,18 @@ export default function MenuPage() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [selectedMeal, setSelectedMeal] = useState<MenuItem | null>(null);
   
+<<<<<<< HEAD
   // Search state
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   
   // Modal state
+=======
+  // AI Modal state
+  const [isAIModalOpen, setIsAIModalOpen] = useState(false);
+  
+  // Product Modal state
+>>>>>>> c72bc365521bcf8da90f784ea88b0002910ee968
   const [selectedPortionIdx, setSelectedPortionIdx] = useState(0);
   const [modalQuantity, setModalQuantity] = useState(1);
 
@@ -161,14 +177,14 @@ export default function MenuPage() {
     setSelectedMeal(null);
   };
 
-  const handleAddToCart = () => {
+  const handleAddToCart = (portionIdx: number, quantity: number) => {
     if (!selectedMeal) return;
-    const portion = selectedMeal.portions[selectedPortionIdx];
+    const portion = selectedMeal.portions[portionIdx];
     
     // Add to cart with specific portion logic
-    for (let i = 0; i < modalQuantity; i++) {
+    for (let i = 0; i < quantity; i++) {
       addToCart({
-        id: parseInt(`${selectedMeal.id}${selectedPortionIdx}`), // unique id for portion
+        id: parseInt(`${selectedMeal.id}${portionIdx}`), // unique id for portion
         title: `${selectedMeal.title} (${portion.name})`,
         price: portion.price,
         image: selectedMeal.image
@@ -182,20 +198,19 @@ export default function MenuPage() {
       {/* Top Navigation */}
       <div className="px-4 pt-6 pb-2 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-[#eec777] rounded-full flex items-center justify-center">
-            {/* Pizza Slice Icon placeholder */}
+          <div className="w-10 h-10 bg-[#eec777] rounded-full flex items-center justify-center shadow-lg shadow-[#eec777]/20">
             <span className="text-xl">🍕</span>
           </div>
           <div>
-            <p className="text-gray-400 text-xs">Good Evening</p>
-            <span className="font-bold text-sm">Colombo Bistro</span>
+            <p className="text-gray-400 text-xs font-medium">Good Evening</p>
+            <span className="font-bold text-sm tracking-wide">Colombo Bistro</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/auth/signin" className="p-2 -m-2">
+          <Link href="/auth/signin" className="p-2 -m-2 active:scale-95 transition-transform">
             <UserPlus className="w-6 h-6 text-gray-400 hover:text-white transition-colors" />
           </Link>
-          <div className="flex items-center gap-1 bg-[#1e1e1e] px-4 py-2 ml-2 rounded-full border border-[#333] text-sm font-medium">
+          <div className="flex items-center gap-1 bg-[#1e1e1e] px-4 py-2 ml-2 rounded-full border border-[#333] text-sm font-medium cursor-pointer active:scale-95 transition-transform">
             <Globe className="w-4 h-4 text-gray-400" />
             <span>EN</span>
           </div>
@@ -203,6 +218,7 @@ export default function MenuPage() {
       </div>
 
       {/* Sub Navigation (Table, Search, Cart) */}
+<<<<<<< HEAD
       <div className="px-4 py-4">
         {!isSearchActive ? (
           <div className="flex items-center justify-between">
@@ -250,51 +266,50 @@ export default function MenuPage() {
             </button>
           </div>
         )}
+=======
+      <div className="px-4 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-2 bg-[#1e1e1e] px-4 py-2.5 rounded-full border border-[#333] shadow-inner">
+          <Grid2X2 className="w-4 h-4 text-[#eec777]" />
+          <span className="font-semibold text-sm text-gray-300">Table 12</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <button className="w-11 h-11 rounded-full border border-[#333] bg-[#1e1e1e] flex items-center justify-center active:scale-95 transition-transform shadow-md">
+            <Search className="w-5 h-5 text-gray-400" />
+          </button>
+          <Link href="/le-bistro/cart" className="w-11 h-11 rounded-full bg-[#eec777] flex items-center justify-center relative active:scale-95 transition-transform shadow-lg shadow-[#eec777]/20">
+            <ShoppingBag className="w-5 h-5 text-black" />
+            {cartItemCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full border-2 border-[#111111] flex items-center justify-center animate-in zoom-in duration-300">
+                {cartItemCount}
+              </span>
+            )}
+          </Link>
+        </div>
+>>>>>>> c72bc365521bcf8da90f784ea88b0002910ee968
       </div>
 
       <div className="px-4 py-2">
-        {/* Promotional Banner */}
-        <div className="relative rounded-2xl overflow-hidden mb-6 h-44 border border-[#333]">
-          <img src="https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=600&auto=format&fit=crop" className="w-full h-full object-cover opacity-80" alt="Food Offer" />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent p-5 flex flex-col justify-between">
-            <span className="bg-[#eec777] text-black text-xs font-bold px-3 py-1.5 rounded w-max uppercase tracking-wider">
-              Special Offer
-            </span>
-            <div>
-              <h2 className="text-white text-2xl font-bold leading-tight mb-2">Spend Rs. 3000<br/>save Rs. 500</h2>
-              <button className="bg-transparent text-[#eec777] border border-[#eec777] font-medium text-sm px-5 py-2 rounded-full inline-flex items-center gap-1 active:bg-[#eec777] active:text-black transition-colors">
-                Browse offer <span>→</span>
-              </button>
-            </div>
-          </div>
-        </div>
+        {/* Auto-Rolling Promotional Banner */}
+        <PromoCarousel />
 
         {/* Categories */}
-        <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide mb-6">
-          {CATEGORIES.map(category => (
-            <button 
-              key={category}
-              onClick={() => setActiveCategory(category)}
-              className={`whitespace-nowrap px-6 py-2.5 rounded-full text-sm font-medium transition-colors ${
-                activeCategory === category 
-                  ? 'bg-[#eec777] text-black shadow-sm' 
-                  : 'bg-[#1e1e1e] text-gray-400 border border-[#333] active:bg-[#333]'
-              }`}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
+        <CategoryFilter 
+          categories={CATEGORIES} 
+          activeCategory={activeCategory} 
+          onSelect={setActiveCategory}
+          onOpenAI={() => setIsAIModalOpen(true)}
+        />
 
         {/* Section Title */}
         <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-bold">{activeCategory === "All" ? "Full Menu" : activeCategory}</h3>
+          <h3 className="text-lg font-bold tracking-tight">{activeCategory === "All" ? "Full Menu" : activeCategory}</h3>
           {activeCategory !== "All" && (
-            <button onClick={() => setActiveCategory("All")} className="text-sm text-[#eec777] font-medium p-2 -mr-2 active:opacity-70">View All</button>
+            <button onClick={() => setActiveCategory("All")} className="text-sm text-[#eec777] font-semibold p-2 -mr-2 active:scale-95 transition-transform">View All</button>
           )}
         </div>
 
         {/* Menu List */}
+<<<<<<< HEAD
         {filteredItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <div className="w-16 h-16 bg-[#1e1e1e] rounded-full flex items-center justify-center mb-4">
@@ -448,6 +463,38 @@ export default function MenuPage() {
             </div>
           </div>
         </div>
+=======
+        <div className="flex flex-col gap-4">
+          {filteredItems.map((item) => (
+            <MenuItemCard 
+              key={item.id} 
+              item={item} 
+              onClick={() => openModal(item)} 
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* AI Assistant Modal */}
+      {isAIModalOpen && (
+        <AIAssistantModal 
+          onClose={() => setIsAIModalOpen(false)} 
+          onSelectMeal={(meal) => openModal(meal)}
+        />
+      )}
+
+      {/* Meal Detail Modal */}
+      {selectedMeal && (
+        <ProductModal 
+          meal={selectedMeal}
+          onClose={closeModal}
+          onAddToCart={handleAddToCart}
+          selectedPortionIdx={selectedPortionIdx}
+          setSelectedPortionIdx={setSelectedPortionIdx}
+          quantity={modalQuantity}
+          setQuantity={setModalQuantity}
+        />
+>>>>>>> c72bc365521bcf8da90f784ea88b0002910ee968
       )}
     </div>
   );

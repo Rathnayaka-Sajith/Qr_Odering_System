@@ -23,6 +23,31 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [isInitialized, setIsInitialized] = useState(false);
+
+  // Load from localStorage on initial render
+  React.useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem("bistro_cart");
+      if (savedCart) {
+        setCart(JSON.parse(savedCart));
+      }
+    } catch (e) {
+      console.error("Failed to load cart from localStorage", e);
+    }
+    setIsInitialized(true);
+  }, []);
+
+  // Save to localStorage whenever cart changes
+  React.useEffect(() => {
+    if (isInitialized) {
+      try {
+        localStorage.setItem("bistro_cart", JSON.stringify(cart));
+      } catch (e) {
+        console.error("Failed to save cart to localStorage", e);
+      }
+    }
+  }, [cart, isInitialized]);
 
   const addToCart = (item: Omit<CartItem, "quantity">) => {
     setCart((prev) => {
