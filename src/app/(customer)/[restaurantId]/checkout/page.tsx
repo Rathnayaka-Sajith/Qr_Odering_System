@@ -1,13 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Info } from "lucide-react";
+import { ArrowLeft, Info, CreditCard, Utensils, X } from "lucide-react";
 import { useCart } from "../../CartContext";
 import { useState } from "react";
+import { useRouter, useParams } from "next/navigation";
 
 export default function CheckoutPage() {
-  const { cart, getCartTotal } = useCart();
+  const { cart, getCartTotal, clearCart } = useCart();
   const [tipPercent, setTipPercent] = useState(7);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isClosingModal, setIsClosingModal] = useState(false);
+  const router = useRouter();
+  const params = useParams();
   
   const subtotal = getCartTotal() + 1750.00;
   const tipAmount = subtotal * (tipPercent / 100);
@@ -15,11 +20,34 @@ export default function CheckoutPage() {
   const taxes = subtotal * 0.1; // 10% tax for realism
   const totalBill = subtotal + tipAmount - promotion + taxes;
 
+  const openPaymentModal = () => {
+    setIsPaymentModalOpen(true);
+    setIsClosingModal(false);
+  };
+
+  const closePaymentModal = () => {
+    setIsClosingModal(true);
+    setTimeout(() => {
+      setIsPaymentModalOpen(false);
+    }, 300);
+  };
+
+  const handlePaymentSelection = (method: 'table' | 'card') => {
+    // In a real app, 'card' might route to a Stripe page. 
+    // For now, both will process the order and go to success.
+    clearCart();
+    closePaymentModal();
+    // Use timeout to allow smooth closing of the modal before navigation
+    setTimeout(() => {
+      router.push(`/${params.restaurantId}/success`);
+    }, 300);
+  };
+
   return (
     <div className="min-h-full bg-[#111111] pb-32 font-sans text-white flex flex-col relative">
       {/* Top Navigation */}
       <div className="px-4 py-4 flex items-center bg-[#1e1e1e] border-b border-[#333]">
-        <Link href="/le-bistro/cart" className="p-3 -m-3 mr-3">
+        <Link href={`/${params.restaurantId}/cart`} className="p-3 -m-3 mr-3">
           <ArrowLeft className="w-6 h-6 text-gray-300" />
         </Link>
         <span className="font-bold text-lg">Checkout</span>
@@ -81,7 +109,7 @@ export default function CheckoutPage() {
               <button 
                 key={percent}
                 onClick={() => setTipPercent(percent)}
-                className={`px-5 py-2 rounded-full text-sm font-medium ${tipPercent === percent ? 'bg-[#eec777] text-black shadow-[0_0_15px_rgba(238,199,119,0.3)]' : 'bg-[#1e1e1e] text-gray-400 border border-[#333]'}`}
+                className={`px-5 py-2 rounded-full text-sm font-medium touch-manipulation ${tipPercent === percent ? 'bg-[#eec777] text-black shadow-[0_0_15px_rgba(238,199,119,0.3)]' : 'bg-[#1e1e1e] text-gray-400 border border-[#333]'}`}
               >
                 {percent}%
               </button>
@@ -113,11 +141,71 @@ export default function CheckoutPage() {
       </div>
 
       {/* Sticky Bottom Action */}
-      <div className="sticky bottom-0 left-0 right-0 bg-[#1e1e1e] border-t border-[#333] px-4 py-4 shadow-[0_-4px_15px_rgba(0,0,0,0.5)] z-50">
-        <Link href="/le-bistro/success" onClick={useCart().clearCart} className="w-full bg-[#eec777] hover:bg-[#d5b062] text-black font-bold py-3.5 rounded-full flex items-center justify-center gap-2 transition-colors">
+      <div className="sticky bottom-0 left-0 right-0 bg-[#1e1e1e] border-t border-[#333] px-4 py-4 shadow-[0_-4px_15px_rgba(0,0,0,0.5)] z-40">
+        <button 
+          onClick={openPaymentModal} 
+          className="w-full bg-[#eec777] hover:bg-[#d5b062] active:scale-95 text-black font-bold py-3.5 rounded-full flex items-center justify-center gap-2 transition-transform touch-manipulation"
+        >
           Pay Rs. {totalBill.toFixed(2)}
-        </Link>
+        </button>
       </div>
+
+      {/* Payment Method Modal */}
+      {isPaymentModalOpen && (
+        <div 
+          className={`fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex justify-center items-end sm:items-center ${
+            isClosingModal ? 'animate-out fade-out duration-[300ms]' : 'animate-in fade-in duration-[400ms]'
+          }`}
+          onClick={closePaymentModal}
+        >
+          <div 
+            className={`bg-[#111111] w-full sm:w-[450px] rounded-t-3xl sm:rounded-3xl border-t sm:border border-[#333] flex flex-col relative shadow-2xl p-6 ${
+              isClosingModal 
+                ? 'animate-out slide-out-to-bottom-full sm:slide-out-to-bottom-10 duration-[300ms] ease-in' 
+                : 'animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-10 duration-[600ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-white">Select Payment Method</h2>
+              <button 
+                onClick={closePaymentModal}
+                className="w-8 h-8 rounded-full bg-[#222] flex items-center justify-center text-gray-400 active:scale-90 transition-transform touch-manipulation"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="flex flex-col gap-4">
+              <button 
+                onClick={() => handlePaymentSelection('table')}
+                className="flex items-center gap-4 bg-[#1e1e1e] border border-[#333] p-4 rounded-2xl active:bg-[#252525] active:border-[#eec777]/50 transition-colors touch-manipulation text-left"
+              >
+                <div className="w-12 h-12 bg-[#2a2a2a] rounded-full flex items-center justify-center flex-shrink-0">
+                  <Utensils className="w-6 h-6 text-[#eec777]" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-gray-100 text-lg leading-tight">Pay at Table</h3>
+                  <p className="text-gray-400 text-sm mt-0.5">Pay with cash when you finish</p>
+                </div>
+              </button>
+
+              <button 
+                onClick={() => handlePaymentSelection('card')}
+                className="flex items-center gap-4 bg-[#1e1e1e] border border-[#333] p-4 rounded-2xl active:bg-[#252525] active:border-[#eec777]/50 transition-colors touch-manipulation text-left"
+              >
+                <div className="w-12 h-12 bg-[#2a2a2a] rounded-full flex items-center justify-center flex-shrink-0">
+                  <CreditCard className="w-6 h-6 text-[#eec777]" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-gray-100 text-lg leading-tight">Pay with Card</h3>
+                  <p className="text-gray-400 text-sm mt-0.5">Secure online payment now</p>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

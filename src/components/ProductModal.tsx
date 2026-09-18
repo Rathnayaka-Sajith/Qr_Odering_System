@@ -41,15 +41,15 @@ export function ProductModal({
   return (
     <div 
       className={`fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex justify-center items-end ${
-        isClosing ? 'animate-out fade-out duration-[300ms]' : 'animate-in fade-in duration-[400ms]'
+        isClosing ? 'animate-out fade-out duration-[300ms]' : 'animate-in fade-in duration-[700ms]'
       }`} 
       onClick={handleClose}
     >
       <div 
-        className={`bg-[#111111] w-full max-w-[400px] max-h-[85vh] rounded-t-3xl border-t border-l border-r border-[#333] flex flex-col relative shadow-2xl ${
+        className={`bg-[#111111] w-full max-w-[400px] max-h-[55vh] rounded-t-3xl border-t border-l border-r border-[#333] flex flex-col relative shadow-2xl ${
           isClosing 
             ? 'animate-out slide-out-to-bottom-full duration-[300ms] ease-in' 
-            : 'animate-in slide-in-from-bottom-full duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
+            : 'animate-in slide-in-from-bottom-full duration-[700ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
         }`}
         onClick={(e) => e.stopPropagation()}
       >

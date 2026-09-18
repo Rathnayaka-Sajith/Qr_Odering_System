@@ -61,15 +61,15 @@ export function AIAssistantModal({ onClose, onSelectMeal }: AIAssistantModalProp
   return (
     <div 
       className={`fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex justify-center items-end sm:items-center ${
-        isClosing ? 'animate-out fade-out duration-[300ms]' : 'animate-in fade-in duration-[400ms]'
+        isClosing ? 'animate-out fade-out duration-[300ms]' : 'animate-in fade-in duration-[700ms]'
       }`} 
       onClick={handleClose}
     >
       <div 
-        className={`bg-[#111111] w-full sm:w-[450px] max-h-[90vh] sm:rounded-3xl rounded-t-3xl border-t sm:border border-[#333] flex flex-col relative shadow-2xl overflow-hidden ${
+        className={`bg-[#111111] w-full sm:w-[450px] h-[60vh] sm:h-auto sm:max-h-[90vh] sm:rounded-3xl rounded-t-3xl border-t sm:border border-[#333] flex flex-col relative shadow-2xl overflow-hidden ${
           isClosing 
             ? 'animate-out slide-out-to-bottom-full sm:slide-out-to-bottom-10 duration-[300ms] ease-in' 
-            : 'animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-10 duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
+            : 'animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-10 duration-[700ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
