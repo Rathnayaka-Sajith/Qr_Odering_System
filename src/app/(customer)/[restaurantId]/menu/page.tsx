@@ -51,6 +51,79 @@ const ALL_ITEMS: MenuItem[] = [
       { name: "Standard", price: 850.00 }
     ],
     image: "https://images.unsplash.com/photo-1596797038530-2c107229654b?q=80&w=600&auto=format&fit=crop"
+  },
+  {
+    id: 4,
+    title: "Hot Butter Cuttlefish (HBC)",
+    description: "Crispy fried cuttlefish tossed in a sweet, spicy, and buttery sauce with spring onions and chili flakes. The ultimate appetizer.",
+    category: "Signature Dishes",
+    portions: [
+      { name: "Small", price: 1800.00 },
+      { name: "Large", price: 3200.00 }
+    ],
+    image: "https://images.unsplash.com/photo-1599084993091-1cb5c0721cc6?q=80&w=600&auto=format&fit=crop"
+  },
+  {
+    id: 5,
+    title: "Chicken Dum Biryani",
+    description: "Fragrant basmati rice slow-cooked with marinated chicken and aromatic spices, served with raita and boiled egg.",
+    category: "Rice & Curry",
+    portions: [
+      { name: "Regular", price: 1300.00 },
+      { name: "Sawan (For 4)", price: 4800.00 }
+    ],
+    image: "https://images.unsplash.com/photo-1589302168068-964664d93cb0?q=80&w=600&auto=format&fit=crop"
+  },
+  {
+    id: 6,
+    title: "String Hoppers Set",
+    description: "15 pieces of soft string hoppers served with creamy potato curry (Kiri Hodi) and spicy coconut sambol.",
+    category: "Signature Dishes",
+    portions: [
+      { name: "Standard", price: 650.00 }
+    ],
+    image: "https://images.unsplash.com/photo-1626804475297-41609ea064eb?q=80&w=600&auto=format&fit=crop"
+  },
+  {
+    id: 7,
+    title: "Beef Curry & Roast Paan",
+    description: "Wood-fired crispy roast paan paired with a rich, dark, and deeply spiced traditional beef curry.",
+    category: "Signature Dishes",
+    portions: [
+      { name: "Standard", price: 1100.00 }
+    ],
+    image: "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?q=80&w=600&auto=format&fit=crop"
+  },
+  {
+    id: 8,
+    title: "Crispy Egg Hopper",
+    description: "A bowl-shaped thin crispy pancake made from fermented rice flour and coconut milk, baked with a soft egg in the center.",
+    category: "Kottu & Roti",
+    portions: [
+      { name: "Per Piece", price: 150.00 }
+    ],
+    image: "https://images.unsplash.com/photo-1625937759405-021b339d3cce?q=80&w=600&auto=format&fit=crop"
+  },
+  {
+    id: 9,
+    title: "Nasi Goreng",
+    description: "Indonesian style fried rice packed with chicken, prawns, and vegetables, topped with a perfect sunny-side-up egg and chicken satay.",
+    category: "Signature Dishes",
+    portions: [
+      { name: "Regular", price: 1650.00 }
+    ],
+    image: "https://images.unsplash.com/photo-1603133872878-f1f510200840?q=80&w=600&auto=format&fit=crop"
+  },
+  {
+    id: 10,
+    title: "Devilled Pork",
+    description: "Tender chunks of pork stir-fried with capsicum, tomatoes, and onions in a fiery, sweet and sour chili sauce.",
+    category: "Signature Dishes",
+    portions: [
+      { name: "Regular", price: 1400.00 },
+      { name: "Large", price: 2600.00 }
+    ],
+    image: "https://images.unsplash.com/photo-1544025162-811114215b80?q=80&w=600&auto=format&fit=crop"
   }
 ];
 
@@ -63,13 +136,20 @@ export default function MenuPage() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [selectedMeal, setSelectedMeal] = useState<MenuItem | null>(null);
   
+  // Search state
+  const [isSearchActive, setIsSearchActive] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  
   // Modal state
   const [selectedPortionIdx, setSelectedPortionIdx] = useState(0);
   const [modalQuantity, setModalQuantity] = useState(1);
 
-  const filteredItems = activeCategory === "All" 
-    ? ALL_ITEMS 
-    : ALL_ITEMS.filter(item => item.category === activeCategory);
+  const filteredItems = ALL_ITEMS.filter(item => {
+    const matchesCategory = activeCategory === "All" || item.category === activeCategory;
+    const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          item.description.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
 
   const openModal = (meal: MenuItem) => {
     setSelectedMeal(meal);
@@ -123,24 +203,53 @@ export default function MenuPage() {
       </div>
 
       {/* Sub Navigation (Table, Search, Cart) */}
-      <div className="px-4 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2 bg-[#1e1e1e] px-4 py-2.5 rounded-full border border-[#333]">
-          <Grid2X2 className="w-4 h-4 text-[#eec777]" />
-          <span className="font-semibold text-sm text-gray-300">Table 12</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <button className="w-11 h-11 rounded-full border border-[#333] bg-[#1e1e1e] flex items-center justify-center active:bg-[#333] transition-colors">
-            <Search className="w-5 h-5 text-gray-400" />
-          </button>
-          <Link href="/le-bistro/cart" className="w-11 h-11 rounded-full bg-[#eec777] flex items-center justify-center relative active:bg-[#d5b062] transition-colors">
-            <ShoppingBag className="w-5 h-5 text-black" />
-            {cartItemCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full border-2 border-[#111111] flex items-center justify-center">
-                {cartItemCount}
-              </span>
-            )}
-          </Link>
-        </div>
+      <div className="px-4 py-4">
+        {!isSearchActive ? (
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 bg-[#1e1e1e] px-4 py-2.5 rounded-full border border-[#333]">
+              <Grid2X2 className="w-4 h-4 text-[#eec777]" />
+              <span className="font-semibold text-sm text-gray-300">Table 12</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <button onClick={() => setIsSearchActive(true)} className="w-11 h-11 rounded-full border border-[#333] bg-[#1e1e1e] flex items-center justify-center active:bg-[#333] transition-colors">
+                <Search className="w-5 h-5 text-gray-400" />
+              </button>
+              <Link href="/le-bistro/cart" className="w-11 h-11 rounded-full bg-[#eec777] flex items-center justify-center relative active:bg-[#d5b062] transition-colors">
+                <ShoppingBag className="w-5 h-5 text-black" />
+                {cartItemCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full border-2 border-[#111111] flex items-center justify-center">
+                    {cartItemCount}
+                  </span>
+                )}
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 w-full animate-in fade-in slide-in-from-right-4 duration-200">
+            <div className="flex-grow flex items-center bg-[#1e1e1e] rounded-full border border-[#eec777] px-4 py-2.5 shadow-[0_0_10px_rgba(238,199,119,0.1)]">
+              <Search className="w-5 h-5 text-[#eec777] mr-2" />
+              <input 
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search meals..."
+                className="bg-transparent border-none outline-none text-sm text-white w-full placeholder-gray-500"
+              />
+              {searchQuery && (
+                <button onClick={() => setSearchQuery("")} className="p-1 -m-1">
+                  <X className="w-4 h-4 text-gray-400" />
+                </button>
+              )}
+            </div>
+            <button 
+              onClick={() => { setIsSearchActive(false); setSearchQuery(""); }} 
+              className="text-sm font-medium text-gray-400 p-2 -m-2 active:text-white transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="px-4 py-2">
@@ -186,43 +295,77 @@ export default function MenuPage() {
         </div>
 
         {/* Menu List */}
-        <div className="flex flex-col gap-4">
-          {filteredItems.map((item) => (
-            <div 
-              key={item.id} 
-              onClick={() => openModal(item)}
-              className="flex gap-4 bg-[#1e1e1e] p-3 rounded-2xl border border-[#333] cursor-pointer active:bg-[#252525] transition-colors"
+        {filteredItems.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <div className="w-16 h-16 bg-[#1e1e1e] rounded-full flex items-center justify-center mb-4">
+              <Search className="w-8 h-8 text-gray-500" />
+            </div>
+            <h3 className="text-lg font-bold text-gray-200 mb-2">No meals found</h3>
+            <p className="text-gray-400 text-sm max-w-[250px]">
+              We couldn't find anything matching "{searchQuery}". Try searching for something else.
+            </p>
+            <button 
+              onClick={() => {
+                setSearchQuery("");
+                setActiveCategory("All");
+              }} 
+              className="mt-6 text-[#eec777] font-medium border border-[#eec777] px-6 py-2 rounded-full"
             >
-              {/* Product Image */}
-              <div className="relative w-28 h-28 flex-shrink-0">
-                <img src={item.image} alt={item.title} className="w-full h-full object-cover rounded-xl opacity-90" />
-              </div>
-              
-              {/* Product Info */}
-              <div className="flex flex-col justify-between py-1 flex-grow">
-                <div>
-                  <h4 className="font-bold text-sm leading-tight mb-1 text-gray-100">{item.title}</h4>
-                  <p className="text-gray-400 text-xs line-clamp-2 leading-relaxed">{item.description}</p>
-                </div>
-                <div className="flex items-center justify-between mt-2">
-                  <span className="font-semibold text-[#eec777] text-sm">
-                    Rs. {item.portions[0].price.toFixed(2)}
-                  </span>
-                  <div className="w-9 h-9 rounded-full bg-[#333] flex items-center justify-center text-white pointer-events-none">
-                    <Plus className="w-5 h-5" />
+              Clear Search
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4">
+            {filteredItems.map((item) => (
+              <div 
+                key={item.id} 
+                onClick={() => openModal(item)}
+                className="flex flex-col bg-[#1e1e1e] rounded-2xl border border-[#333] cursor-pointer active:scale-95 transition-transform duration-200 overflow-hidden"
+              >
+                {/* Product Image */}
+                <div className="relative aspect-square w-full">
+                  <img src={item.image} alt={item.title} className="w-full h-full object-cover opacity-90" />
+                  
+                  {/* Price Badge on Image */}
+                  <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-lg border border-[#333]">
+                    <span className="font-bold text-[#eec777] text-xs">
+                      Rs. {item.portions[0].price.toFixed(0)}
+                    </span>
                   </div>
                 </div>
+                
+                {/* Product Info */}
+                <div className="p-3">
+                  <h4 className="font-bold text-sm leading-tight text-gray-100 text-center line-clamp-2">{item.title}</h4>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
+
+      <style>{`
+        @keyframes slideUpSmooth {
+          0% { transform: translateY(100%); }
+          100% { transform: translateY(0); }
+        }
+        @keyframes fadeInSmooth {
+          0% { opacity: 0; backdrop-filter: blur(0px); }
+          100% { opacity: 1; backdrop-filter: blur(12px); }
+        }
+        .animate-modal-slide {
+          animation: slideUpSmooth 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-backdrop-fade {
+          animation: fadeInSmooth 0.3s ease-out forwards;
+        }
+      `}</style>
 
       {/* Meal Detail Modal */}
       {selectedMeal && (
-        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-md flex justify-center items-end" onClick={closeModal}>
+        <div className="fixed inset-0 z-[100] bg-black/50 flex justify-center items-end animate-backdrop-fade" onClick={closeModal}>
           <div 
-            className="bg-[#111111] w-full max-w-[400px] max-h-[75vh] rounded-t-3xl border-t border-l border-r border-[#333] flex flex-col relative animate-in slide-in-from-bottom-full duration-300"
+            className="bg-[#111111] w-full max-w-[400px] max-h-[85vh] rounded-t-3xl border-t border-l border-r border-[#333] flex flex-col relative animate-modal-slide shadow-[0_-10px_40px_rgba(0,0,0,0.5)]"
             onClick={(e) => e.stopPropagation()} // Prevent clicking inside modal from closing it
           >
             
