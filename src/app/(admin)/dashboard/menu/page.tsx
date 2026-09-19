@@ -1,1 +1,169 @@
-export default function Page() { return <div>menu Page</div> }
+'use client';
+
+import { useState } from 'react';
+import { Plus, Search } from 'lucide-react';
+import { mockMenuItems, mockCategories, AdminMenuItem } from '@/lib/admin-mock-data';
+import MenuTable from '@/components/admin/MenuTable';
+import MenuItemFormModal from '@/components/admin/MenuItemFormModal';
+
+export default function MenuManagementPage() {
+  const [items, setItems] = useState<AdminMenuItem[]>(mockMenuItems);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<AdminMenuItem | null>(null);
+
+  // Filter items based on search and category
+  const filteredItems = items.filter((item) => {
+    const matchesSearch =
+      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.description.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCategory =
+      activeCategory === 'All' || item.category === activeCategory;
+    return matchesSearch && matchesCategory;
+  });
+
+  const handleEdit = (item: AdminMenuItem) => {
+    setEditingItem(item);
+    setIsModalOpen(true);
+  };
+
+  const handleDelete = (item: AdminMenuItem) => {
+    if (confirm(`Are you sure you want to delete "${item.name}"?`)) {
+      setItems((prev) => prev.filter((i) => i.id !== item.id));
+    }
+  };
+
+  const handleToggleSoldOut = (item: AdminMenuItem) => {
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === item.id ? { ...i, soldOut: !i.soldOut } : i
+      )
+    );
+  };
+
+  const handleSave = (data: Partial<AdminMenuItem>) => {
+    if (editingItem) {
+      // Update existing item
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === editingItem.id ? { ...i, ...data } : i
+        )
+      );
+    } else {
+      // Add new item
+      const newItem: AdminMenuItem = {
+        id: `m${Date.now()}`,
+        name: data.name || 'New Item',
+        description: data.description || '',
+        category: data.category || 'Appetizers',
+        price: data.price || 0,
+        image: data.image || '',
+        soldOut: data.soldOut || false,
+        variants: data.variants,
+        modifiers: data.modifiers,
+      };
+      setItems((prev) => [...prev, newItem]);
+    }
+    setIsModalOpen(false);
+    setEditingItem(null);
+  };
+
+  const handleAddNew = () => {
+    setEditingItem(null);
+    setIsModalOpen(true);
+  };
+
+  return (
+    <div>
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            Menu Management
+          </h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            Manage your restaurant menu items, prices, and availability.
+          </p>
+        </div>
+        <button
+          onClick={handleAddNew}
+          className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-5 py-2.5 rounded-xl font-medium transition-colors shadow-sm"
+        >
+          <Plus className="w-5 h-5" />
+          Add Menu Item
+        </button>
+      </div>
+
+      {/* Search & Category Filters */}
+      <div className="mt-6 space-y-4">
+        {/* Search Bar */}
+        <div className="relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search menu items..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-12 pr-4 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-shadow"
+          />
+        </div>
+
+        {/* Category Tabs */}
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+          {mockCategories.map((category) => (
+            <button
+              key={category}
+              onClick={() => setActiveCategory(category)}
+              className={`whitespace-nowrap px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                activeCategory === category
+                  ? 'bg-orange-500 text-white shadow-sm'
+                  : 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
+              }`}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Results Summary */}
+      <div className="mt-4 mb-2">
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Showing {filteredItems.length} of {items.length} items
+          {activeCategory !== 'All' && ` in ${activeCategory}`}
+        </p>
+      </div>
+
+      {/* Menu Table */}
+      {filteredItems.length > 0 ? (
+        <MenuTable
+          items={filteredItems}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onToggleSoldOut={handleToggleSoldOut}
+        />
+      ) : (
+        <div className="mt-6 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-12 text-center">
+          <p className="text-gray-500 dark:text-gray-400 text-lg">
+            No menu items found.
+          </p>
+          <p className="text-gray-400 dark:text-gray-500 text-sm mt-1">
+            Try adjusting your search or category filter.
+          </p>
+        </div>
+      )}
+
+      {/* Add/Edit Modal */}
+      <MenuItemFormModal
+        isOpen={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingItem(null);
+        }}
+        item={editingItem}
+        onSave={handleSave}
+      />
+    </div>
+  );
+}

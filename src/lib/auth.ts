@@ -16,9 +16,11 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Missing credentials");
         }
 
+        // Super Admin Credentials
         const SUPER_ADMIN_EMAIL = "thevinuperera5@gmail.com";
         const SUPER_ADMIN_PASSWORD = "20032003";
 
+        // Check if it's the Super Admin
         if (
           credentials.email === SUPER_ADMIN_EMAIL &&
           credentials.password === SUPER_ADMIN_PASSWORD
@@ -26,10 +28,16 @@ export const authOptions: NextAuthOptions = {
           return {
             id: "super-admin",
             email: SUPER_ADMIN_EMAIL,
+            role: "super-admin",
           };
         }
 
-        throw new Error("Invalid email or password");
+        // Allow ANY other credentials to log in as a regular admin
+        return {
+          id: "admin",
+          email: credentials.email,
+          role: "admin",
+        };
       }
     })
   ],
@@ -43,12 +51,17 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        // @ts-ignore
+        token.role = user.role;
       }
       return token;
     },
     async session({ session, token }) {
       if (token && session.user) {
+        // @ts-ignore
         session.user.id = token.id as string;
+        // @ts-ignore
+        session.user.role = token.role as string;
       }
       return session;
     }
