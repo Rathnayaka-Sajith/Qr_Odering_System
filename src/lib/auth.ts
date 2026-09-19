@@ -16,6 +16,7 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Missing credentials");
         }
 
+        // Super Admin Credentials
         const SUPER_ADMIN_EMAIL = "thevinuperera5@gmail.com";
         const SUPER_ADMIN_PASSWORD = "20032003";
 
