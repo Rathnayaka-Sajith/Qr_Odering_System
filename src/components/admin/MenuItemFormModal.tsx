@@ -84,19 +84,19 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div 
-        className="absolute inset-0 bg-black/50 transition-opacity" 
+        className="absolute inset-0 bg-black/90 backdrop-blur-3xl transition-opacity animate-fadeIn" 
         onClick={onClose}
       />
-      <div className="relative w-full max-w-md bg-white dark:bg-gray-900 h-full shadow-2xl flex flex-col transform transition-transform duration-300 translate-x-0">
-        <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+      <div className="relative w-full max-w-md glass-modal h-full shadow-2xl flex flex-col transform transition-transform duration-300 translate-x-0">
+        <div className="p-6 border-b border-white/20 dark:border-white/10 flex items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white">
             {item ? `Edit ${item.name}` : 'Add Menu Item'}
           </h2>
           <button 
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+            className="p-1.5 rounded-xl text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-white/20 dark:hover:bg-white/10 transition-colors"
           >
-            <X size={24} />
+            <X size={22} />
           </button>
         </div>
 
@@ -109,7 +109,7 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-colors"
+              className="glass-input w-full px-4 py-3 rounded-xl text-gray-900 dark:text-white outline-none"
             />
           </div>
 
@@ -121,7 +121,7 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-colors resize-none"
+              className="glass-input w-full px-4 py-3 rounded-xl text-gray-900 dark:text-white outline-none resize-none"
             />
           </div>
 
@@ -132,12 +132,12 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-colors"
+              className="glass-input w-full px-4 py-3 rounded-xl text-gray-900 dark:text-white outline-none cursor-pointer"
             >
-              <option value="Appetizers">Appetizers</option>
-              <option value="Main Course">Main Course</option>
-              <option value="Drinks">Drinks</option>
-              <option value="Desserts">Desserts</option>
+              <option value="Appetizers" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Appetizers</option>
+              <option value="Main Course" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Main Course</option>
+              <option value="Drinks" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Drinks</option>
+              <option value="Desserts" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Desserts</option>
             </select>
           </div>
 
@@ -146,12 +146,12 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
               Price
             </label>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">Rs.</span>
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 font-medium">Rs.</span>
               <input 
                 type="number"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                className="w-full pl-12 pr-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-colors"
+                className="glass-input w-full pl-12 pr-4 py-3 rounded-xl text-gray-900 dark:text-white outline-none"
               />
             </div>
           </div>
@@ -170,7 +170,7 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
               </label>
               <button 
                 onClick={addVariant}
-                className="flex items-center gap-1 text-sm text-orange-500 hover:text-orange-600 font-medium"
+                className="flex items-center gap-1 text-sm text-orange-500 hover:text-orange-600 font-medium transition-colors"
               >
                 <Plus size={16} /> Add Variant
               </button>
@@ -183,18 +183,18 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
                     value={variant.name}
                     onChange={(e) => updateVariant(index, 'name', e.target.value)}
                     placeholder="Variant name"
-                    className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-orange-500"
+                    className="glass-input flex-1 px-3 py-2 rounded-xl text-sm text-gray-900 dark:text-white outline-none"
                   />
                   <input 
                     type="number"
                     value={variant.price || ''}
                     onChange={(e) => updateVariant(index, 'price', parseFloat(e.target.value))}
                     placeholder="Price"
-                    className="w-24 px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-orange-500"
+                    className="glass-input w-24 px-3 py-2 rounded-xl text-sm text-gray-900 dark:text-white outline-none"
                   />
                   <button 
                     onClick={() => removeVariant(index)}
-                    className="p-2 text-gray-400 hover:text-red-500"
+                    className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
                   >
                     <X size={18} />
                   </button>
@@ -210,7 +210,7 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
               </label>
               <button 
                 onClick={addModifier}
-                className="flex items-center gap-1 text-sm text-orange-500 hover:text-orange-600 font-medium"
+                className="flex items-center gap-1 text-sm text-orange-500 hover:text-orange-600 font-medium transition-colors"
               >
                 <Plus size={16} /> Add Modifier
               </button>
@@ -223,11 +223,11 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
                     value={modifier}
                     onChange={(e) => updateModifier(index, e.target.value)}
                     placeholder="Modifier (e.g. Less Sugar)"
-                    className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-orange-500"
+                    className="glass-input flex-1 px-3 py-2 rounded-xl text-sm text-gray-900 dark:text-white outline-none"
                   />
                   <button 
                     onClick={() => removeModifier(index)}
-                    className="p-2 text-gray-400 hover:text-red-500"
+                    className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
                   >
                     <X size={18} />
                   </button>
@@ -237,16 +237,16 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
           </div>
         </div>
 
-        <div className="p-6 border-t border-gray-200 dark:border-gray-800 flex gap-3">
+        <div className="p-6 border-t border-white/20 dark:border-white/10 flex gap-3">
           <button 
             onClick={onClose}
-            className="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-xl text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+            className="flex-1 px-4 py-3 border border-white/20 dark:border-white/10 rounded-xl text-gray-700 dark:text-gray-300 font-medium hover:bg-white/40 dark:hover:bg-white/5 transition-all"
           >
             Cancel
           </button>
           <button 
             onClick={handleSave}
-            className="flex-1 px-4 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-medium transition-colors"
+            className="flex-1 px-4 py-3 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white rounded-xl font-medium shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all"
           >
             Save
           </button>

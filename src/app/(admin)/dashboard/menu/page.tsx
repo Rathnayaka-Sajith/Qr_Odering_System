@@ -75,7 +75,7 @@ export default function MenuManagementPage() {
   };
 
   return (
-    <div>
+    <div className="space-y-6 animate-fadeIn">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -88,7 +88,7 @@ export default function MenuManagementPage() {
         </div>
         <button
           onClick={handleAddNew}
-          className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-5 py-2.5 rounded-xl font-medium transition-colors shadow-sm"
+          className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-5 py-2.5 rounded-2xl font-medium transition-all duration-300 shadow-lg shadow-orange-500/25 hover:scale-[1.02] active:scale-[0.98]"
         >
           <Plus className="w-5 h-5" />
           Add Menu Item
@@ -105,7 +105,7 @@ export default function MenuManagementPage() {
             placeholder="Search menu items..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-12 pr-4 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-shadow"
+            className="w-full pl-12 pr-4 py-2.5 glass-input border border-white/20 dark:border-white/10 rounded-2xl text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
           />
         </div>
 
@@ -115,10 +115,10 @@ export default function MenuManagementPage() {
             <button
               key={category}
               onClick={() => setActiveCategory(category)}
-              className={`whitespace-nowrap px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              className={`whitespace-nowrap px-4 py-2 rounded-2xl text-sm font-medium transition-all duration-300 ${
                 activeCategory === category
-                  ? 'bg-orange-500 text-white shadow-sm'
-                  : 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
+                  ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25 hover:scale-[1.02]'
+                  : 'glass-card border border-white/20 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:scale-[1.02]'
               }`}
             >
               {category}
@@ -144,7 +144,7 @@ export default function MenuManagementPage() {
           onToggleSoldOut={handleToggleSoldOut}
         />
       ) : (
-        <div className="mt-6 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-12 text-center">
+        <div className="mt-6 glass-card rounded-2xl border border-white/20 dark:border-white/10 p-12 text-center">
           <p className="text-gray-500 dark:text-gray-400 text-lg">
             No menu items found.
           </p>

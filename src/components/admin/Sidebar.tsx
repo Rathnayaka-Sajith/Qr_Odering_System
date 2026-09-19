@@ -45,7 +45,7 @@ export default function Sidebar({
   const SidebarContent = () => (
     <>
       <div className="p-6 flex items-center gap-3">
-        <div className="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center shrink-0">
+        <div className="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center shrink-0 shadow-lg shadow-orange-500/20">
           <UtensilsCrossed className="w-5 h-5 text-white" />
         </div>
         {!collapsed && (
@@ -65,12 +65,12 @@ export default function Sidebar({
               key={item.href}
               href={item.href}
               onClick={() => onMobileClose()}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group ${
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 hover:translate-x-1 group ${
                 collapsed ? 'justify-center' : ''
               } ${
                 isActive
-                  ? 'bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400'
-                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                  ? 'bg-orange-500/15 dark:bg-orange-500/20 backdrop-blur-sm text-orange-600 dark:text-orange-400'
+                  : 'text-gray-600 dark:text-gray-400 hover:bg-white/40 dark:hover:bg-white/5'
               }`}
               title={collapsed ? item.label : undefined}
             >
@@ -85,10 +85,10 @@ export default function Sidebar({
         })}
       </div>
 
-      <div className="p-4 border-t border-gray-200 dark:border-gray-800 space-y-2">
+      <div className="p-4 border-t border-white/20 dark:border-white/10 space-y-2">
         <button
           onClick={onToggle}
-          className="hidden md:flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all group"
+          className="hidden md:flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-white/40 dark:hover:bg-white/5 transition-all duration-200 group"
           title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
         >
           {collapsed ? (
@@ -101,7 +101,7 @@ export default function Sidebar({
 
         <button
           onClick={() => signOut({ callbackUrl: '/adminlogin' })}
-          className={`flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all group ${
+          className={`flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:bg-red-500/10 dark:hover:bg-red-500/20 transition-all duration-200 group ${
             collapsed ? 'justify-center' : ''
           }`}
           title={collapsed ? 'Logout' : undefined}
@@ -118,14 +118,14 @@ export default function Sidebar({
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          className="fixed inset-0 bg-black/90 backdrop-blur-3xl z-40 md:hidden"
           onClick={onMobileClose}
         />
       )}
 
       {/* Mobile Sidebar */}
       <div
-        className={`fixed inset-y-0 left-0 w-64 z-50 md:hidden bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex flex-col transition-transform duration-300 ${
+        className={`fixed inset-y-0 left-0 w-64 z-50 md:hidden glass-sidebar flex flex-col transition-transform duration-300 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -134,7 +134,7 @@ export default function Sidebar({
 
       {/* Desktop Sidebar */}
       <div
-        className={`hidden md:flex flex-col bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 h-full transition-all duration-300 z-10 ${
+        className={`hidden md:flex flex-col glass-sidebar h-full transition-all duration-300 z-10 ${
           collapsed ? 'w-20' : 'w-64'
         }`}
       >

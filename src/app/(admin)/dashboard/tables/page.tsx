@@ -57,12 +57,14 @@ export default function TablesPage() {
   const displayTables = filteredTables.slice(0, 9);
 
   return (
-    <div>
+    <div className="space-y-6 animate-fadeIn">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Table Management</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Table Management</h1>
+        </div>
         <button
           onClick={handleAddNew}
-          className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-5 py-2.5 font-medium flex items-center justify-center gap-2 transition-colors"
+          className="bg-orange-500 hover:bg-orange-600 text-white rounded-2xl px-5 py-2.5 font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-lg shadow-orange-500/25 hover:scale-[1.02] active:scale-[0.98]"
         >
           <Plus className="w-5 h-5" />
           Add New Table
@@ -77,13 +79,13 @@ export default function TablesPage() {
             placeholder="Search by table name..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl pl-10 pr-4 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+            className="w-full glass-input border border-white/20 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
           />
         </div>
 
-        <div className="bg-[#fcfdfd] dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl p-3 flex flex-col gap-3">
+        <div className="glass-card rounded-2xl border border-white/20 dark:border-white/10 p-4 flex flex-col gap-3 transition-all duration-300">
           {/* Top Row: Zones */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 dark:border-gray-800 pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/20 dark:border-white/10 pb-3">
             <div className="flex flex-wrap items-center gap-2">
               {['All Zones', 'Main Dining', 'Outdoor Patio', 'Cocktail Lounge', 'Private Dining'].map(zone => {
                 const count = zone === 'All Zones' 
@@ -96,10 +98,10 @@ export default function TablesPage() {
                   <button
                     key={zone}
                     onClick={() => setZoneFilter(zone)}
-                    className={`px-3 py-1.5 rounded text-sm font-semibold transition-colors ${
+                    className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
                       isActive 
-                        ? 'bg-[#b84a14] text-white' 
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'bg-orange-500 text-white shadow-md shadow-orange-500/25 hover:scale-[1.02]' 
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
                     }`}
                   >
                     {zone} ({count})
@@ -109,9 +111,9 @@ export default function TablesPage() {
             </div>
             
             <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 font-medium px-2">
-              <input type="checkbox" className="rounded border-gray-300 text-orange-500 focus:ring-orange-500" />
+              <input type="checkbox" className="rounded border-white/20 dark:border-white/10 text-orange-500 focus:ring-orange-500" />
               <span>Select All Filtered</span>
-              <span className="bg-slate-200/60 dark:bg-slate-800 px-2 py-0.5 rounded text-xs font-bold text-slate-700 dark:text-slate-300 ml-1">
+              <span className="bg-white/40 dark:bg-white/10 backdrop-blur-sm border border-white/20 dark:border-white/10 px-2 py-0.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 ml-1">
                 0 selected
               </span>
             </div>
@@ -123,10 +125,10 @@ export default function TablesPage() {
             
             <button
               onClick={() => setStatusFilter('all')}
-              className={`px-3 py-1 rounded text-sm font-bold transition-colors ${
+              className={`px-3 py-1.5 rounded-xl text-sm font-bold transition-all duration-200 ${
                 statusFilter === 'all'
-                  ? 'bg-blue-100 text-blue-900 dark:bg-blue-900/30 dark:text-blue-300'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
               All ({tables.filter(t => zoneFilter === 'All Zones' || t.location === zoneFilter).length})
@@ -137,14 +139,16 @@ export default function TablesPage() {
               const count = zoneFiltered.filter(t => t.status === status).length;
               const isActive = statusFilter === status;
               
-              const dotColor = status === 'available' ? 'bg-emerald-600' : status === 'occupied' ? 'bg-orange-700' : 'bg-slate-500';
+              const dotColor = status === 'available' ? 'bg-emerald-500' : status === 'occupied' ? 'bg-orange-500' : 'bg-slate-400';
               
               return (
                 <button
                   key={status}
                   onClick={() => setStatusFilter(status)}
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded text-sm transition-colors ${
-                    isActive ? 'font-bold text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800' : 'text-slate-600 dark:text-slate-400 font-medium hover:bg-slate-50 dark:hover:bg-slate-800'
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition-all duration-200 ${
+                    isActive 
+                      ? 'font-bold text-slate-900 dark:text-white bg-white/60 dark:bg-white/10 shadow-sm border border-white/20 dark:border-white/10' 
+                      : 'text-slate-600 dark:text-slate-400 font-medium hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
                   <span className={`w-2 h-2 rounded-full ${dotColor}`}></span>
@@ -171,7 +175,7 @@ export default function TablesPage() {
       </div>
 
       {filteredTables.length === 0 && (
-        <div className="mt-12 text-center py-12 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl">
+        <div className="mt-12 text-center py-12 glass-card rounded-2xl border border-white/20 dark:border-white/10">
           <p className="text-gray-500 dark:text-gray-400">No tables found matching your criteria.</p>
         </div>
       )}
@@ -188,12 +192,12 @@ export default function TablesPage() {
       {/* QR Code Viewer Modal */}
       {viewingQR && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setViewingQR(null)}></div>
-          <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-sm w-full p-8 text-center animate-in zoom-in-95 duration-200">
+          <div className="absolute inset-0 bg-black/90 backdrop-blur-3xl" onClick={() => setViewingQR(null)}></div>
+          <div className="relative glass-modal rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center animate-scaleIn border border-white/20 dark:border-white/10">
             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{viewingQR.name}</h3>
-            <p className="text-sm text-gray-500 mb-6">{viewingQR.qrCodeLabel}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">{viewingQR.qrCodeLabel}</p>
             
-            <div className="bg-white p-4 rounded-xl shadow-inner border border-gray-100 inline-block">
+            <div className="bg-white p-4 rounded-2xl shadow-inner border border-white/20 inline-block">
               {/* Actual QR image */}
               <img 
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(viewingQR.name)}`} 
@@ -205,7 +209,7 @@ export default function TablesPage() {
             <div className="mt-8 flex gap-3">
               <button 
                 onClick={() => setViewingQR(null)}
-                className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-colors"
+                className="flex-1 py-2.5 rounded-2xl border border-white/20 dark:border-white/10 text-gray-700 dark:text-gray-300 font-medium hover:bg-white/40 dark:hover:bg-white/10 transition-all duration-200"
               >
                 Close
               </button>
@@ -214,7 +218,7 @@ export default function TablesPage() {
                   handleDownloadQR(viewingQR.id);
                   setViewingQR(null);
                 }}
-                className="flex-1 py-2.5 rounded-xl bg-orange-500 text-white font-medium hover:bg-orange-600 transition-colors"
+                className="flex-1 py-2.5 rounded-2xl bg-orange-500 text-white font-medium hover:bg-orange-600 transition-all duration-200 shadow-lg shadow-orange-500/25 hover:scale-[1.02] active:scale-[0.98]"
               >
                 Download
               </button>

@@ -32,22 +32,22 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
   const getStatusStyle = () => {
     switch (table.status) {
       case 'available':
-        return 'bg-emerald-200 text-emerald-900';
+        return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20';
       case 'occupied':
-        return 'bg-orange-200 text-orange-900';
+        return 'bg-orange-500/15 text-orange-700 dark:text-orange-400 border border-orange-500/20';
       case 'reserved':
-        return 'bg-indigo-200 text-indigo-900';
+        return 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20';
       default:
-        return 'bg-gray-200 text-gray-900';
+        return 'bg-gray-500/15 text-gray-700 dark:text-gray-400 border border-gray-500/20';
     }
   };
 
   const getStatusDot = () => {
     switch (table.status) {
-      case 'available': return 'bg-emerald-600';
-      case 'occupied': return 'bg-orange-600';
-      case 'reserved': return 'bg-indigo-600';
-      default: return 'bg-gray-600';
+      case 'available': return 'bg-emerald-500';
+      case 'occupied': return 'bg-orange-500';
+      case 'reserved': return 'bg-indigo-500';
+      default: return 'bg-gray-500';
     }
   };
 
@@ -57,12 +57,12 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
   };
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-[0_2px_8px_rgba(0,0,0,0.04)] p-5 flex flex-col h-full">
+    <div className="glass-card rounded-2xl hover:-translate-y-1 hover:shadow-xl transition-all duration-300 p-5 flex flex-col h-full">
       {/* Top Header Section */}
       <div className="flex justify-between items-start mb-4">
         <div className="flex gap-3">
           <div className="pt-1">
-            <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-orange-500 focus:ring-orange-500 cursor-pointer" />
+            <input type="checkbox" className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-orange-500 focus:ring-orange-500 cursor-pointer accent-orange-500" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -74,14 +74,14 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
             </p>
           </div>
         </div>
-        <div className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 shadow-sm ${getStatusStyle()}`}>
+        <div className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 backdrop-blur-xs shadow-xs ${getStatusStyle()}`}>
           <div className={`w-1.5 h-1.5 rounded-full ${getStatusDot()}`}></div>
           {formatStatus()}
         </div>
       </div>
 
       {/* Main Info Box */}
-      <div className="bg-[#f8fbff] dark:bg-slate-800/50 rounded-xl p-4 flex justify-between flex-1 mb-4 border border-blue-50/50 dark:border-slate-700/50">
+      <div className="bg-white/30 dark:bg-white/5 backdrop-blur-sm rounded-xl border border-white/30 dark:border-white/10 p-4 flex justify-between flex-1 mb-4">
         <div className="flex flex-col gap-2.5 justify-center">
           {/* Seats & Shape */}
           <div className="flex items-center gap-2">
@@ -89,7 +89,7 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
               <Users size={15} className="text-slate-500" />
               <span className="text-[13px] font-bold">Seats {table.seats}</span>
             </div>
-            <span className="text-[10px] font-bold tracking-wider text-slate-500 bg-slate-200/70 dark:bg-slate-700 px-1.5 py-0.5 rounded">
+            <span className="text-[10px] font-bold tracking-wider text-slate-600 dark:text-slate-300 bg-white/50 dark:bg-white/10 px-1.5 py-0.5 rounded border border-white/30 dark:border-white/10">
               {table.shape}
             </span>
           </div>
@@ -121,7 +121,7 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
           )}
           {table.extraInfo && (
             <div className="flex items-center gap-1.5 text-[12px] text-slate-500 dark:text-slate-400 font-medium">
-              {table.extraInfo.includes('Sunshade') ? <Sun size={14} /> : <Lock size={14} className="text-teal-700" />}
+              {table.extraInfo.includes('Sunshade') ? <Sun size={14} /> : <Lock size={14} className="text-teal-700 dark:text-teal-400" />}
               <span className={table.extraInfo.includes('Tasting') ? 'text-teal-700 dark:text-teal-400' : ''}>{table.extraInfo}</span>
             </div>
           )}
@@ -136,7 +136,7 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
         {/* QR Code Graphic */}
         <button 
           onClick={onViewQR}
-          className="bg-white dark:bg-slate-900 rounded-lg p-2 shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col items-center justify-center min-w-[70px] hover:shadow-md transition-shadow group"
+          className="bg-white/60 dark:bg-white/10 backdrop-blur-sm rounded-lg p-2 shadow-sm border border-white/40 dark:border-white/10 flex flex-col items-center justify-center min-w-[70px] hover:shadow-md hover:scale-105 transition-all duration-200 group"
         >
           <div className="w-10 h-10 mb-1 opacity-90 group-hover:opacity-100 transition-opacity bg-white rounded-sm overflow-hidden flex items-center justify-center">
             <img 
@@ -162,13 +162,13 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
           Edit Config
         </button>
         <div className="flex items-center gap-3 text-slate-400">
-          <button onClick={() => onDownloadQR(table)} className="hover:text-slate-700 dark:hover:text-white transition-colors">
+          <button onClick={() => onDownloadQR(table)} className="hover:text-slate-700 dark:hover:text-white transition-colors" title="Download QR">
             <QrCode size={16} />
           </button>
-          <button onClick={() => onPrintQR(table)} className="hover:text-slate-700 dark:hover:text-white transition-colors">
+          <button onClick={() => onPrintQR(table)} className="hover:text-slate-700 dark:hover:text-white transition-colors" title="Print QR">
             <Printer size={16} />
           </button>
-          <button className="hover:text-slate-700 dark:hover:text-white transition-colors">
+          <button className="hover:text-slate-700 dark:hover:text-white transition-colors" title="Open Link">
             <ExternalLink size={16} />
           </button>
         </div>
