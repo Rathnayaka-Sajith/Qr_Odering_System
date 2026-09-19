@@ -5,52 +5,6 @@ import { QrCode, UtensilsCrossed, Smartphone, ArrowRight } from "lucide-react";
 export default function Home() {
   return (
     <div className="min-h-screen bg-[#111111] font-sans text-white selection:bg-[#eec777] selection:text-black">
-      {/* Hero Section */}
-      <header className="relative overflow-hidden h-[90vh] flex flex-col justify-center items-center px-4 text-center">
-        {/* Background elements */}
-        <div className="absolute inset-0 z-0 opacity-20">
-          <Image 
-            src="https://images.unsplash.com/photo-1514933651103-005eec06c04b?q=80&w=2000&auto=format&fit=crop"
-            alt="Restaurant Background"
-            fill
-            className="object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#111111]/10 via-[#111111]/80 to-[#111111]"></div>
-        </div>
-
-        <div className="relative z-10 max-w-3xl flex flex-col items-center">
-          <div className="w-20 h-20 bg-[#eec777] rounded-full flex items-center justify-center mb-8 shadow-[0_0_40px_rgba(238,199,119,0.3)]">
-            <UtensilsCrossed className="w-10 h-10 text-black" />
-          </div>
-          
-          <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-6 leading-tight">
-            The Future of <br className="hidden md:block"/>
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#eec777] to-[#d5b062]">
-              Dining is Here.
-            </span>
-          </h1>
-          
-          <p className="text-lg md:text-xl text-gray-400 mb-10 max-w-xl font-light">
-            Empower your restaurant with seamless, contact-free QR ordering. Beautiful menus, instant updates, and happier customers.
-          </p>
-          
-          <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-            <Link 
-              href="/le-bistro/menu"
-              className="bg-[#eec777] hover:bg-[#d5b062] text-black font-bold py-4 px-8 rounded-full flex items-center justify-center gap-2 transition-all hover:scale-105 active:scale-95 shadow-xl shadow-[#eec777]/20"
-            >
-              <QrCode className="w-5 h-5" />
-              View Demo Menu
-            </Link>
-            <Link 
-              href="/auth/signin"
-              className="bg-transparent border border-[#333] hover:border-[#555] text-white font-medium py-4 px-8 rounded-full flex items-center justify-center gap-2 transition-all hover:bg-[#1a1a1a]"
-            >
-              Restaurant Login <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </header>
 
       {/* Features Section */}
       <section className="py-24 px-4 bg-[#0a0a0a]">
