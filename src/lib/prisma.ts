@@ -5,14 +5,12 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-let prisma: PrismaClient;
-
-if (globalForPrisma.prisma) {
-  prisma = globalForPrisma.prisma;
-} else {
+const createPrismaClient = () => {
   const adapter = new PrismaBetterSqlite3({ url: 'file:./dev.db' });
-  prisma = new PrismaClient({ adapter });
-}
+  return new PrismaClient({ adapter });
+};
+
+const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
 
