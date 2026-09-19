@@ -32,10 +32,22 @@ export const authOptions: NextAuthOptions = {
           };
         }
 
-        // Allow ANY other credentials to log in as a regular admin
+        const user = await prisma.user.findUnique({
+          where: { email: credentials.email }
+        });
+
+        if (!user) {
+          throw new Error("Invalid email or password");
+        }
+
+        const isValid = await bcrypt.compare(credentials.password, user.password);
+        if (!isValid) {
+          throw new Error("Invalid email or password");
+        }
+
         return {
-          id: "admin",
-          email: credentials.email,
+          id: user.id,
+          email: user.email,
           role: "admin",
         };
       }
@@ -45,7 +57,7 @@ export const authOptions: NextAuthOptions = {
     strategy: "jwt",
   },
   pages: {
-    signIn: "/auth/login",
+    signIn: "/auth/signin",
   },
   callbacks: {
     async jwt({ token, user }) {
