@@ -3,7 +3,7 @@ import { Check, Smartphone, Monitor, Hexagon, Palette } from "lucide-react";
 
 interface BrandingStepProps {
   formData: any;
-  updateFormData: (section: string, field: string, value: any) => void;
+  updateFormData: (section: any, field: string, value: any) => void;
 }
 
 const PREDEFINED_PALETTES = [

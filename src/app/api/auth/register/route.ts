@@ -4,11 +4,11 @@ import bcrypt from "bcryptjs";
 
 export async function POST(req: Request) {
   try {
-    const { email, password, name } = await req.json();
+    const { email, password, username, firstName, lastName } = await req.json();
 
-    if (!email || !password || !name) {
+    if (!email || !password) {
       return NextResponse.json(
-        { message: "Name, email, and password are required" },
+        { message: "Email and password are required" },
         { status: 400 }
       );
     }
@@ -28,9 +28,11 @@ export async function POST(req: Request) {
 
     const user = await prisma.user.create({
       data: {
-        name,
+        username: username || email.split('@')[0],
         email,
         password: hashedPassword,
+        firstName,
+        lastName,
       },
     });
 
