@@ -120,7 +120,14 @@ export default function SuperAdminLayout({
 
         <div className="p-4 border-t border-slate-800/50">
           <button 
-            onClick={() => signOut({ callbackUrl: '/super-admin/login' })}
+            onClick={async () => {
+              try {
+                await signOut({ redirect: true, callbackUrl: '/super-admin/login' });
+              } catch (error) {
+                console.error("Logout failed:", error);
+                router.push('/super-admin/login');
+              }
+            }}
             className="flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-sm font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors border border-transparent hover:border-red-500/20"
           >
             <LogOut className="w-5 h-5" />
