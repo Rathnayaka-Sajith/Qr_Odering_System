@@ -13,6 +13,7 @@ datasource db {
 }
 
 model User {
+<<<<<<< HEAD
   id                 String      @id @default(cuid())
   email              String      @unique
   username           String?     @unique
@@ -112,4 +113,12 @@ model AuditLog {
   details      String?
   
   createdAt    DateTime    @default(now())
+=======
+  id        String   @id @default(cuid())
+  name      String?
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+>>>>>>> 5e213f44cc4543adbc641ee8c2c67edc730c667c
 }

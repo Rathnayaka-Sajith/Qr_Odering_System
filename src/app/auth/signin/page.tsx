@@ -1,16 +1,41 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Mail, Lock, LogIn } from "lucide-react";
+import { ArrowLeft, Mail, Lock, LogIn, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
+import { useState } from "react";
 
 export default function SignInPage() {
   const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Simulate login then go back
-    router.back(); 
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const res = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
+      });
+
+      if (res?.error) {
+        setError("Invalid email or password");
+      } else {
+        router.push("/le-bistro/menu");
+        router.refresh();
+      }
+    } catch (err) {
+      setError("An unexpected error occurred");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -30,6 +55,12 @@ export default function SignInPage() {
             <p className="text-gray-400 text-sm">Sign in to earn rewards, save your favorite meals, and checkout faster.</p>
           </div>
 
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/50 text-red-500 text-sm p-3 rounded-xl mb-6 text-center">
+              {error}
+            </div>
+          )}
+
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">Email Address</label>
@@ -40,7 +71,9 @@ export default function SignInPage() {
                 <input 
                   type="email" 
                   required
-                  className="block w-full pl-10 pr-3 py-3 border border-[#333] rounded-xl focus:ring-[#eec777] focus:border-[#eec777] bg-[#1e1e1e] text-white placeholder-gray-500" 
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="block w-full pl-10 pr-3 py-3 border border-[#333] rounded-xl focus:ring-[#eec777] focus:border-[#eec777] bg-[#1e1e1e] text-white placeholder-gray-500 transition-colors" 
                   placeholder="you@example.com" 
                 />
               </div>
@@ -55,26 +88,29 @@ export default function SignInPage() {
                 <input 
                   type="password" 
                   required
-                  className="block w-full pl-10 pr-3 py-3 border border-[#333] rounded-xl focus:ring-[#eec777] focus:border-[#eec777] bg-[#1e1e1e] text-white placeholder-gray-500" 
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="block w-full pl-10 pr-3 py-3 border border-[#333] rounded-xl focus:ring-[#eec777] focus:border-[#eec777] bg-[#1e1e1e] text-white placeholder-gray-500 transition-colors" 
                   placeholder="••••••••" 
                 />
               </div>
               <div className="flex justify-end mt-2">
-                <a href="#" className="text-sm font-medium text-[#eec777] hover:underline">Forgot password?</a>
+                <Link href="/auth/forgot-password" className="text-sm font-medium text-[#eec777] hover:underline">Forgot password?</Link>
               </div>
             </div>
 
             <button 
               type="submit" 
-              className="w-full bg-[#eec777] hover:bg-[#d5b062] text-black font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-colors mt-8"
+              disabled={isLoading}
+              className="w-full bg-[#eec777] hover:bg-[#d5b062] active:scale-95 text-black font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all mt-8 disabled:opacity-70"
             >
-              <LogIn className="w-5 h-5" /> Sign In
+              {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><LogIn className="w-5 h-5" /> Sign In</>}
             </button>
           </form>
 
           <div className="mt-8 text-center text-sm text-gray-400">
             Don't have an account?{" "}
-            <a href="#" className="font-bold text-[#eec777] hover:underline">Register here</a>
+            <Link href="/auth/register" className="font-bold text-[#eec777] hover:underline">Register here</Link>
           </div>
         </div>
       </div>

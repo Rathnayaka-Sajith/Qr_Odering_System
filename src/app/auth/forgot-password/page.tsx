@@ -1,0 +1,132 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowLeft, Mail, Lock, KeyRound, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+export default function ForgotPasswordPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const res = await fetch("/api/auth/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, newPassword }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.message || "Failed to reset password");
+      } else {
+        setSuccess(true);
+        setTimeout(() => {
+          router.push("/auth/signin");
+        }, 2000);
+      }
+    } catch (err) {
+      setError("An unexpected error occurred");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0a0a0a] flex items-start sm:items-center justify-center text-white">
+      <div className="w-full min-h-screen sm:min-h-0 sm:h-[850px] sm:w-[400px] sm:rounded-[40px] shadow-2xl bg-[#111111] border-0 sm:border border-[#222] relative flex flex-col">
+        {/* Header */}
+        <div className="px-6 py-6 flex items-center border-b border-[#222]">
+          <Link href="/auth/signin" className="p-3 -m-3 mr-4">
+            <ArrowLeft className="w-6 h-6 text-gray-300" />
+          </Link>
+          <span className="font-bold text-xl">Reset Password</span>
+        </div>
+
+        <div className="px-8 py-6 flex-grow flex flex-col justify-center">
+          <div className="mb-10 text-center">
+            <div className="w-16 h-16 bg-[#eec777]/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-[#eec777]/30">
+              <KeyRound className="w-8 h-8 text-[#eec777]" />
+            </div>
+            <h1 className="text-3xl font-bold text-[#eec777] mb-2">Recover Access</h1>
+            <p className="text-gray-400 text-sm">Enter your registered email address and a new password to reset your account.</p>
+          </div>
+
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/50 text-red-500 text-sm p-3 rounded-xl mb-6 text-center animate-in fade-in">
+              {error}
+            </div>
+          )}
+
+          {success && (
+            <div className="bg-emerald-500/10 border border-emerald-500/50 text-emerald-500 text-sm p-3 rounded-xl mb-6 text-center animate-in fade-in">
+              Password reset successfully! Redirecting to sign in...
+            </div>
+          )}
+
+          <form onSubmit={handleReset} className="space-y-5">
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-1">Email Address</label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <Mail className="h-5 w-5 text-gray-500" />
+                </div>
+                <input 
+                  type="email" 
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="block w-full pl-10 pr-3 py-3 border border-[#333] rounded-xl focus:ring-[#eec777] focus:border-[#eec777] bg-[#1e1e1e] text-white placeholder-gray-500 transition-colors" 
+                  placeholder="you@example.com" 
+                  disabled={isLoading || success}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-1">New Password</label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <Lock className="h-5 w-5 text-gray-500" />
+                </div>
+                <input 
+                  type="password" 
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="block w-full pl-10 pr-3 py-3 border border-[#333] rounded-xl focus:ring-[#eec777] focus:border-[#eec777] bg-[#1e1e1e] text-white placeholder-gray-500 transition-colors" 
+                  placeholder="Enter new password" 
+                  disabled={isLoading || success}
+                />
+              </div>
+            </div>
+
+            <button 
+              type="submit" 
+              disabled={isLoading || success}
+              className="w-full bg-[#eec777] hover:bg-[#d5b062] active:scale-95 text-black font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all mt-8 disabled:opacity-70"
+            >
+              {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Reset Password"}
+            </button>
+          </form>
+
+          <div className="mt-8 text-center text-sm text-gray-400">
+            Remembered your password?{" "}
+            <Link href="/auth/signin" className="font-bold text-[#eec777] hover:underline">Back to Sign In</Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

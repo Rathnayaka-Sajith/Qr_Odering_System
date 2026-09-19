@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { X, Minus, Plus } from "lucide-react";
 import { MenuItem } from "@/lib/data";
+import { useState, useEffect } from "react";
 
 interface ProductModalProps {
   meal: MenuItem;
@@ -21,15 +22,40 @@ export function ProductModal({
   quantity,
   setQuantity
 }: ProductModalProps) {
+  const [isClosing, setIsClosing] = useState(false);
+
+  const handleClose = () => {
+    setIsClosing(true);
+    setTimeout(() => {
+      onClose();
+    }, 300); // match animation duration
+  };
+
+  const handleAddToCart = () => {
+    setIsClosing(true);
+    setTimeout(() => {
+      onAddToCart(selectedPortionIdx, quantity);
+    }, 300);
+  };
+
   return (
-    <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex justify-center items-end" onClick={onClose}>
+    <div 
+      className={`fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex justify-center items-end ${
+        isClosing ? 'animate-out fade-out duration-[300ms]' : 'animate-in fade-in duration-[700ms]'
+      }`} 
+      onClick={handleClose}
+    >
       <div 
-        className="bg-[#111111] w-full max-w-[400px] max-h-[85vh] rounded-t-3xl border-t border-l border-r border-[#333] flex flex-col relative animate-in slide-in-from-bottom-full duration-300 shadow-2xl"
+        className={`bg-[#111111] w-full max-w-[400px] max-h-[55vh] rounded-t-3xl border-t border-l border-r border-[#333] flex flex-col relative shadow-2xl ${
+          isClosing 
+            ? 'animate-out slide-out-to-bottom-full duration-[300ms] ease-in' 
+            : 'animate-in slide-in-from-bottom-full duration-[700ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         
         <button 
-          onClick={onClose}
+          onClick={handleClose}
           className="absolute top-4 right-4 w-10 h-10 bg-black/60 backdrop-blur-md rounded-full flex items-center justify-center text-white z-10 active:scale-90 transition-transform"
         >
           <X className="w-6 h-6" />
@@ -103,7 +129,7 @@ export function ProductModal({
 
             {/* Add to Cart Button */}
             <button 
-              onClick={() => onAddToCart(selectedPortionIdx, quantity)}
+              onClick={handleAddToCart}
               className="flex-grow bg-[#eec777] active:scale-95 text-black font-bold py-4 rounded-full flex items-center justify-between px-6 transition-transform shadow-lg shadow-[#eec777]/20 touch-manipulation"
             >
               <span className="text-[15px]">Add to Cart</span>

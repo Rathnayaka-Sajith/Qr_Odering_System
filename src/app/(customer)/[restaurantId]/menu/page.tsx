@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { UserPlus, Globe, Search, ShoppingBag, Grid2X2 } from "lucide-react";
+import { UserPlus, Globe, Search, ShoppingBag, Grid2X2, X } from "lucide-react";
 import { useCart } from "../../CartContext";
 import { useState } from "react";
 import { MenuItem, ALL_ITEMS, CATEGORIES } from "@/lib/data";
@@ -18,6 +18,10 @@ export default function MenuPage() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [selectedMeal, setSelectedMeal] = useState<MenuItem | null>(null);
   
+  // Search state
+  const [isSearchActive, setIsSearchActive] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  
   // AI Modal state
   const [isAIModalOpen, setIsAIModalOpen] = useState(false);
   
@@ -25,9 +29,12 @@ export default function MenuPage() {
   const [selectedPortionIdx, setSelectedPortionIdx] = useState(0);
   const [modalQuantity, setModalQuantity] = useState(1);
 
-  const filteredItems = activeCategory === "All" 
-    ? ALL_ITEMS 
-    : ALL_ITEMS.filter(item => item.category === activeCategory);
+  const filteredItems = ALL_ITEMS.filter(item => {
+    const matchesCategory = activeCategory === "All" || item.category === activeCategory;
+    const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          item.description.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
 
   const openModal = (meal: MenuItem) => {
     setSelectedMeal(meal);
@@ -80,24 +87,53 @@ export default function MenuPage() {
       </div>
 
       {/* Sub Navigation (Table, Search, Cart) */}
-      <div className="px-4 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2 bg-[#1e1e1e] px-4 py-2.5 rounded-full border border-[#333] shadow-inner">
-          <Grid2X2 className="w-4 h-4 text-[#eec777]" />
-          <span className="font-semibold text-sm text-gray-300">Table 12</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <button className="w-11 h-11 rounded-full border border-[#333] bg-[#1e1e1e] flex items-center justify-center active:scale-95 transition-transform shadow-md">
-            <Search className="w-5 h-5 text-gray-400" />
-          </button>
-          <Link href="/le-bistro/cart" className="w-11 h-11 rounded-full bg-[#eec777] flex items-center justify-center relative active:scale-95 transition-transform shadow-lg shadow-[#eec777]/20">
-            <ShoppingBag className="w-5 h-5 text-black" />
-            {cartItemCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full border-2 border-[#111111] flex items-center justify-center animate-in zoom-in duration-300">
-                {cartItemCount}
-              </span>
-            )}
-          </Link>
-        </div>
+      <div className="px-4 py-4">
+        {!isSearchActive ? (
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 bg-[#1e1e1e] px-4 py-2.5 rounded-full border border-[#333] shadow-inner">
+              <Grid2X2 className="w-4 h-4 text-[#eec777]" />
+              <span className="font-semibold text-sm text-gray-300">Table 12</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <button onClick={() => setIsSearchActive(true)} className="w-11 h-11 rounded-full border border-[#333] bg-[#1e1e1e] flex items-center justify-center active:scale-95 transition-transform shadow-md">
+                <Search className="w-5 h-5 text-gray-400" />
+              </button>
+              <Link href="/le-bistro/cart" className="w-11 h-11 rounded-full bg-[#eec777] flex items-center justify-center relative active:scale-95 transition-transform shadow-lg shadow-[#eec777]/20">
+                <ShoppingBag className="w-5 h-5 text-black" />
+                {cartItemCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full border-2 border-[#111111] flex items-center justify-center animate-in zoom-in duration-300">
+                    {cartItemCount}
+                  </span>
+                )}
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 w-full animate-in fade-in slide-in-from-right-4 duration-200">
+            <div className="flex-grow flex items-center bg-[#1e1e1e] rounded-full border border-[#eec777] px-4 py-2.5 shadow-[0_0_10px_rgba(238,199,119,0.1)]">
+              <Search className="w-5 h-5 text-[#eec777] mr-2" />
+              <input 
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search meals..."
+                className="bg-transparent border-none outline-none text-sm text-white w-full placeholder-gray-500"
+              />
+              {searchQuery && (
+                <button onClick={() => setSearchQuery("")} className="p-1 -m-1">
+                  <X className="w-4 h-4 text-gray-400" />
+                </button>
+              )}
+            </div>
+            <button 
+              onClick={() => { setIsSearchActive(false); setSearchQuery(""); }} 
+              className="text-sm font-medium text-gray-400 p-2 -m-2 active:text-white transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="px-4 py-2">
@@ -121,15 +157,36 @@ export default function MenuPage() {
         </div>
 
         {/* Menu List */}
-        <div className="flex flex-col gap-4">
-          {filteredItems.map((item) => (
-            <MenuItemCard 
-              key={item.id} 
-              item={item} 
-              onClick={() => openModal(item)} 
-            />
-          ))}
-        </div>
+        {filteredItems.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <div className="w-16 h-16 bg-[#1e1e1e] rounded-full flex items-center justify-center mb-4">
+              <Search className="w-8 h-8 text-gray-500" />
+            </div>
+            <h3 className="text-lg font-bold text-gray-200 mb-2">No meals found</h3>
+            <p className="text-gray-400 text-sm max-w-[250px]">
+              We couldn't find anything matching "{searchQuery}". Try searching for something else.
+            </p>
+            <button 
+              onClick={() => {
+                setSearchQuery("");
+                setActiveCategory("All");
+              }} 
+              className="mt-6 text-[#eec777] font-medium border border-[#eec777] px-6 py-2 rounded-full"
+            >
+              Clear Search
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4">
+            {filteredItems.map((item) => (
+              <MenuItemCard 
+                key={item.id} 
+                item={item} 
+                onClick={() => openModal(item)} 
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* AI Assistant Modal */}
