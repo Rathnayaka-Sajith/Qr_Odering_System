@@ -2,7 +2,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { CloudUpload, X } from 'lucide-react';
-import Image from 'next/image';
 
 interface ImageUploadZoneProps {
   currentImage?: string;
@@ -68,10 +67,10 @@ export default function ImageUploadZone({ currentImage, onImageChange }: ImageUp
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`relative border-2 border-dashed rounded-xl p-6 text-center transition-all cursor-pointer ${
+      className={`relative border-2 border-dashed rounded-2xl p-6 text-center transition-all duration-300 cursor-pointer ${
         isDragging 
-          ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/5' 
-          : 'border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800/50 hover:border-gray-400 dark:hover:border-gray-500'
+          ? 'border-orange-500 bg-orange-500/10 backdrop-blur-sm shadow-lg shadow-orange-500/10' 
+          : 'border-white/30 dark:border-white/10 bg-white/30 dark:bg-white/5 backdrop-blur-sm hover:border-orange-300 dark:hover:border-orange-500/30 hover:bg-white/40 dark:hover:bg-white/10'
       }`}
     >
       <input 
@@ -87,11 +86,11 @@ export default function ImageUploadZone({ currentImage, onImageChange }: ImageUp
           <img 
             src={preview} 
             alt="Preview" 
-            className="w-full h-full object-contain rounded-lg"
+            className="w-full h-full object-contain rounded-xl"
           />
           <button 
             onClick={removeImage}
-            className="absolute -top-2 -right-2 bg-white rounded-full text-red-500 hover:text-red-700 shadow-sm transition-colors"
+            className="absolute -top-2 -right-2 bg-white/80 backdrop-blur-sm rounded-full text-red-500 hover:text-red-700 shadow-lg hover:scale-110 transition-all duration-200"
             type="button"
           >
             <X className="w-6 h-6 p-1 bg-red-100 rounded-full" />
@@ -99,9 +98,9 @@ export default function ImageUploadZone({ currentImage, onImageChange }: ImageUp
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center py-4">
-          <CloudUpload className="w-10 h-10 text-gray-400 mb-3" />
-          <p className="text-gray-500 mb-1">Drag & drop image here, or click to browse</p>
-          <p className="text-xs text-gray-400">PNG, JPG up to 5MB</p>
+          <CloudUpload className="w-10 h-10 text-gray-400 dark:text-gray-500 mb-3" />
+          <p className="text-gray-500 dark:text-gray-400 mb-1">Drag & drop image here, or click to browse</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500">PNG, JPG up to 5MB</p>
         </div>
       )}
     </div>

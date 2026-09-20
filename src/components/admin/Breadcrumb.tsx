@@ -26,7 +26,7 @@ export default function Breadcrumb() {
         
         return (
           <React.Fragment key={href}>
-            {index > 0 && <ChevronRight className="w-4 h-4 text-gray-400" />}
+            {index > 0 && <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500" />}
             {isLast ? (
               <span className="text-gray-900 dark:text-gray-100 font-semibold">
                 {formatSegment(segment)}
@@ -34,7 +34,7 @@ export default function Breadcrumb() {
             ) : (
               <Link 
                 href={href}
-                className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                className="text-gray-500 dark:text-gray-400 hover:text-orange-500 dark:hover:text-orange-400 transition-colors duration-200"
               >
                 {formatSegment(segment)}
               </Link>

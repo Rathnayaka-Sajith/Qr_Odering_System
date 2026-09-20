@@ -71,7 +71,7 @@ export default function AnalysisPage() {
   const averageOrders = Math.round(totalOrders / (chartData.length || 1));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fadeIn">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Analysis & Reports</h1>
@@ -80,7 +80,7 @@ export default function AnalysisPage() {
         <button
           onClick={handleDownloadReport}
           disabled={isGenerating}
-          className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-5 py-2.5 font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-70"
+          className="bg-orange-500 hover:bg-orange-600 text-white rounded-2xl px-5 py-2.5 font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-lg shadow-orange-500/25 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-70"
         >
           <Download className="w-5 h-5" />
           {isGenerating ? 'Generating...' : 'Export Report'}
@@ -88,10 +88,10 @@ export default function AnalysisPage() {
       </div>
 
       {/* Date Filter Bar */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-4 flex flex-col sm:flex-row items-end sm:items-center gap-4 shadow-sm">
+      <div className="glass-card rounded-2xl border border-white/20 dark:border-white/10 p-4 flex flex-col sm:flex-row items-end sm:items-center gap-4 shadow-sm transition-all duration-300 hover:scale-[1.02]">
         <div className="flex-1 w-full flex flex-col sm:flex-row gap-4">
           <div className="flex-1">
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Start Date</label>
+            <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Start Date</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <CalendarIcon className="h-5 w-5 text-gray-400" />
@@ -100,13 +100,13 @@ export default function AnalysisPage() {
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none transition-all"
+                className="w-full pl-10 pr-3 py-2.5 rounded-xl glass-input border border-white/20 dark:border-white/10 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 outline-none transition-all duration-300"
               />
             </div>
           </div>
           
           <div className="flex-1">
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">End Date</label>
+            <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">End Date</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <CalendarIcon className="h-5 w-5 text-gray-400" />
@@ -115,7 +115,7 @@ export default function AnalysisPage() {
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none transition-all"
+                className="w-full pl-10 pr-3 py-2.5 rounded-xl glass-input border border-white/20 dark:border-white/10 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 outline-none transition-all duration-300"
               />
             </div>
           </div>
@@ -123,7 +123,7 @@ export default function AnalysisPage() {
         
         <button
           onClick={handleApplyFilter}
-          className="w-full sm:w-auto bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 rounded-xl px-6 py-2.5 font-semibold transition-colors"
+          className="w-full sm:w-auto bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 rounded-xl px-6 py-2.5 font-semibold transition-all duration-300 shadow-sm hover:scale-[1.02] active:scale-[0.98]"
         >
           Apply Filter
         </button>
@@ -131,9 +131,9 @@ export default function AnalysisPage() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 rounded-2xl shadow-sm">
+        <div className="glass-card rounded-2xl border border-white/20 dark:border-white/10 p-6 shadow-sm transition-all duration-300 hover:scale-[1.02]">
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 bg-orange-100 dark:bg-orange-500/20 text-orange-600 dark:text-orange-500 rounded-lg">
+            <div className="p-2.5 bg-orange-500/15 text-orange-600 dark:text-orange-400 rounded-xl border border-orange-500/20">
               <TrendingUp className="w-5 h-5" />
             </div>
             <h3 className="font-medium text-gray-600 dark:text-gray-400">Total Orders in Period</h3>
@@ -141,9 +141,9 @@ export default function AnalysisPage() {
           <p className="text-3xl font-bold text-gray-900 dark:text-white">{totalOrders}</p>
         </div>
         
-        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 rounded-2xl shadow-sm">
+        <div className="glass-card rounded-2xl border border-white/20 dark:border-white/10 p-6 shadow-sm transition-all duration-300 hover:scale-[1.02]">
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-500 rounded-lg">
+            <div className="p-2.5 bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-xl border border-blue-500/20">
               <Activity className="w-5 h-5" />
             </div>
             <h3 className="font-medium text-gray-600 dark:text-gray-400">Average Orders / Day</h3>
@@ -153,37 +153,40 @@ export default function AnalysisPage() {
       </div>
 
       {/* Chart */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 shadow-sm">
+      <div className="glass-card rounded-2xl border border-white/20 dark:border-white/10 p-6 shadow-sm transition-all duration-300 hover:scale-[1.02]">
         <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Orders Volume</h3>
         <div className="h-96 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#374151" opacity={0.2} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#374151" opacity={0.15} />
               <XAxis 
                 dataKey="date" 
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#6B7280', fontSize: 12 }}
+                tick={{ fill: '#9CA3AF', fontSize: 12 }}
                 dy={10}
               />
               <YAxis 
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#6B7280', fontSize: 12 }}
+                tick={{ fill: '#9CA3AF', fontSize: 12 }}
               />
               <Tooltip 
                 cursor={{ stroke: 'rgba(249, 115, 22, 0.4)', strokeWidth: 1, strokeDasharray: '5 5' }}
                 contentStyle={{ 
-                  borderRadius: '12px', 
-                  border: 'none',
-                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)' 
+                  borderRadius: '16px', 
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  background: 'rgba(17, 24, 39, 0.85)',
+                  backdropFilter: 'blur(16px)',
+                  color: '#fff',
+                  boxShadow: '0 12px 40px rgba(0, 0, 0, 0.25)' 
                 }}
               />
               <Line 
                 type="monotone"
                 dataKey="orders" 
                 stroke="#f97316" 
-                strokeWidth={4}
+                strokeWidth={3}
                 dot={{ r: 4, fill: '#fff', stroke: '#f97316', strokeWidth: 2 }}
                 activeDot={{ r: 6, fill: '#f97316', stroke: '#fff', strokeWidth: 2 }}
               />

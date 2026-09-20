@@ -13,10 +13,10 @@ interface MenuTableProps {
 
 export default function MenuTable({ items, onEdit, onDelete, onToggleSoldOut }: MenuTableProps) {
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+    <div className="glass-card rounded-2xl overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left">
-          <thead className="bg-gray-50 dark:bg-gray-800/50">
+          <thead className="bg-white/30 dark:bg-white/5 backdrop-blur-sm border-b border-white/20 dark:border-white/10">
             <tr>
               <th className="px-6 py-4"></th>
               <th className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-6 py-4">Item Name</th>
@@ -26,11 +26,11 @@ export default function MenuTable({ items, onEdit, onDelete, onToggleSoldOut }: 
               <th className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-6 py-4">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+          <tbody className="divide-y divide-white/20 dark:divide-white/5">
             {items.map((item) => (
-              <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/30 transition-colors">
+              <tr key={item.id} className="hover:bg-white/40 dark:hover:bg-white/5 transition-colors duration-200">
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="w-10 h-10 rounded-lg bg-gray-200 dark:bg-gray-700 overflow-hidden flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-white/40 dark:bg-white/10 border border-white/20 dark:border-white/10 overflow-hidden flex items-center justify-center shadow-xs">
                     {item.image ? (
                       <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                     ) : (
@@ -40,10 +40,10 @@ export default function MenuTable({ items, onEdit, onDelete, onToggleSoldOut }: 
                 </td>
                 <td className="px-6 py-4">
                   <div className="font-medium text-gray-900 dark:text-white">{item.name}</div>
-                  <div className="text-xs text-gray-400 line-clamp-1 mt-0.5">{item.description}</div>
+                  <div className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 mt-0.5">{item.description}</div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                  <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-white/40 dark:bg-white/10 border border-white/20 dark:border-white/10 text-gray-600 dark:text-gray-300">
                     {item.category}
                   </span>
                 </td>
@@ -57,13 +57,15 @@ export default function MenuTable({ items, onEdit, onDelete, onToggleSoldOut }: 
                   <div className="flex items-center gap-3">
                     <button 
                       onClick={() => onEdit(item)}
-                      className="text-gray-400 hover:text-orange-500 transition-colors"
+                      className="text-gray-400 hover:text-orange-500 transition-colors p-1 rounded-lg hover:bg-orange-500/10"
+                      title="Edit Item"
                     >
                       <Pencil size={18} />
                     </button>
                     <button 
                       onClick={() => onDelete(item)}
-                      className="text-gray-400 hover:text-red-500 transition-colors"
+                      className="text-gray-400 hover:text-red-500 transition-colors p-1 rounded-lg hover:bg-red-500/10"
+                      title="Delete Item"
                     >
                       <Trash2 size={18} />
                     </button>
