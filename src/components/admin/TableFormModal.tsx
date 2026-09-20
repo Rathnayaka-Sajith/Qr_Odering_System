@@ -62,19 +62,19 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div 
-        className="absolute inset-0 bg-black/50 transition-opacity" 
+        className="absolute inset-0 bg-black/90 backdrop-blur-3xl transition-opacity animate-fadeIn" 
         onClick={onClose}
       />
-      <div className="relative w-full max-w-md bg-white dark:bg-gray-900 h-full shadow-2xl flex flex-col transform transition-transform duration-300 translate-x-0">
-        <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+      <div className="relative w-full max-w-md glass-modal h-full flex flex-col transform transition-transform duration-300 translate-x-0 shadow-2xl">
+        <div className="p-6 border-b border-white/20 dark:border-white/10 flex items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white">
             {table ? `Edit ${table.name}` : 'Add New Table'}
           </h2>
           <button 
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+            className="p-1.5 rounded-xl text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-white/20 dark:hover:bg-white/10 transition-colors"
           >
-            <X size={24} />
+            <X size={22} />
           </button>
         </div>
 
@@ -88,7 +88,7 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Table P-04"
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+              className="glass-input w-full px-4 py-2.5 rounded-xl text-gray-900 dark:text-white outline-none"
             />
           </div>
 
@@ -101,7 +101,7 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
                 type="number"
                 value={seats}
                 onChange={(e) => setSeats(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+                className="glass-input w-full px-4 py-2.5 rounded-xl text-gray-900 dark:text-white outline-none"
               />
             </div>
             <div>
@@ -113,7 +113,7 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
                 value={shape}
                 onChange={(e) => setShape(e.target.value)}
                 placeholder="e.g. SQUARE"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+                className="glass-input w-full px-4 py-2.5 rounded-xl text-gray-900 dark:text-white outline-none"
               />
             </div>
           </div>
@@ -125,11 +125,11 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as TableStatus)}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+              className="glass-input w-full px-4 py-2.5 rounded-xl text-gray-900 dark:text-white outline-none cursor-pointer"
             >
-              <option value="available">Available</option>
-              <option value="occupied">Occupied</option>
-              <option value="reserved">Reserved</option>
+              <option value="available" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Available</option>
+              <option value="occupied" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Occupied</option>
+              <option value="reserved" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Reserved</option>
             </select>
           </div>
 
@@ -142,7 +142,7 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="e.g. Outdoor Patio"
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+              className="glass-input w-full px-4 py-2.5 rounded-xl text-gray-900 dark:text-white outline-none"
             />
           </div>
 
@@ -155,21 +155,21 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
               value={subLocation}
               onChange={(e) => setSubLocation(e.target.value)}
               placeholder="e.g. Pergola West"
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+              className="glass-input w-full px-4 py-2.5 rounded-xl text-gray-900 dark:text-white outline-none"
             />
           </div>
         </div>
 
-        <div className="p-6 border-t border-gray-200 dark:border-gray-800 flex gap-3">
+        <div className="p-6 border-t border-white/20 dark:border-white/10 flex gap-3">
           <button 
             onClick={onClose}
-            className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-xl text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-50 transition-colors"
+            className="flex-1 px-4 py-2.5 border border-white/20 dark:border-white/10 rounded-xl text-gray-700 dark:text-gray-300 font-medium hover:bg-white/40 dark:hover:bg-white/5 transition-all"
           >
             Cancel
           </button>
           <button 
             onClick={handleSave}
-            className="flex-1 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-medium transition-colors"
+            className="flex-1 px-4 py-2.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white rounded-xl font-medium shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all"
           >
             Save
           </button>

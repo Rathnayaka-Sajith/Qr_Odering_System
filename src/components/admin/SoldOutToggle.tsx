@@ -8,19 +8,21 @@ interface SoldOutToggleProps {
 }
 
 export default function SoldOutToggle({ soldOut, onToggle }: SoldOutToggleProps) {
+  // If soldOut is true, it means it's OFF the menu (Red / Left)
+  // If soldOut is false, it means it's ON the menu (Green / Right)
   return (
     <button
       type="button"
       role="switch"
-      aria-checked={soldOut}
+      aria-checked={!soldOut}
       onClick={onToggle}
-      className={`relative w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 ${
-        soldOut ? 'bg-red-500' : 'bg-emerald-500'
+      className={`relative w-14 h-8 rounded-full transition-all duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 shadow-inner ${
+        soldOut ? 'bg-[#ef4444]' : 'bg-[#22c55e]'
       }`}
     >
       <span
-        className={`inline-block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 mt-0.5 ${
-          soldOut ? 'translate-x-5' : 'translate-x-0.5'
+        className={`absolute top-1 left-1 inline-block w-6 h-6 bg-white rounded-full shadow-[0_2px_5px_rgba(0,0,0,0.3)] transform transition-transform duration-300 ease-in-out ${
+          soldOut ? 'translate-x-0' : 'translate-x-6'
         }`}
       />
     </button>
