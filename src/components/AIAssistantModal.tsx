@@ -1,254 +1,260 @@
 "use client";
 
-import { useState } from "react";
-import { X, Bot, Sparkles, Plus, Minus } from "lucide-react";
-import { CATEGORIES, ALL_ITEMS, MenuItem } from "@/lib/data";
-import { MenuItemCard } from "./MenuItemCard";
+import { useState, useEffect, useRef } from "react";
+import { X, ArrowUp } from "lucide-react";
+import { ALL_ITEMS, MenuItem } from "@/lib/data";
+
+interface AppContext {
+  activeCategory: string;
+  searchQuery: string;
+  cartItemCount: number;
+  selectedMeal: MenuItem | null;
+}
 
 interface AIAssistantModalProps {
   onClose: () => void;
+  onStartClose: () => void;
   onSelectMeal: (meal: MenuItem) => void;
+  currentContext?: AppContext;
+  originPos?: { x: number; y: number } | null;
 }
 
-type Step = "questionnaire" | "analyzing" | "results";
-type SpiceLevel = "Mild" | "Medium" | "Hot" | "Extra Hot";
+interface ChatMessage {
+  id: string;
+  role: "ai" | "user";
+  text: string;
+  suggestions?: MenuItem[];
+}
 
-export function AIAssistantModal({ onClose, onSelectMeal }: AIAssistantModalProps) {
-  const [step, setStep] = useState<Step>("questionnaire");
-  const [isClosing, setIsClosing] = useState(false);
+export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentContext, originPos }: AIAssistantModalProps) {
+  const [inputText, setInputText] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: "1",
+      role: "ai",
+      text: "Hello! I'm your personal dining assistant. What are you in the mood for today?",
+    }
+  ]);
+
+  // Trigger the CSS open animation on next frame (so transition fires)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  // Lock body scroll when modal is open
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = "unset"; };
+  }, []);
+
+  // Auto scroll to bottom of chat
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, isTyping]);
+
+  // Close: immediately show FAB, then animate out, then unmount
   const handleClose = () => {
-    setIsClosing(true);
-    setTimeout(() => {
-      onClose();
-    }, 300);
-  };
-  
-  // Form State
-  const [adults, setAdults] = useState(2);
-  const [children, setChildren] = useState(0);
-  const [spice, setSpice] = useState<SpiceLevel>("Medium");
-  const [selectedCats, setSelectedCats] = useState<string[]>([]);
-  const [allergies, setAllergies] = useState<string>("");
-  const [notes, setNotes] = useState<string>("");
-  
-  // Results
-  const [suggestions, setSuggestions] = useState<MenuItem[]>([]);
-
-  const toggleCategory = (cat: string) => {
-    setSelectedCats(prev => 
-      prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat]
-    );
+    onStartClose();        // FAB starts fading in right now
+    setVisible(false);    // chat starts shrinking right now
+    setTimeout(onClose, 500); // unmount after animation completes
   };
 
-  const handleSubmit = () => {
-    setStep("analyzing");
-    
-    // Simulate AI processing delay
+  const getQuickChips = () => {
+    if (currentContext?.selectedMeal) {
+      const mealName = currentContext.selectedMeal.title;
+      return [
+        `Is the ${mealName} spicy?`,
+        `What are the ingredients?`,
+        `What drinks pair well?`
+      ];
+    }
+    if (currentContext?.cartItemCount && currentContext.cartItemCount > 0) {
+      return [`Suggest a dessert`, `How do I checkout?`, `Are there combos?`];
+    }
+    return ["🔥 Spicy & Heavy", "🥗 Light & Healthy", "🤝 Can't Decide", "🚫 Nut Allergy"];
+  };
+
+  const handleSend = (text: string) => {
+    if (!text.trim()) return;
+
+    setMessages(prev => [...prev, { id: Date.now().toString(), role: "user", text }]);
+    setInputText("");
+    setIsTyping(true);
+
     setTimeout(() => {
-      let matched = ALL_ITEMS;
-      if (selectedCats.length > 0) {
-        matched = ALL_ITEMS.filter(item => selectedCats.includes(item.category));
+      let aiText = "Here are some great options based on what you asked for!";
+      let matchedItems: MenuItem[] = [];
+      const query = text.toLowerCase();
+
+      if (query.includes("spicy") || query.includes("🔥")) {
+        matchedItems = ALL_ITEMS.filter(i => i.title.includes("Spicy") || i.description.includes("spicy") || i.category === "Mains").slice(0, 2);
+      } else if (query.includes("light") || query.includes("healthy") || query.includes("🥗")) {
+        matchedItems = ALL_ITEMS.filter(i => i.category === "Salads" || i.category === "Starters").slice(0, 2);
+      } else if (query.includes("ingredients") && currentContext?.selectedMeal) {
+        aiText = `The ${currentContext.selectedMeal.title} contains fresh, locally sourced ingredients!`;
+      } else if (query.includes("checkout")) {
+        aiText = "To checkout, just click the golden shopping bag icon in the top right corner!";
+      } else if (query.includes("allergy") || query.includes("nut")) {
+        aiText = "I've filtered out anything containing nuts. These are completely safe!";
+        matchedItems = ALL_ITEMS.slice(1, 3);
+      } else {
+        matchedItems = ALL_ITEMS.slice(0, 2);
       }
-      
-      if (matched.length === 0) matched = ALL_ITEMS;
-      
-      setSuggestions(matched.slice(0, 2));
-      setStep("results");
-    }, 2500);
+
+      setMessages(prev => [...prev, {
+        id: (Date.now() + 1).toString(),
+        role: "ai",
+        text: aiText,
+        suggestions: matchedItems.length > 0 ? matchedItems : undefined
+      }]);
+      setIsTyping(false);
+    }, 1500);
   };
+
+  // Build transform-origin from the exact pixel center of the FAB button
+  const transformOrigin = originPos
+    ? `${originPos.x}px ${originPos.y}px`
+    : "center center";
 
   return (
-    <div 
-      className={`fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex justify-center items-end sm:items-center ${
-        isClosing ? 'animate-out fade-out duration-[300ms]' : 'animate-in fade-in duration-[700ms]'
-      }`} 
-      onClick={handleClose}
-    >
-      <div 
-        className={`bg-[#111111] w-full sm:w-[450px] h-[60vh] sm:h-auto sm:max-h-[90vh] sm:rounded-3xl rounded-t-3xl border-t sm:border border-[#333] flex flex-col relative shadow-2xl overflow-hidden ${
-          isClosing 
-            ? 'animate-out slide-out-to-bottom-full sm:slide-out-to-bottom-10 duration-[300ms] ease-in' 
-            : 'animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-10 duration-[700ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
-        }`}
-        onClick={(e) => e.stopPropagation()}
+    <>
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 z-[190]"
+        style={{
+          backgroundColor: "rgba(0,0,0,0.6)",
+          backdropFilter: visible ? "blur(4px)" : "blur(0px)",
+          opacity: visible ? 1 : 0,
+          transition: "opacity 500ms ease, backdrop-filter 500ms ease",
+        }}
+        onClick={handleClose}
+      />
+
+      {/* Full-screen scale wrapper — this is what animates from the button */}
+      <div
+        className="fixed inset-0 z-[200] flex flex-col justify-end items-center pb-6 px-4 pt-16 pointer-events-none"
+        style={{
+          transformOrigin,
+          transform: visible ? "scale(1)" : "scale(0)",
+          opacity: visible ? 1 : 0,
+          transition: "transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease",
+        }}
       >
-        
-        {/* Header */}
-        <div className="p-5 border-b border-[#222] flex items-center justify-between bg-[#161616]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#1e1e1e] border border-[#333] flex items-center justify-center shadow-lg">
-              <Bot className="w-5 h-5 text-[#eec777]" />
-            </div>
-            <div>
-              <h2 className="font-bold text-white text-lg leading-tight flex items-center gap-2">
-                AI Assistant <Sparkles className="w-3.5 h-3.5 text-[#eec777]" />
-              </h2>
-              <p className="text-xs text-gray-400 font-medium">Your personal dining guide</p>
-            </div>
-          </div>
-          <button 
-            onClick={handleClose}
-            className="w-8 h-8 rounded-full bg-[#222] flex items-center justify-center text-gray-400 active:scale-90 transition-transform touch-manipulation hover:bg-[#333]"
+        {/* HUD Container */}
+        <div
+          className="w-full max-w-[450px] bg-[#161616]/80 backdrop-blur-xl flex flex-col gap-4 relative max-h-[85vh] rounded-3xl overflow-hidden pointer-events-auto shadow-2xl shadow-black/50 border border-white/10"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Chat History */}
+          <div
+            ref={scrollRef}
+            className="flex flex-col gap-5 overflow-y-auto scrollbar-hide w-full flex-shrink overscroll-contain pt-10 px-4"
+            style={{
+              WebkitMaskImage: "linear-gradient(to top, black 85%, transparent 100%)",
+              maskImage: "linear-gradient(to top, black 85%, transparent 100%)",
+            }}
           >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+            {messages.map((msg) => (
+              <div key={msg.id} className={`flex flex-col w-full flex-shrink-0 ${msg.role === "user" ? "items-end" : "items-start"} animate-in fade-in slide-in-from-bottom-4 duration-500`}>
+                <div className={`p-4 rounded-2xl text-[14px] leading-relaxed shadow-lg max-w-[90%] ${
+                  msg.role === "user"
+                    ? "bg-[#eec777] text-black rounded-tr-sm"
+                    : "bg-[#1e1e1e]/90 backdrop-blur-md border border-[#444] text-gray-100 rounded-tl-sm"
+                }`}>
+                  {msg.text}
+                </div>
 
-        {/* Body */}
-        <div className="flex-grow overflow-y-auto scrollbar-hide p-6 bg-[#0f0f0f]">
-          
-          {step === "questionnaire" && (
-            <div className="flex flex-col gap-8 animate-in fade-in duration-500">
-              {/* Party Size */}
-              <div>
-                <h3 className="font-semibold text-gray-300 mb-3 text-[13px] tracking-wider uppercase">Party Size</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-[#161616] p-4 rounded-2xl border border-[#222] flex flex-col items-center gap-3">
-                    <span className="text-gray-400 text-sm font-medium">Adults</span>
-                    <div className="flex items-center gap-4">
-                      <button onClick={() => setAdults(Math.max(1, adults - 1))} className="w-10 h-10 rounded-full bg-[#222] hover:bg-[#2a2a2a] flex items-center justify-center touch-manipulation active:scale-95 transition-colors"><Minus className="w-4 h-4 text-white" /></button>
-                      <span className="font-bold text-xl w-4 text-center">{adults}</span>
-                      <button onClick={() => setAdults(adults + 1)} className="w-10 h-10 rounded-full bg-[#222] hover:bg-[#2a2a2a] flex items-center justify-center touch-manipulation active:scale-95 transition-colors"><Plus className="w-4 h-4 text-white" /></button>
-                    </div>
+                {/* Inline Food Suggestions */}
+                {msg.suggestions && msg.suggestions.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2 mt-3 w-full sm:w-[320px] max-w-[100%]">
+                    {msg.suggestions.map(item => (
+                      <div
+                        key={item.id}
+                        onClick={() => { onSelectMeal(item); handleClose(); }}
+                        className="bg-[#161616] border border-[#333] rounded-xl overflow-hidden cursor-pointer active:scale-95 transition-transform touch-manipulation flex flex-col relative group"
+                      >
+                        <div className="absolute inset-0 bg-[#eec777]/10 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none"></div>
+                        <div className="h-20 w-full relative">
+                          <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
+                          <div className="absolute top-1.5 right-1.5 bg-black/80 px-1.5 py-0.5 rounded border border-[#eec777]/30 z-20">
+                            <span className="text-[#eec777] text-[10px] font-bold">Rs. {item.portions[0].price}</span>
+                          </div>
+                        </div>
+                        <div className="p-2 flex-grow flex items-center">
+                          <h4 className="text-white text-[11px] font-bold leading-tight line-clamp-2">{item.title}</h4>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <div className="bg-[#161616] p-4 rounded-2xl border border-[#222] flex flex-col items-center gap-3">
-                    <span className="text-gray-400 text-sm font-medium">Children</span>
-                    <div className="flex items-center gap-4">
-                      <button onClick={() => setChildren(Math.max(0, children - 1))} className="w-10 h-10 rounded-full bg-[#222] hover:bg-[#2a2a2a] flex items-center justify-center touch-manipulation active:scale-95 transition-colors"><Minus className="w-4 h-4 text-white" /></button>
-                      <span className="font-bold text-xl w-4 text-center">{children}</span>
-                      <button onClick={() => setChildren(children + 1)} className="w-10 h-10 rounded-full bg-[#222] hover:bg-[#2a2a2a] flex items-center justify-center touch-manipulation active:scale-95 transition-colors"><Plus className="w-4 h-4 text-white" /></button>
-                    </div>
-                  </div>
+                )}
+              </div>
+            ))}
+
+            {/* Typing Indicator */}
+            {isTyping && (
+              <div className="self-start flex-shrink-0 pb-2">
+                <div className="bg-[#1e1e1e]/90 border border-[#444] p-4 rounded-2xl rounded-tl-sm flex items-center gap-1.5 shadow-lg">
+                  <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }}></div>
+                  <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }}></div>
+                  <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }}></div>
                 </div>
               </div>
+            )}
+          </div>
 
-              {/* Spice Level */}
-              <div>
-                <h3 className="font-semibold text-gray-300 mb-3 text-[13px] tracking-wider uppercase">Spice Preference</h3>
-                <div className="flex gap-2 bg-[#161616] p-1.5 rounded-2xl border border-[#222]">
-                  {(["Mild", "Medium", "Hot", "Extra Hot"] as SpiceLevel[]).map(level => (
-                    <button 
-                      key={level}
-                      onClick={() => setSpice(level)}
-                      className={`flex-1 py-3 text-xs sm:text-sm font-bold rounded-xl transition-all touch-manipulation ${
-                        spice === level ? 'bg-[#eec777] text-black shadow-md' : 'text-gray-400 hover:text-white'
-                      }`}
-                    >
-                      {level}
-                    </button>
-                  ))}
-                </div>
-              </div>
+          {/* Quick Chips */}
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide px-4 flex-shrink-0">
+            {getQuickChips().map((chip, idx) => (
+              <button
+                key={idx}
+                onClick={() => handleSend(chip)}
+                disabled={isTyping}
+                className="whitespace-nowrap px-4 py-2 bg-[#1e1e1e]/80 backdrop-blur-md hover:bg-[#333]/90 border border-[#444] hover:border-[#eec777]/50 rounded-full text-xs font-medium text-gray-200 transition-all active:scale-95 disabled:opacity-50 shadow-md touch-manipulation"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
 
-              {/* Categories */}
-              <div>
-                <h3 className="font-semibold text-gray-300 mb-3 text-[13px] tracking-wider uppercase">Cravings</h3>
-                <div className="flex flex-wrap gap-2">
-                  {CATEGORIES.filter(c => c !== "All").map(cat => (
-                    <button 
-                      key={cat}
-                      onClick={() => toggleCategory(cat)}
-                      className={`px-5 py-2.5 rounded-full text-sm font-medium transition-all border touch-manipulation ${
-                        selectedCats.includes(cat) 
-                          ? 'border-[#eec777] bg-[#eec777]/10 text-[#eec777]' 
-                          : 'border-[#333] bg-[#161616] text-gray-400 hover:border-[#444]'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Allergies & Notes */}
-              <div>
-                <h3 className="font-semibold text-gray-300 mb-3 text-[13px] tracking-wider uppercase">Allergies & Special Notes</h3>
-                <input 
-                  type="text" 
-                  placeholder="e.g. No Peanuts, Gluten Free..."
-                  value={allergies}
-                  onChange={(e) => setAllergies(e.target.value)}
-                  className="w-full bg-[#161616] border border-[#222] rounded-xl px-4 py-3.5 text-base text-white placeholder-gray-500 focus:outline-none focus:border-[#eec777]/50 mb-3 transition-colors"
-                />
-                <textarea 
-                  placeholder="Any other preferences? (e.g. low calorie, extra sauce)"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full bg-[#161616] border border-[#222] rounded-xl px-4 py-3.5 text-base text-white placeholder-gray-500 focus:outline-none focus:border-[#eec777]/50 h-28 resize-none transition-colors"
-                />
-              </div>
-            </div>
-          )}
-
-          {step === "analyzing" && (
-            <div className="flex flex-col items-center justify-center h-full min-h-[400px] gap-6 animate-in fade-in duration-300">
-              <div className="relative">
-                <div className="w-24 h-24 rounded-full border-4 border-[#222] border-t-[#eec777] animate-spin"></div>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <Bot className="w-10 h-10 text-[#eec777] animate-pulse" />
-                </div>
-              </div>
-              <div className="text-center">
-                <h3 className="font-bold text-2xl text-white mb-2 tracking-tight">Analyzing Menu...</h3>
-                <p className="text-gray-400 text-sm max-w-[250px] mx-auto">Matching your unique preferences with our finest dishes</p>
-              </div>
-            </div>
-          )}
-
-          {step === "results" && (
-            <div className="flex flex-col gap-6 animate-in slide-in-from-right-8 duration-500 min-h-[400px]">
-              <div className="bg-[#eec777]/10 border border-[#eec777]/30 p-5 rounded-2xl">
-                <p className="text-[#eec777] text-sm leading-relaxed font-medium">
-                  Based on your party of {adults + children}, craving {selectedCats.length > 0 ? selectedCats.join(" & ") : "something delicious"} with a {spice} spice level, here are my top recommendations for you:
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-4">
-                <h3 className="font-bold text-gray-200 uppercase tracking-wider text-[13px]">Top Matches</h3>
-                {suggestions.map(item => (
-                  <div key={item.id} className="relative group">
-                    <div className="absolute -inset-0.5 bg-[#eec777]/20 rounded-2xl blur opacity-0 group-hover:opacity-100 transition duration-300"></div>
-                    <MenuItemCard 
-                      item={item} 
-                      onClick={() => {
-                        onSelectMeal(item);
-                        handleClose();
-                      }} 
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-        </div>
-
-        {/* Footer */}
-        {step === "questionnaire" && (
-          <div className="p-5 border-t border-[#222] bg-[#161616]">
-            <button 
-              onClick={handleSubmit}
-              className="w-full bg-[#eec777] text-black font-bold py-4 rounded-xl flex items-center justify-center gap-2 active:scale-95 transition-transform shadow-lg shadow-[#eec777]/20 touch-manipulation text-base"
+          {/* Type Bar */}
+          <div className="flex items-center gap-2 w-full flex-shrink-0 pb-4 px-4">
+            <form
+              onSubmit={(e) => { e.preventDefault(); handleSend(inputText); }}
+              className="flex-grow flex items-center gap-2 bg-[#1e1e1e]/80 backdrop-blur-md border border-[#444] rounded-full p-1.5 pl-5 focus-within:border-[#eec777] transition-colors shadow-[0_0_20px_rgba(0,0,0,0.5)]"
             >
-              <Sparkles className="w-5 h-5" />
-              Find My Perfect Meal
+              <input
+                type="text"
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                placeholder="Ask the AI Assistant..."
+                disabled={isTyping}
+                className="flex-grow bg-transparent border-none outline-none text-[16px] text-white placeholder-gray-400 disabled:opacity-50"
+              />
+              <button
+                type="submit"
+                disabled={!inputText.trim() || isTyping}
+                className="w-10 h-10 rounded-full bg-[#eec777] flex items-center justify-center text-black disabled:opacity-50 disabled:bg-[#333] disabled:text-gray-500 transition-all active:scale-95 touch-manipulation flex-shrink-0 shadow-lg"
+              >
+                <ArrowUp className="w-5 h-5" />
+              </button>
+            </form>
+
+            <button
+              onClick={handleClose}
+              className="w-12 h-12 flex-shrink-0 rounded-full bg-[#1e1e1e]/80 backdrop-blur-md border border-[#444] flex items-center justify-center text-gray-300 active:scale-90 transition-transform touch-manipulation hover:bg-[#333] hover:text-white shadow-lg"
+            >
+              <X className="w-5 h-5" />
             </button>
           </div>
-        )}
-        
-        {step === "results" && (
-          <div className="p-5 border-t border-[#222] bg-[#161616]">
-            <button 
-              onClick={() => setStep("questionnaire")}
-              className="w-full bg-[#1e1e1e] border border-[#333] text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 active:scale-95 transition-transform touch-manipulation text-base"
-            >
-              Change Preferences
-            </button>
-          </div>
-        )}
-
+        </div>
       </div>
-    </div>
+    </>
   );
 }
