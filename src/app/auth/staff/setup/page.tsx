@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mail, Lock, User, CheckCircle2, AlertCircle, Loader2, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, User, UserPlus, AlertCircle, Loader2, Eye, EyeOff } from "lucide-react";
 import { completeSetup } from "../../../../lib/demoAuthState";
 
 export default function StaffAccountSetupPage() {
@@ -16,9 +16,6 @@ export default function StaffAccountSetupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-
-  // We intentionally allow the user to reach this page even if setup is complete
-  // so they can test the admin#123 flow multiple times without bouncing back.
 
   const handleSetup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,7 +56,7 @@ export default function StaffAccountSetupPage() {
       completeSetup(email, username, password);
 
       // Redirect to the dashboard
-      router.push('/admin/dashboard');
+      router.push('/dashboard');
     } catch (err: any) {
       setError(err.message || "An error occurred during setup.");
     } finally {
@@ -68,120 +65,143 @@ export default function StaffAccountSetupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#111111] font-sans text-white flex flex-col items-center justify-center p-6 relative overflow-hidden">
-      <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-[#eec777]/5 rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-[#eec777]/5 rounded-full blur-[100px] pointer-events-none" />
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-100 via-orange-50/50 to-amber-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 overflow-hidden relative p-4">
+      {/* Animated Background Blobs */}
+      <div className="absolute -top-32 -left-32 w-96 h-96 bg-orange-500/20 dark:bg-orange-500/10 rounded-full blur-3xl animate-blobFloat pointer-events-none" />
+      <div className="absolute top-1/2 -right-32 w-96 h-96 bg-amber-500/20 dark:bg-amber-500/10 rounded-full blur-3xl animate-blobFloat pointer-events-none" />
+      <div className="absolute -bottom-32 left-1/3 w-96 h-96 bg-orange-400/15 dark:bg-orange-600/10 rounded-full blur-3xl animate-blobFloat pointer-events-none" />
 
-      <div className="w-full max-w-md relative z-10">
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-[#1a1a1a] border border-[#333] rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl">
-            <CheckCircle2 className="w-8 h-8 text-[#eec777]" />
+      <div className="glass-modal rounded-3xl p-8 max-w-md w-full relative z-10 animate-scaleIn border border-white/20 dark:border-white/10 shadow-2xl">
+        
+        <div className="flex flex-col items-center mb-8 mt-2">
+          <div className="w-16 h-16 bg-orange-500 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-orange-500/30 transition-transform duration-300 hover:scale-105">
+            <UserPlus className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-white mb-2">First-Time Account Setup</h1>
-          <p className="text-gray-400">Please complete your staff account profile to continue.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">First-Time Account Setup</h1>
+          <p className="text-gray-500 dark:text-gray-400 text-center">Please complete your staff account profile to continue.</p>
         </div>
 
-        <div className="bg-[#1a1a1a] border border-[#333] rounded-3xl p-8 shadow-2xl">
-          <form onSubmit={handleSetup} className="space-y-5">
+        {error && (
+          <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 rounded-2xl text-sm backdrop-blur-sm animate-fadeIn">
+            {error}
+          </div>
+        )}
 
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">Gmail / Email Address</label>
-              <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="your.email@example.com"
-                  autoComplete="email"
-                  className="w-full bg-[#111111] border border-[#333] focus:border-[#eec777]/50 rounded-xl py-3.5 pl-12 pr-4 text-white outline-none transition-colors"
-                  disabled={isLoading}
-                />
+        <form onSubmit={handleSetup} className="space-y-5">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="email">
+              Gmail / Email Address
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Mail className="h-5 w-5 text-gray-400" />
               </div>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                className="glass-input block w-full pl-10 pr-3 py-2.5 border border-white/20 dark:border-white/10 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                placeholder="your.email@example.com"
+                disabled={isLoading}
+              />
             </div>
+          </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">New Username</label>
-              <div className="relative">
-                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-                <input
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Choose a username"
-                  autoComplete="username"
-                  className="w-full bg-[#111111] border border-[#333] focus:border-[#eec777]/50 rounded-xl py-3.5 pl-12 pr-4 text-white outline-none transition-colors"
-                  disabled={isLoading}
-                />
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="username">
+              New Username
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <User className="h-5 w-5 text-gray-400" />
               </div>
+              <input
+                id="username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                className="glass-input block w-full pl-10 pr-3 py-2.5 border border-white/20 dark:border-white/10 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                placeholder="Choose a username"
+                disabled={isLoading}
+              />
             </div>
+          </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">New Password</label>
-              <div className="relative">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder=""
-                  autoComplete="new-password"
-                  className="w-full bg-[#111111] border border-[#333] focus:border-[#eec777]/50 rounded-xl py-3.5 pl-12 pr-12 text-white outline-none transition-colors"
-                  disabled={isLoading}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors focus:outline-none"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                </button>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="password">
+              New Password
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Lock className="h-5 w-5 text-gray-400" />
               </div>
-              <p className="text-xs text-gray-500 mt-2">Minimum 8 characters.</p>
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+                className="glass-input block w-full pl-10 pr-10 py-2.5 border border-white/20 dark:border-white/10 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                placeholder="••••••••"
+                disabled={isLoading}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? (
+                  <EyeOff className="h-5 w-5" />
+                ) : (
+                  <Eye className="h-5 w-5" />
+                )}
+              </button>
             </div>
+          </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">Confirm New Password</label>
-              <div className="relative">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder=""
-                  autoComplete="new-password"
-                  className="w-full bg-[#111111] border border-[#333] focus:border-[#eec777]/50 rounded-xl py-3.5 pl-12 pr-12 text-white outline-none transition-colors"
-                  disabled={isLoading}
-                />
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="confirmPassword">
+              Confirm New Password
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Lock className="h-5 w-5 text-gray-400" />
               </div>
+              <input
+                id="confirmPassword"
+                type={showPassword ? 'text' : 'password'}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                autoComplete="new-password"
+                className="glass-input block w-full pl-10 pr-10 py-2.5 border border-white/20 dark:border-white/10 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                placeholder="••••••••"
+                disabled={isLoading}
+              />
             </div>
+          </div>
 
-            {error && (
-              <div className="flex items-start gap-2 text-red-400 text-sm bg-red-400/10 p-3 rounded-lg border border-red-400/20">
-                <AlertCircle className="w-5 h-5 shrink-0" />
-                <p>{error}</p>
-              </div>
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full flex justify-center items-center bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl py-3 px-4 shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100 mt-2"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                Please wait...
+              </>
+            ) : (
+              'Complete Setup'
             )}
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full bg-[#eec777] hover:bg-[#d5b062] active:scale-95 disabled:opacity-70 disabled:active:scale-100 text-black font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all mt-6"
-            >
-              {isLoading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <>
-                  Complete Setup
-                </>
-              )}
-            </button>
-          </form>
-        </div>
+          </button>
+        </form>
         
         {/* Helper Note for the DEMO */}
-        <div className="mt-8 text-center text-xs text-gray-600">
+        <div className="mt-8 text-center text-xs text-gray-500 dark:text-gray-400">
           <p>DEMO ONLY: Account details are stored locally.</p>
         </div>
       </div>
