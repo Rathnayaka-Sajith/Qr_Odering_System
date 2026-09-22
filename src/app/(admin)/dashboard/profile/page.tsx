@@ -1,0 +1,180 @@
+'use client';
+
+import { useState } from 'react';
+import { User, Lock, Mail, Save, AlertCircle } from 'lucide-react';
+
+export default function ProfilePage() {
+  const [activeTab, setActiveTab] = useState<'info' | 'password'>('info');
+  
+  // Mock state for user info
+  const [name, setName] = useState('Admin User');
+  const [email, setEmail] = useState('admin@qroder.com');
+  
+  // Mock state for password change
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  
+  const [isSaved, setIsSaved] = useState(false);
+
+  const handleUpdateInfo = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaved(true);
+    setTimeout(() => setIsSaved(false), 3000);
+  };
+
+  const handleChangePassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      alert("Passwords don't match!");
+      return;
+    }
+    // Implement actual password change logic here
+    setIsSaved(true);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setTimeout(() => setIsSaved(false), 3000);
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto py-8 space-y-6 animate-fadeIn">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Account Settings</h1>
+        <p className="text-gray-500 dark:text-gray-400 mt-2">Manage your account information and security.</p>
+      </div>
+
+      <div className="glass-card rounded-3xl border border-white/20 dark:border-white/10 shadow-xl overflow-hidden flex flex-col md:flex-row min-h-[500px]">
+        {/* Sidebar */}
+        <div className="w-full md:w-64 bg-white/20 dark:bg-white/5 backdrop-blur-sm p-6 border-b md:border-b-0 md:border-r border-white/20 dark:border-white/10">
+          <nav className="flex flex-row md:flex-col gap-2">
+            <button
+              onClick={() => setActiveTab('info')}
+              className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-all duration-300 ${
+                activeTab === 'info' 
+                  ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25 hover:scale-[1.02]' 
+                  : 'text-gray-600 dark:text-gray-400 hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              <User size={18} />
+              Profile Info
+            </button>
+            <button
+              onClick={() => setActiveTab('password')}
+              className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-all duration-300 ${
+                activeTab === 'password' 
+                  ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25 hover:scale-[1.02]' 
+                  : 'text-gray-600 dark:text-gray-400 hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              <Lock size={18} />
+              Security
+            </button>
+          </nav>
+        </div>
+
+        {/* Content Area */}
+        <div className="flex-1 p-8">
+          {activeTab === 'info' && (
+            <div className="animate-slideUp">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Profile Information</h2>
+              <form onSubmit={handleUpdateInfo} className="space-y-6 max-w-md">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Full Name</label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full pl-10 pr-4 py-3 rounded-2xl glass-input border border-white/20 dark:border-white/10 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
+                      placeholder="Your Name"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Email Address</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full pl-10 pr-4 py-3 rounded-2xl glass-input border border-white/20 dark:border-white/10 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
+                      placeholder="admin@example.com"
+                    />
+                  </div>
+                  <p className="mt-2 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                    <AlertCircle size={12} />
+                    Used for login and notifications
+                  </p>
+                </div>
+
+                <div className="pt-4 flex items-center gap-4">
+                  <button type="submit" className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-2xl font-medium transition-all duration-300 shadow-lg shadow-orange-500/25 hover:scale-[1.02] active:scale-[0.98]">
+                    <Save size={18} />
+                    Save Changes
+                  </button>
+                  {isSaved && <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium animate-pulse">Changes saved successfully!</span>}
+                </div>
+              </form>
+            </div>
+          )}
+
+          {activeTab === 'password' && (
+            <div className="animate-slideUp">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Change Password</h2>
+              <form onSubmit={handleChangePassword} className="space-y-6 max-w-md">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Current Password</label>
+                  <input
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    required
+                    className="w-full px-4 py-3 rounded-2xl glass-input border border-white/20 dark:border-white/10 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
+                  />
+                </div>
+
+                <div className="h-px bg-white/20 dark:bg-white/10 my-4" />
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">New Password</label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    minLength={8}
+                    className="w-full px-4 py-3 rounded-2xl glass-input border border-white/20 dark:border-white/10 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Confirm New Password</label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    minLength={8}
+                    className="w-full px-4 py-3 rounded-2xl glass-input border border-white/20 dark:border-white/10 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
+                  />
+                </div>
+
+                <div className="pt-4 flex items-center gap-4">
+                  <button type="submit" className="flex items-center gap-2 bg-gray-900 hover:bg-black dark:bg-white dark:hover:bg-gray-100 dark:text-gray-900 text-white px-6 py-3 rounded-2xl font-medium transition-all duration-300 shadow-md hover:scale-[1.02] active:scale-[0.98]">
+                    <Lock size={18} />
+                    Update Password
+                  </button>
+                  {isSaved && <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium animate-pulse">Password updated!</span>}
+                </div>
+              </form>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

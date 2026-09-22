@@ -1,187 +1,213 @@
-import React from 'react';
-import Link from 'next/link';
+import React from "react";
+import { prisma } from "@/lib/prisma";
+import { notFound } from "next/navigation";
+import Link from "next/link";
 import { 
-  ArrowLeft,
-  Building2, 
-  MapPin, 
-  Phone,
-  Mail,
-  Calendar,
+  ArrowLeft, 
+  Store, 
+  User, 
+  Building, 
+  CreditCard,
   CheckCircle2,
+  XCircle,
+  Clock,
   Settings,
-  Store,
-  ActivitySquare
-} from 'lucide-react';
+  Edit
+} from "lucide-react";
 
-export default function RestaurantDetailsPage({ params }: { params: { id: string } }) {
-  // Mock data for the specific restaurant
-  const restaurant = {
-    id: params.id,
-    name: 'Burger King',
-    status: 'Active',
-    owner: 'John Doe',
-    email: 'john.doe@burgerking.com',
-    phone: '+1 (555) 123-4567',
-    address: '123 Main St, New York, NY 10001',
-    joined: 'Jan 15, 2023',
-    plan: 'Premium Enterprise',
-    branches: [
-      { id: 'b1', name: 'BK Times Square', location: 'Times Square, NY', posStatus: 'Connected', ordersToday: 342, revenue: '$4,520' },
-      { id: 'b2', name: 'BK Brooklyn', location: 'Downtown Brooklyn, NY', posStatus: 'Connected', ordersToday: 215, revenue: '$2,890' },
-      { id: 'b3', name: 'BK Queens', location: 'Queens Mall, NY', posStatus: 'Disconnected', ordersToday: 0, revenue: '$0' },
-    ],
-    activities: [
-      { id: 'a1', action: 'Menu updated', user: 'Jane Smith (Manager)', time: '2 hours ago' },
-      { id: 'a2', action: 'POS sync failed', user: 'System', time: '5 hours ago', isError: true },
-      { id: 'a3', action: 'New branch added', user: 'John Doe (Owner)', time: '2 days ago' },
-    ]
+export default async function RestaurantDetailsPage({ params }: { params: { id: string } }) {
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { id: params.id },
+    include: {
+      users: true,
+      branches: true,
+      theme: true,
+      posConnection: true,
+    }
+  });
+
+  if (!restaurant) {
+    notFound();
+  }
+
+  const admin = restaurant.users.find(u => u.role === "RESTAURANT_MANAGER");
+  const branch = restaurant.branches[0];
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'ACTIVE':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.1)]">
+            <CheckCircle2 className="w-4 h-4" />
+            Active
+          </span>
+        );
+      case 'INACTIVE':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border bg-red-500/10 text-red-400 border-red-500/20 shadow-[0_0_10px_rgba(239,68,68,0.1)]">
+            <XCircle className="w-4 h-4" />
+            Inactive
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border bg-amber-500/10 text-amber-400 border-amber-500/20 shadow-[0_0_10px_rgba(245,158,11,0.1)]">
+            <Clock className="w-4 h-4" />
+            {status}
+          </span>
+        );
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Link href="/super-admin/restaurants" className="p-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-gray-500 dark:text-gray-400">
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div>
-          <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{restaurant.name}</h2>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              {restaurant.status}
-            </span>
+    <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link 
+            href="/super-admin/restaurants" 
+            className="p-2 bg-slate-900/40 backdrop-blur-md rounded-lg hover:bg-slate-800 transition-colors border border-slate-700/50 shadow-[0_4px_12px_rgba(0,0,0,0.1)] hover:shadow-[0_0_15px_rgba(6,182,212,0.2)] group"
+          >
+            <ArrowLeft className="w-5 h-5 text-slate-400 group-hover:text-cyan-400 transition-colors" />
+          </Link>
+          <div>
+            <div className="flex items-center gap-3">
+              <h2 className="text-2xl font-bold text-white drop-shadow-md">{restaurant.name}</h2>
+              {getStatusBadge(restaurant.status)}
+            </div>
+            <p className="text-slate-400 text-sm mt-1">ID: {restaurant.restaurantCode}</p>
           </div>
-          <p className="text-gray-500 dark:text-gray-400 text-sm">Restaurant ID: #{restaurant.id}</p>
         </div>
-        <div className="ml-auto flex gap-3">
-          <button className="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors flex items-center gap-2 shadow-sm">
+        <div className="flex gap-3">
+          <button className="flex items-center gap-2 px-4 py-2 bg-slate-900/40 backdrop-blur-md border border-slate-700/50 text-slate-300 rounded-lg text-sm font-medium hover:bg-slate-800/50 hover:text-cyan-400 transition-all shadow-[0_4px_12px_rgba(0,0,0,0.1)] hover:shadow-[0_0_15px_rgba(6,182,212,0.2)]">
             <Settings className="w-4 h-4" />
-            Manage Settings
+            Settings
           </button>
-          <button className="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded-lg text-sm font-medium transition-colors">
-            Deactivate
+          <button className="flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-lg text-sm font-bold transition-all shadow-[0_0_15px_rgba(6,182,212,0.4)] hover:shadow-[0_0_25px_rgba(6,182,212,0.8)] border border-cyan-300/50">
+            <Edit className="w-4 h-4" />
+            Edit Profile
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Left Column: Details & Overview */}
-        <div className="xl:col-span-1 space-y-6">
-          <div className="bg-white dark:bg-gray-800 p-6 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Restaurant Info</h3>
-            <div className="space-y-4">
-              <div className="flex items-start gap-3">
-                <Building2 className="w-5 h-5 text-gray-400 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">{restaurant.owner}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Owner</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <Mail className="w-5 h-5 text-gray-400 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">{restaurant.email}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Email Address</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <Phone className="w-5 h-5 text-gray-400 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">{restaurant.phone}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Phone Number</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <MapPin className="w-5 h-5 text-gray-400 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">{restaurant.address}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">HQ Address</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <Calendar className="w-5 h-5 text-gray-400 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">{restaurant.joined}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Joined Date</p>
-                </div>
-              </div>
-            </div>
-            
-            <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-700">
-              <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
-                <p className="text-sm font-medium text-blue-800 dark:text-blue-300">Subscription Plan</p>
-                <p className="text-lg font-bold text-blue-900 dark:text-blue-200 mt-1">{restaurant.plan}</p>
-              </div>
-            </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Restaurant Info */}
+        <div className="bg-slate-900/40 backdrop-blur-md p-6 rounded-xl border border-slate-700/50 shadow-[0_8px_32px_rgba(0,0,0,0.2)] space-y-4 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/5 rounded-bl-full -z-10 group-hover:bg-cyan-500/10 transition-colors"></div>
+          <div className="flex items-center gap-2 mb-4 text-white border-b border-slate-700/50 pb-3">
+            <Store className="w-5 h-5 text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]" />
+            <h3 className="text-lg font-semibold tracking-wide">Restaurant Information</h3>
           </div>
-
-          <div className="bg-white dark:bg-gray-800 p-6 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                <ActivitySquare className="w-5 h-5" /> Activity Log
-              </h3>
-              <button className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">View All</button>
+          <div className="grid grid-cols-2 gap-y-6 gap-x-4 text-sm">
+            <div>
+              <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Name</p>
+              <p className="font-medium text-slate-200">{restaurant.name}</p>
             </div>
-            <div className="space-y-4 relative before:absolute before:inset-y-0 before:left-[11px] before:w-px before:bg-gray-200 dark:before:bg-gray-700 ml-2">
-              {restaurant.activities.map((activity) => (
-                <div key={activity.id} className="relative pl-6">
-                  <span className={`absolute left-0 top-1.5 w-2 h-2 rounded-full ring-4 ring-white dark:ring-gray-800 ${activity.isError ? 'bg-red-500' : 'bg-blue-500'}`}></span>
-                  <p className={`text-sm font-medium ${activity.isError ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>
-                    {activity.action}
-                  </p>
-                  <div className="flex items-center gap-2 mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    <span>{activity.user}</span>
-                    <span>•</span>
-                    <span>{activity.time}</span>
-                  </div>
-                </div>
-              ))}
+            <div>
+              <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Slug</p>
+              <p className="font-medium text-slate-200">{restaurant.slug}</p>
+            </div>
+            <div>
+              <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Email</p>
+              <p className="font-medium text-slate-200">{restaurant.email || "-"}</p>
+            </div>
+            <div>
+              <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Phone</p>
+              <p className="font-medium text-slate-200">{restaurant.phone || "-"}</p>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Branches */}
-        <div className="xl:col-span-2 space-y-6">
-          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                <Store className="w-5 h-5" /> Branches ({restaurant.branches.length})
-              </h3>
-              <button className="text-sm text-blue-600 dark:text-blue-400 font-medium hover:underline">Manage Branches</button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse whitespace-nowrap">
-                <thead>
-                  <tr className="bg-gray-50/50 dark:bg-gray-800/50 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider">
-                    <th className="p-4 font-medium">Branch Name</th>
-                    <th className="p-4 font-medium">Location</th>
-                    <th className="p-4 font-medium text-center">POS Status</th>
-                    <th className="p-4 font-medium text-right">Orders (Today)</th>
-                    <th className="p-4 font-medium text-right">Revenue</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-sm">
-                  {restaurant.branches.map((branch) => (
-                    <tr key={branch.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-700/50 transition-colors">
-                      <td className="p-4 font-medium text-gray-900 dark:text-white">{branch.name}</td>
-                      <td className="p-4 text-gray-500 dark:text-gray-400">{branch.location}</td>
-                      <td className="p-4 text-center">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
-                          branch.posStatus === 'Connected' 
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                            : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                        }`}>
-                          {branch.posStatus}
-                        </span>
-                      </td>
-                      <td className="p-4 text-right font-medium text-gray-900 dark:text-white">{branch.ordersToday}</td>
-                      <td className="p-4 text-right font-medium text-emerald-600 dark:text-emerald-400">{branch.revenue}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        {/* Admin Info */}
+        <div className="bg-slate-900/40 backdrop-blur-md p-6 rounded-xl border border-slate-700/50 shadow-[0_8px_32px_rgba(0,0,0,0.2)] space-y-4 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-bl-full -z-10 group-hover:bg-blue-500/10 transition-colors"></div>
+          <div className="flex items-center gap-2 mb-4 text-white border-b border-slate-700/50 pb-3">
+            <User className="w-5 h-5 text-blue-400 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
+            <h3 className="text-lg font-semibold tracking-wide">Primary Admin</h3>
           </div>
+          {admin ? (
+            <div className="grid grid-cols-2 gap-y-6 gap-x-4 text-sm">
+              <div>
+                <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Name</p>
+                <p className="font-medium text-slate-200">{admin.firstName} {admin.lastName}</p>
+              </div>
+              <div>
+                <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Username</p>
+                <p className="font-medium text-slate-200">{admin.username}</p>
+              </div>
+              <div className="col-span-2">
+                <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Email</p>
+                <p className="font-medium text-slate-200">{admin.email}</p>
+              </div>
+              <div>
+                <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Password Status</p>
+                <p className="font-medium text-slate-200">
+                  {admin.mustChangePassword ? (
+                    <span className="text-amber-400 text-xs px-2 py-0.5 bg-amber-500/10 rounded-md border border-amber-500/20">Pending Reset</span>
+                  ) : (
+                    <span className="text-emerald-400 text-xs px-2 py-0.5 bg-emerald-500/10 rounded-md border border-emerald-500/20">Set</span>
+                  )}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500 flex items-center justify-center h-24">No admin assigned.</p>
+          )}
+        </div>
+
+        {/* Branch Info */}
+        <div className="bg-slate-900/40 backdrop-blur-md p-6 rounded-xl border border-slate-700/50 shadow-[0_8px_32px_rgba(0,0,0,0.2)] space-y-4 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/5 rounded-bl-full -z-10 group-hover:bg-purple-500/10 transition-colors"></div>
+          <div className="flex items-center gap-2 mb-4 text-white border-b border-slate-700/50 pb-3">
+            <Building className="w-5 h-5 text-purple-400 drop-shadow-[0_0_8px_rgba(168,85,247,0.5)]" />
+            <h3 className="text-lg font-semibold tracking-wide">Initial Branch</h3>
+          </div>
+          {branch ? (
+            <div className="grid grid-cols-2 gap-y-6 gap-x-4 text-sm">
+              <div>
+                <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Branch Name</p>
+                <p className="font-medium text-slate-200">{branch.name}</p>
+              </div>
+              <div>
+                <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">City</p>
+                <p className="font-medium text-slate-200">{branch.city}</p>
+              </div>
+              <div className="col-span-2">
+                <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Address</p>
+                <p className="font-medium text-slate-200">{branch.address}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500 flex items-center justify-center h-24">No branch configured.</p>
+          )}
+        </div>
+
+        {/* POS Info */}
+        <div className="bg-slate-900/40 backdrop-blur-md p-6 rounded-xl border border-slate-700/50 shadow-[0_8px_32px_rgba(0,0,0,0.2)] space-y-4 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-bl-full -z-10 group-hover:bg-emerald-500/10 transition-colors"></div>
+          <div className="flex items-center gap-2 mb-4 text-white border-b border-slate-700/50 pb-3">
+            <CreditCard className="w-5 h-5 text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+            <h3 className="text-lg font-semibold tracking-wide">POS Integration</h3>
+          </div>
+          {restaurant.posConnection ? (
+            <div className="grid grid-cols-2 gap-y-6 gap-x-4 text-sm">
+              <div>
+                <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Type</p>
+                <p className="font-medium text-slate-200 px-2 py-1 bg-slate-800/80 rounded-md border border-slate-700/50 inline-block">{restaurant.posConnection.type}</p>
+              </div>
+              <div>
+                <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">Status</p>
+                <p className="font-medium text-slate-200">{restaurant.posConnection.status}</p>
+              </div>
+              {restaurant.posConnection.type !== "MOCK_POS" && (
+                <div className="col-span-2">
+                  <p className="text-slate-500 uppercase text-[10px] font-bold tracking-wider mb-1">API URL</p>
+                  <p className="font-medium text-slate-200 font-mono text-xs p-2 bg-slate-950/50 rounded-lg border border-slate-700/50 overflow-hidden text-ellipsis">{restaurant.posConnection.apiUrl || "-"}</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500 flex items-center justify-center h-24">POS not configured.</p>
+          )}
         </div>
       </div>
     </div>

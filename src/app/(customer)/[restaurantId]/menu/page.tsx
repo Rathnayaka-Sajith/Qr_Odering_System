@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { UserPlus, Globe, Search, ShoppingBag, Grid2X2, X } from "lucide-react";
+import { UserPlus, Globe, Search, ShoppingBag, Grid2X2, X, Sparkles } from "lucide-react";
 import { useCart } from "../../CartContext";
 import { useState } from "react";
 import { MenuItem, ALL_ITEMS, CATEGORIES } from "@/lib/data";
@@ -10,6 +10,8 @@ import { CategoryFilter } from "@/components/CategoryFilter";
 import { ProductModal } from "@/components/ProductModal";
 import { PromoCarousel } from "@/components/PromoCarousel";
 import { AIAssistantModal } from "@/components/AIAssistantModal";
+import { DraggableFAB } from "@/components/DraggableFAB";
+import { AnimatePresence } from "framer-motion";
 
 export default function MenuPage() {
   const { addToCart, cart } = useCart();
@@ -24,6 +26,9 @@ export default function MenuPage() {
   
   // AI Modal state
   const [isAIModalOpen, setIsAIModalOpen] = useState(false);
+  // Separate: FAB hides when chat opens, reappears immediately when close starts
+  const [isFABHidden, setIsFABHidden] = useState(false);
+  const [fabCenter, setFabCenter] = useState<{x: number, y: number} | null>(null);
   
   // Product Modal state
   const [selectedPortionIdx, setSelectedPortionIdx] = useState(0);
@@ -145,7 +150,6 @@ export default function MenuPage() {
           categories={CATEGORIES} 
           activeCategory={activeCategory} 
           onSelect={setActiveCategory}
-          onOpenAI={() => setIsAIModalOpen(true)}
         />
 
         {/* Section Title */}
@@ -189,11 +193,27 @@ export default function MenuPage() {
         )}
       </div>
 
-      {/* AI Assistant Modal */}
+      {/* Global AI Assistant - Pure CSS Transform from Button Center */}
+      <DraggableFAB 
+        isHidden={isFABHidden}
+        onOpen={(center) => {
+          setFabCenter(center);
+          setIsFABHidden(true);
+          setIsAIModalOpen(true);
+        }}
+      />
       {isAIModalOpen && (
         <AIAssistantModal 
+          originPos={fabCenter}
+          onStartClose={() => setIsFABHidden(false)}
           onClose={() => setIsAIModalOpen(false)} 
           onSelectMeal={(meal) => openModal(meal)}
+          currentContext={{
+            activeCategory,
+            searchQuery,
+            cartItemCount,
+            selectedMeal
+          }}
         />
       )}
 
