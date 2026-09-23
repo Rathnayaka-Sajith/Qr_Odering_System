@@ -3,7 +3,6 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useSession, signOut } from 'next-auth/react';
 import { 
   LayoutDashboard, 
   UtensilsCrossed, 
@@ -56,15 +55,24 @@ export default function SuperAdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const isLoginPage = pathname === '/super-admin/login';
+  const [isAuthenticated, setIsAuthenticated] = React.useState(false);
 
-  const { data: session, status } = useSession({
-    required: !isLoginPage,
-    onUnauthenticated() {
-      if (!isLoginPage) {
+  React.useEffect(() => {
+    if (!isLoginPage) {
+      const auth = sessionStorage.getItem("super_admin_auth");
+      if (!auth) {
         router.push('/super-admin/login');
+      } else {
+        setIsAuthenticated(true);
       }
-    },
-  });
+    } else {
+      setIsAuthenticated(true); // Always render login page
+    }
+  }, [isLoginPage, router]);
+
+  if (!isAuthenticated) {
+    return null; // Return nothing while checking auth to prevent flash
+  }
 
   if (isLoginPage) {
     return <>{children}</>;
@@ -120,13 +128,9 @@ export default function SuperAdminLayout({
 
         <div className="p-4 border-t border-slate-800/50">
           <button 
-            onClick={async () => {
-              try {
-                await signOut({ redirect: true, callbackUrl: '/super-admin/login' });
-              } catch (error) {
-                console.error("Logout failed:", error);
-                router.push('/super-admin/login');
-              }
+            onClick={() => {
+              sessionStorage.removeItem("super_admin_auth");
+              router.push('/super-admin/login');
             }}
             className="flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-sm font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors border border-transparent hover:border-red-500/20"
           >
@@ -213,10 +217,10 @@ export default function SuperAdminLayout({
               </div>
               <div className="hidden md:block text-sm">
                 <p className="font-medium text-slate-200">
-                  {status === "loading" ? "Loading..." : "Super Admin"}
+                  Super Admin
                 </p>
                 <p className="text-xs text-slate-500">
-                  {session?.user?.email || "admin@qmenu.com"}
+                  admin@qmenu.com
                 </p>
               </div>
             </div>
