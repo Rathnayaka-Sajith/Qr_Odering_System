@@ -65,7 +65,7 @@ export default function Sidebar({
               key={item.href}
               href={item.href}
               onClick={() => onMobileClose()}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 hover:translate-x-1 group ${
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group ${
                 collapsed ? 'justify-center' : ''
               } ${
                 isActive
@@ -118,7 +118,7 @@ export default function Sidebar({
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 bg-black/90 backdrop-blur-3xl z-40 md:hidden"
+          className="fixed inset-0 bg-white/80 dark:bg-black/90 backdrop-blur-3xl z-40 md:hidden"
           onClick={onMobileClose}
         />
       )}

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { mockTables, RestaurantTable } from '@/lib/admin-mock-data';
 import TableCard from '@/components/admin/TableCard';
 import TableFormModal from '@/components/admin/TableFormModal';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, Filter, ChevronDown, ChevronUp } from 'lucide-react';
 
 type StatusFilter = 'all' | 'available' | 'occupied' | 'reserved';
 
@@ -18,6 +18,7 @@ export default function TablesPage() {
   
   // New state for viewing QR code
   const [viewingQR, setViewingQR] = useState<RestaurantTable | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
 
   const filteredTables = tables.filter(table => {
     const matchesSearch = table.name.toLowerCase().includes(searchQuery.toLowerCase());
@@ -72,18 +73,35 @@ export default function TablesPage() {
       </div>
 
       <div className="mt-6 mb-6">
-        <div className="relative max-w-md mb-4">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search by table name..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full glass-input border border-white/20 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
-          />
+        <div className="flex flex-col sm:flex-row gap-3 mb-4 max-w-2xl">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search by table name..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full glass-input border border-white/20 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
+            />
+          </div>
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl font-medium transition-all duration-300 border ${
+              showFilters 
+                ? 'bg-orange-500 text-white border-orange-500 shadow-lg shadow-orange-500/25 hover:bg-orange-600' 
+                : 'glass-card border-white/20 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-white/40 dark:hover:bg-white/10'
+            }`}
+          >
+            <Filter className="w-5 h-5" />
+            <span>Filters</span>
+            {showFilters ? <ChevronUp className="w-4 h-4 ml-1 opacity-70" /> : <ChevronDown className="w-4 h-4 ml-1 opacity-70" />}
+          </button>
         </div>
 
-        <div className="glass-card rounded-2xl border border-white/20 dark:border-white/10 p-4 flex flex-col gap-3 transition-all duration-300">
+        <div className={`transition-all duration-300 overflow-hidden ${
+          showFilters ? 'opacity-100 max-h-[500px]' : 'opacity-0 max-h-0'
+        }`}>
+          <div className="glass-card rounded-2xl border border-white/20 dark:border-white/10 p-4 flex flex-col gap-3 transition-all duration-300">
           {/* Top Row: Zones */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/20 dark:border-white/10 pb-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -158,6 +176,7 @@ export default function TablesPage() {
             })}
           </div>
         </div>
+        </div>
       </div>
 
       {/* Grid with exactly 3 columns on large screens */}
@@ -192,7 +211,7 @@ export default function TablesPage() {
       {/* QR Code Viewer Modal */}
       {viewingQR && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/90 backdrop-blur-3xl" onClick={() => setViewingQR(null)}></div>
+          <div className="absolute inset-0 bg-white/80 dark:bg-black/90 backdrop-blur-3xl" onClick={() => setViewingQR(null)}></div>
           <div className="relative glass-modal rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center animate-scaleIn border border-white/20 dark:border-white/10">
             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{viewingQR.name}</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">{viewingQR.qrCodeLabel}</p>
