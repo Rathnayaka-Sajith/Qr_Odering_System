@@ -1,30 +1,28 @@
 import React from 'react';
-import { prisma } from '@/lib/prisma';
+// import { prisma } from '@/lib/prisma';
 import RestaurantsClient from './RestaurantsClient';
 
 export default async function RestaurantsPage() {
-  const restaurantsData = await prisma.restaurant.findMany({
-    include: {
-      users: true,
-      branches: true,
+  const formattedRestaurants = [
+    {
+      id: 'mock-1',
+      name: 'The Rustic Spoon',
+      location: 'New York, 123 Main St',
+      branches: 2,
+      owner: 'John Doe',
+      status: 'ACTIVE',
+      added: '2023-10-25',
     },
-    orderBy: { createdAt: 'desc' }
-  });
-
-  const formattedRestaurants = restaurantsData.map((restaurant) => {
-    const owner = restaurant.users.find(u => u.role === 'RESTAURANT_MANAGER');
-    const branch = restaurant.branches[0];
-    
-    return {
-      id: restaurant.id,
-      name: restaurant.name,
-      location: branch ? `${branch.city}, ${branch.address}` : 'No location added',
-      branches: restaurant.branches.length,
-      owner: owner ? `${owner.firstName || ''} ${owner.lastName || ''}`.trim() || owner.email : 'Unassigned',
-      status: restaurant.status,
-      added: restaurant.createdAt.toISOString().split('T')[0],
-    };
-  });
+    {
+      id: 'mock-2',
+      name: 'Sushi Zen',
+      location: 'San Francisco, 456 Market St',
+      branches: 1,
+      owner: 'Jane Smith',
+      status: 'INACTIVE',
+      added: '2023-11-02',
+    }
+  ];
 
   return (
     <RestaurantsClient restaurants={formattedRestaurants} />

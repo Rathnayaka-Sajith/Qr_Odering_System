@@ -1,5 +1,5 @@
 import React from "react";
-import { prisma } from "@/lib/prisma";
+// import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { 
@@ -16,22 +16,37 @@ import {
 } from "lucide-react";
 
 export default async function RestaurantDetailsPage({ params }: { params: { id: string } }) {
-  const restaurant = await prisma.restaurant.findUnique({
-    where: { id: params.id },
-    include: {
-      users: true,
-      branches: true,
-      theme: true,
-      posConnection: true,
+  const { id } = await params;
+  
+  // Mock Data instead of Prisma Query
+  const restaurant = {
+    id,
+    name: "The Rustic Spoon",
+    restaurantCode: "RS-1234",
+    slug: "rustic-spoon",
+    email: "contact@rusticspoon.com",
+    phone: "+1 555-1234",
+    status: "ACTIVE",
+    posConnection: {
+      type: "MOCK_POS",
+      status: "CONNECTED",
+      apiUrl: ""
     }
-  });
+  };
 
-  if (!restaurant) {
-    notFound();
-  }
+  const admin = {
+    firstName: "John",
+    lastName: "Doe",
+    username: "johndoe",
+    email: "john@rusticspoon.com",
+    mustChangePassword: false
+  };
 
-  const admin = restaurant.users.find(u => u.role === "RESTAURANT_MANAGER");
-  const branch = restaurant.branches[0];
+  const branch = {
+    name: "Main Branch",
+    city: "New York",
+    address: "123 Main St, NY 10001"
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {

@@ -8,10 +8,9 @@ import {
 } from 'lucide-react';
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState('notifications');
+  const [activeTab, setActiveTab] = useState('profile');
 
   const tabs = [
-    { id: 'notifications', label: 'Notification Settings', icon: BellRing, description: 'Configure system notification preferences.' },
     { id: 'profile', label: 'Admin Profile', icon: UserCircle, description: 'Update your administrator profile.' }
   ];
 
@@ -122,30 +121,6 @@ export default function SettingsPage() {
             </div>
             
             <div className="p-6 space-y-6">
-              {activeTab === 'notifications' ? (
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between p-4 bg-slate-950/50 rounded-xl border border-slate-800/50">
-                    <div>
-                      <p className="text-sm font-medium text-slate-200">Email Notifications</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Receive daily summary emails.</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" className="sr-only peer" defaultChecked />
-                      <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)] peer-checked:shadow-[0_0_15px_rgba(6,182,212,0.4)]"></div>
-                    </label>
-                  </div>
-                  <div className="flex items-center justify-between p-4 bg-slate-950/50 rounded-xl border border-slate-800/50">
-                    <div>
-                      <p className="text-sm font-medium text-slate-200">Push Notifications</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Get real-time alerts on your devices.</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" className="sr-only peer" />
-                      <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500 shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)] peer-checked:shadow-[0_0_15px_rgba(6,182,212,0.4)]"></div>
-                    </label>
-                  </div>
-                </div>
-              ) : (
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
@@ -174,7 +149,6 @@ export default function SettingsPage() {
                     />
                   </div>
                 </div>
-              )}
             </div>
             <div className="p-4 bg-slate-800/20 border-t border-slate-700/50 flex justify-end">
               <button className="flex items-center gap-2 px-6 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-lg font-bold transition-all shadow-[0_0_15px_rgba(6,182,212,0.4)] hover:shadow-[0_0_25px_rgba(6,182,212,0.8)] border border-cyan-300/50">
