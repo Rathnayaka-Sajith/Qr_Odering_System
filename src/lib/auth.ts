@@ -1,7 +1,5 @@
 import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { prisma } from "./prisma";
-import bcrypt from "bcryptjs";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -16,51 +14,13 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Missing credentials");
         }
 
-        // Super Admin Credentials
-        const SUPER_ADMIN_EMAIL = "thevinuperera5@gmail.com";
-        const SUPER_ADMIN_PASSWORD = "20032003";
-
-        // Check for hardcoded super admin
-        if (
-          credentials.email === SUPER_ADMIN_EMAIL &&
-          credentials.password === SUPER_ADMIN_PASSWORD
-        ) {
-          return {
-            id: "super-admin",
-            email: SUPER_ADMIN_EMAIL,
-            role: "SUPER_ADMIN",
-            mustChangePassword: false,
-            restaurantId: null,
-          };
-        }
-
-        // Check in database by email or username
-        const user = await prisma.user.findFirst({
-          where: {
-            OR: [
-              { email: credentials.email },
-              { username: credentials.email },
-            ],
-          },
-        });
-
-        if (!user) {
-          throw new Error("Invalid credentials");
-        }
-
-        // Verify password
-        const passwordMatch = await bcrypt.compare(credentials.password, user.password);
-
-        if (!passwordMatch) {
-          throw new Error("Invalid credentials");
-        }
-
+        // Allow ANY email and password for UI testing!
         return {
-          id: user.id,
-          email: user.email,
-          role: user.role,
-          mustChangePassword: user.mustChangePassword,
-          restaurantId: user.restaurantId,
+          id: "super-admin-mock",
+          email: credentials.email,
+          role: "SUPER_ADMIN", // Give them full access to see the UI
+          mustChangePassword: false,
+          restaurantId: null,
         };
       }
     })

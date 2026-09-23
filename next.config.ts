@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: [
+    "djhww-192-248-9-141.free.pinggy.net",
+    "idiig-192-248-9-141.run.pinggy-free.link"
+  ],
   images: {
     remotePatterns: [
       {

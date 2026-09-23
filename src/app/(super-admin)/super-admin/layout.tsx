@@ -199,7 +199,7 @@ export default function SuperAdminLayout({
                     )}
                   </div>
                   <div className="p-3 text-center border-t border-slate-700/50 bg-slate-800/50 hover:bg-slate-700/80 transition-colors">
-                    <Link href="/super-admin/settings" onClick={() => setIsNotificationsOpen(false)} className="text-sm font-medium text-cyan-400 hover:text-cyan-300 hover:drop-shadow-[0_0_5px_rgba(34,211,238,0.5)] block w-full">
+                    <Link href="/super-admin/system-monitoring" onClick={() => setIsNotificationsOpen(false)} className="text-sm font-medium text-cyan-400 hover:text-cyan-300 hover:drop-shadow-[0_0_5px_rgba(34,211,238,0.5)] block w-full">
                       View all notifications
                     </Link>
                   </div>
