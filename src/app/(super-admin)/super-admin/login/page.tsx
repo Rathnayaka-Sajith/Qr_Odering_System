@@ -27,16 +27,11 @@ export default function LoginPage() {
     setAdminError("");
 
     try {
-      const res = await signIn("credentials", {
-        email: adminEmail,
-        password: adminPassword,
-        redirect: false,
-      });
-
-      if (res?.error) {
-        setAdminError(res.error);
-        return;
-      }
+      // Simulate network request
+      await new Promise(res => setTimeout(res, 800));
+      
+      // Set dummy frontend auth flag
+      sessionStorage.setItem("super_admin_auth", "true");
 
       router.push("/super-admin");
       router.refresh();
@@ -130,7 +125,6 @@ export default function LoginPage() {
                       name="email"
                       type="email"
                       autoComplete="email"
-                      required
                       value={adminEmail}
                       onChange={(e) => setAdminEmail(e.target.value)}
                       className="block w-full px-5 py-3.5 bg-white/50 dark:bg-black/20 border border-slate-200/50 dark:border-white/10 rounded-xl shadow-inner placeholder-slate-400 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all backdrop-blur-md sm:text-sm font-medium"
@@ -147,7 +141,6 @@ export default function LoginPage() {
                       name="password"
                       type="password"
                       autoComplete="current-password"
-                      required
                       value={adminPassword}
                       onChange={(e) => setAdminPassword(e.target.value)}
                       className="block w-full px-5 py-3.5 bg-white/50 dark:bg-black/20 border border-slate-200/50 dark:border-white/10 rounded-xl shadow-inner placeholder-slate-400 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all backdrop-blur-md sm:text-sm font-medium"
