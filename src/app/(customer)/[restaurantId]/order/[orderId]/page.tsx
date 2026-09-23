@@ -142,7 +142,7 @@ export default function OrderTrackingPage() {
       isMounted = false;
       clearTimeout(loadingTimer);
       if (ws) {
-        ws.close();
+        (ws as WebSocket).close();
       }
     };
   }, [params.orderId]);
