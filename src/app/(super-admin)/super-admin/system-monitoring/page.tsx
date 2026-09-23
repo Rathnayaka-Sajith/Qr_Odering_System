@@ -10,13 +10,62 @@ import {
   AlertTriangle,
   XCircle,
   RefreshCw,
-  Search
+  Search,
+  MessageSquareWarning,
+  Eye,
+  Clock,
+  AlertCircle
 } from 'lucide-react';
+
+const mockComplaints = [
+  {
+    id: "CMP-001",
+    restaurant: "Burger King",
+    subject: "POS Integration Failure",
+    date: "2026-09-23T09:30:00Z",
+    status: "Pending",
+    priority: "High",
+  },
+  {
+    id: "CMP-002",
+    restaurant: "Pizza Hut",
+    subject: "Menu Sync Issues",
+    date: "2026-09-22T14:15:00Z",
+    status: "In Progress",
+    priority: "Medium",
+  },
+  {
+    id: "CMP-003",
+    restaurant: "Taco Bell",
+    subject: "Billing Discrepancy",
+    date: "2026-09-21T10:05:00Z",
+    status: "Resolved",
+    priority: "High",
+  },
+  {
+    id: "CMP-004",
+    restaurant: "Subway",
+    subject: "QR Code Scanning Error",
+    date: "2026-09-20T16:45:00Z",
+    status: "Pending",
+    priority: "Low",
+  },
+  {
+    id: "CMP-005",
+    restaurant: "KFC",
+    subject: "Order Notification Delay",
+    date: "2026-09-19T11:20:00Z",
+    status: "Resolved",
+    priority: "Medium",
+  },
+];
 import CustomSelect from '@/components/CustomSelect';
 
 export default function SystemMonitoringPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [filterType, setFilterType] = useState('all');
+  const [complaintSearch, setComplaintSearch] = useState("");
+  const [complaintStatus, setComplaintStatus] = useState("all");
 
   const alerts = [
     { id: 1, type: 'warning', msg: 'High connection count detected on WebSocket pool.', service: 'WebSocket', time: '10 mins ago' },
@@ -28,6 +77,15 @@ export default function SystemMonitoringPage() {
   ];
 
   const filteredAlerts = alerts.filter(a => filterType === 'all' || a.type === filterType);
+
+  const filteredComplaints = mockComplaints.filter(complaint => {
+    const matchesSearch = complaint.restaurant.toLowerCase().includes(complaintSearch.toLowerCase()) || 
+                          complaint.subject.toLowerCase().includes(complaintSearch.toLowerCase()) ||
+                          complaint.id.toLowerCase().includes(complaintSearch.toLowerCase());
+    const matchesStatus = complaintStatus === "all" || complaint.status.toLowerCase() === complaintStatus.toLowerCase();
+    
+    return matchesSearch && matchesStatus;
+  });
 
   const handleRefresh = () => {
     setIsRefreshing(true);
@@ -54,104 +112,7 @@ export default function SystemMonitoringPage() {
         </button>
       </div>
 
-      {/* Core Services Status */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-slate-900/40 backdrop-blur-xl p-6 rounded-2xl border border-emerald-500/30 shadow-[0_8px_32px_rgba(16,185,129,0.1)] relative overflow-hidden group hover:border-emerald-500/60 transition-all hover:-translate-y-1">
-          <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.8)]"></div>
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-                <Server className="w-5 h-5 drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-white drop-shadow-sm">API Services</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Core & External APIs</p>
-              </div>
-            </div>
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-          </div>
-          <div className="mt-6 flex items-center justify-between text-sm">
-            <span className="text-slate-400">Uptime (30d)</span>
-            <span className="font-semibold text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]">99.99%</span>
-          </div>
-          <div className="mt-2 flex items-center justify-between text-sm">
-            <span className="text-slate-400">Latency</span>
-            <span className="font-semibold text-white">42ms</span>
-          </div>
-        </div>
 
-        <div className="bg-slate-900/40 backdrop-blur-xl p-6 rounded-2xl border border-emerald-500/30 shadow-[0_8px_32px_rgba(16,185,129,0.1)] relative overflow-hidden group hover:border-emerald-500/60 transition-all hover:-translate-y-1">
-          <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.8)]"></div>
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-                <Database className="w-5 h-5 drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-white drop-shadow-sm">Database</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Primary Cluster</p>
-              </div>
-            </div>
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-          </div>
-          <div className="mt-6 flex items-center justify-between text-sm">
-            <span className="text-slate-400">Uptime (30d)</span>
-            <span className="font-semibold text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]">100%</span>
-          </div>
-          <div className="mt-2 flex items-center justify-between text-sm">
-            <span className="text-slate-400">Load</span>
-            <span className="font-semibold text-white">24%</span>
-          </div>
-        </div>
-
-        <div className="bg-slate-900/40 backdrop-blur-xl p-6 rounded-2xl border border-amber-500/30 shadow-[0_8px_32px_rgba(245,158,11,0.1)] relative overflow-hidden group hover:border-amber-500/60 transition-all hover:-translate-y-1">
-          <div className="absolute top-0 left-0 w-1 h-full bg-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.8)]"></div>
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
-                <Wifi className="w-5 h-5 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-white drop-shadow-sm">WebSocket</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Real-time Updates</p>
-              </div>
-            </div>
-            <AlertTriangle className="w-5 h-5 text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]" />
-          </div>
-          <div className="mt-6 flex items-center justify-between text-sm">
-            <span className="text-slate-400">Active Conns</span>
-            <span className="font-semibold text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]">12,402 (High)</span>
-          </div>
-          <div className="mt-2 flex items-center justify-between text-sm">
-            <span className="text-slate-400">Drop Rate</span>
-            <span className="font-semibold text-white">0.2%</span>
-          </div>
-        </div>
-
-        <div className="bg-slate-900/40 backdrop-blur-xl p-6 rounded-2xl border border-emerald-500/30 shadow-[0_8px_32px_rgba(16,185,129,0.1)] relative overflow-hidden group hover:border-emerald-500/60 transition-all hover:-translate-y-1">
-          <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.8)]"></div>
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-                <Activity className="w-5 h-5 drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-white drop-shadow-sm">POS Integrations</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Third-party Sync</p>
-              </div>
-            </div>
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-          </div>
-          <div className="mt-6 flex items-center justify-between text-sm">
-            <span className="text-slate-400">Sync Success</span>
-            <span className="font-semibold text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]">99.1%</span>
-          </div>
-          <div className="mt-2 flex items-center justify-between text-sm">
-            <span className="text-slate-400">Avg Sync Time</span>
-            <span className="font-semibold text-white">1.2s</span>
-          </div>
-        </div>
-      </div>
 
       {/* System Alerts */}
       <div className="bg-slate-900/40 backdrop-blur-xl rounded-2xl border border-slate-700/50 shadow-[0_8px_32px_rgba(0,0,0,0.2)] relative z-10">
@@ -211,6 +172,112 @@ export default function SystemMonitoringPage() {
                 <tr>
                   <td colSpan={4} className="p-8 text-center text-slate-500">
                     No alerts found for this filter type.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Restaurant Complaints */}
+      <div className="bg-slate-900/40 backdrop-blur-xl rounded-2xl border border-slate-700/50 shadow-[0_8px_32px_rgba(0,0,0,0.2)] relative z-10 mt-6">
+        <div className="p-6 border-b border-slate-700/50 bg-slate-800/20 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 rounded-t-2xl relative z-20">
+          <h3 className="text-lg font-semibold text-white drop-shadow-sm flex items-center gap-2">
+            <MessageSquareWarning className="w-5 h-5 text-cyan-400" />
+            Restaurant Admin Complaints
+          </h3>
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input 
+                type="text" 
+                placeholder="Search complaints..." 
+                value={complaintSearch}
+                onChange={(e) => setComplaintSearch(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-slate-800/50 border border-slate-700/50 rounded-lg text-sm text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.1)]"
+              />
+            </div>
+            <CustomSelect
+              value={complaintStatus}
+              onChange={(val) => setComplaintStatus(val)}
+              options={[
+                { value: "all", label: "All Statuses" },
+                { value: "pending", label: "Pending" },
+                { value: "in progress", label: "In Progress" },
+                { value: "resolved", label: "Resolved" },
+              ]}
+              className="w-full sm:w-40"
+            />
+          </div>
+        </div>
+        <div className="overflow-x-auto custom-scrollbar">
+          <table className="w-full text-left border-collapse whitespace-nowrap">
+            <thead>
+              <tr className="bg-slate-800/30 text-slate-400 text-xs uppercase tracking-wider border-b border-slate-700/50">
+                <th className="p-4 font-medium">Ticket ID</th>
+                <th className="p-4 font-medium">Restaurant</th>
+                <th className="p-4 font-medium">Subject</th>
+                <th className="p-4 font-medium">Priority</th>
+                <th className="p-4 font-medium">Date</th>
+                <th className="p-4 font-medium">Status</th>
+                <th className="p-4 font-medium text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/50">
+              {filteredComplaints.length > 0 ? (
+                filteredComplaints.map((complaint) => (
+                  <tr key={complaint.id} className="hover:bg-cyan-500/5 transition-all duration-200 group">
+                    <td className="p-4">
+                      <span className="text-sm font-medium text-slate-300">{complaint.id}</span>
+                    </td>
+                    <td className="p-4">
+                      <div className="font-medium text-slate-200">{complaint.restaurant}</div>
+                    </td>
+                    <td className="p-4">
+                      <div className="text-sm text-slate-300 truncate max-w-[200px] sm:max-w-xs">{complaint.subject}</div>
+                    </td>
+                    <td className="p-4">
+                      <div className="flex items-center gap-1.5">
+                        {complaint.priority === 'High' && <AlertCircle className="w-3.5 h-3.5 text-red-400" />}
+                        {complaint.priority === 'Medium' && <Clock className="w-3.5 h-3.5 text-amber-400" />}
+                        {complaint.priority === 'Low' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
+                        <span className={`text-xs font-medium ${
+                          complaint.priority === 'High' ? 'text-red-400' :
+                          complaint.priority === 'Medium' ? 'text-amber-400' : 'text-emerald-400'
+                        }`}>
+                          {complaint.priority}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="p-4 text-sm text-slate-400">
+                      {new Date(complaint.date).toLocaleDateString()}
+                    </td>
+                    <td className="p-4">
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${
+                        complaint.status === 'Resolved' 
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.1)]'
+                          : complaint.status === 'In Progress'
+                          ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 shadow-[0_0_10px_rgba(59,130,246,0.1)]'
+                          : 'bg-amber-500/10 text-amber-400 border-amber-500/20 shadow-[0_0_10px_rgba(245,158,11,0.1)]'
+                      }`}>
+                        {complaint.status}
+                      </span>
+                    </td>
+                    <td className="p-4 text-right">
+                      <button className="p-2 text-slate-400 hover:text-cyan-400 bg-slate-800/50 hover:bg-cyan-500/10 rounded-lg transition-colors border border-transparent hover:border-cyan-500/20 shadow-sm" title="View Details">
+                        <Eye className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-slate-500">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <MessageSquareWarning className="w-8 h-8 text-slate-600 mb-2" />
+                      <p>No complaints found matching your filters.</p>
+                    </div>
                   </td>
                 </tr>
               )}

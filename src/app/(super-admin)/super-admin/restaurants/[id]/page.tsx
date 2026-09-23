@@ -15,38 +15,19 @@ import {
 } from "lucide-react";
 
 export default async function RestaurantDetailsPage({ params }: { params: { id: string } }) {
-  // Hardcoded dummy data for pure frontend operation
-  const restaurant = {
-    id: params.id,
-    restaurantCode: `RES-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`,
-    name: "Burger King (Frontend Demo)",
-    slug: "burger-king-demo",
-    email: "contact@bk-demo.com",
-    phone: "+1 234 567 890",
-    status: "ACTIVE",
-    users: [
-      {
-        role: "RESTAURANT_MANAGER",
-        firstName: "John",
-        lastName: "Smith",
-        username: "jsmith",
-        email: "john@bk-demo.com",
-        mustChangePassword: false,
-      }
-    ],
-    branches: [
-      {
-        name: "Times Square Branch",
-        city: "New York",
-        address: "123 Broadway, NY 10036",
-      }
-    ],
-    posConnection: {
-      type: "CLOUD_POS",
-      status: "CONNECTED",
-      apiUrl: "https://api.pos-cloud.com/v1/sync",
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { id: params.id },
+    include: {
+      users: true,
+      branches: true,
+      theme: true,
+      posConnection: true,
     }
-  };
+  });
+
+  if (!restaurant) {
+    notFound();
+  }
 
   const admin = restaurant.users.find(u => u.role === "RESTAURANT_MANAGER");
   const branch = restaurant.branches[0];

@@ -27,12 +27,17 @@ export default function LoginPage() {
     setAdminError("");
 
     try {
-      // Simulate network request
-      await new Promise(res => setTimeout(res, 800));
-      
-      // Set dummy frontend auth flag
-      sessionStorage.setItem("super_admin_auth", "true");
-      
+      const res = await signIn("credentials", {
+        email: adminEmail,
+        password: adminPassword,
+        redirect: false,
+      });
+
+      if (res?.error) {
+        setAdminError(res.error);
+        return;
+      }
+
       router.push("/super-admin");
       router.refresh();
     } catch (error) {

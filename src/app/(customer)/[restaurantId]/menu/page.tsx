@@ -123,7 +123,7 @@ export default function MenuPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search meals..."
-                className="bg-transparent border-none outline-none text-sm text-white w-full placeholder-gray-500"
+                className="bg-transparent border-none outline-none text-base text-white w-full placeholder-gray-500"
               />
               {searchQuery && (
                 <button onClick={() => setSearchQuery("")} className="p-1 -m-1">

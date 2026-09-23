@@ -79,10 +79,7 @@ export default function RestaurantsClient({ restaurants }: { restaurants: Restau
             ]}
             className="flex-1 md:flex-none w-full md:w-40"
           />
-          <button className="flex items-center gap-2 px-3 py-2 border border-slate-700/50 text-slate-300 rounded-lg text-sm font-medium hover:bg-slate-800/50 transition-colors shadow-[0_4px_12px_rgba(0,0,0,0.1)]">
-            <Filter className="w-4 h-4" />
-            <span className="hidden sm:inline">More Filters</span>
-          </button>
+
         </div>
       </div>
 

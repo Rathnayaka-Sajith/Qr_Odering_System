@@ -30,7 +30,7 @@ export default withAuth(
   },
   {
     pages: {
-      signIn: "/super-admin/login",
+      signIn: "/login",
     },
     callbacks: {
       authorized: ({ req, token }) => {

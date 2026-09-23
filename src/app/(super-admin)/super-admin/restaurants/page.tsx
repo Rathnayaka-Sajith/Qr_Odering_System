@@ -2,45 +2,28 @@ import React from 'react';
 import RestaurantsClient from './RestaurantsClient';
 
 export default async function RestaurantsPage() {
-  // Hardcoded dummy data for pure frontend operation
-  const formattedRestaurants = [
-    {
-      id: "res-001",
-      name: "Burger King",
-      location: "New York, NY, 123 Broadway",
-      branches: 12,
-      owner: "John Smith",
-      status: "ACTIVE",
-      added: "2023-10-15",
+  const restaurantsData = await prisma.restaurant.findMany({
+    include: {
+      users: true,
+      branches: true,
     },
-    {
-      id: "res-002",
-      name: "Pizza Hut",
-      location: "Chicago, IL, 456 Michigan Ave",
-      branches: 8,
-      owner: "Jane Doe",
-      status: "ACTIVE",
-      added: "2023-11-02",
-    },
-    {
-      id: "res-003",
-      name: "Taco Bell",
-      location: "Los Angeles, CA, 789 Sunset Blvd",
-      branches: 15,
-      owner: "Mike Johnson",
-      status: "PENDING",
-      added: "2023-12-05",
-    },
-    {
-      id: "res-004",
-      name: "Subway",
-      location: "Houston, TX, 321 Main St",
-      branches: 22,
-      owner: "Sarah Williams",
-      status: "INACTIVE",
-      added: "2024-01-20",
-    },
-  ];
+    orderBy: { createdAt: 'desc' }
+  });
+
+  const formattedRestaurants = restaurantsData.map((restaurant) => {
+    const owner = restaurant.users.find(u => u.role === 'RESTAURANT_MANAGER');
+    const branch = restaurant.branches[0];
+    
+    return {
+      id: restaurant.id,
+      name: restaurant.name,
+      location: branch ? `${branch.city}, ${branch.address}` : 'No location added',
+      branches: restaurant.branches.length,
+      owner: owner ? `${owner.firstName || ''} ${owner.lastName || ''}`.trim() || owner.email : 'Unassigned',
+      status: restaurant.status,
+      added: restaurant.createdAt.toISOString().split('T')[0],
+    };
+  });
 
   return (
     <RestaurantsClient restaurants={formattedRestaurants} />
