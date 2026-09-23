@@ -62,7 +62,7 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div 
-        className="absolute inset-0 bg-black/90 backdrop-blur-3xl transition-opacity animate-fadeIn" 
+        className="absolute inset-0 bg-white/80 dark:bg-black/90 backdrop-blur-3xl transition-opacity animate-fadeIn" 
         onClick={onClose}
       />
       <div className="relative w-full max-w-md glass-modal h-full flex flex-col transform transition-transform duration-300 translate-x-0 shadow-2xl">

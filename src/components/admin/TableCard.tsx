@@ -1,8 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { RestaurantTable } from '@/lib/admin-mock-data';
 import { 
-  SlidersHorizontal, QrCode, Printer, ExternalLink, 
+  SlidersHorizontal, QrCode, Printer, MoreHorizontal, X,
   Umbrella, Utensils, Sofa, Wine, DoorOpen,
   Users, ConciergeBell, Receipt, Brush, UsersRound, Sun, Lock, Zap
 } from 'lucide-react';
@@ -16,6 +17,7 @@ interface TableCardProps {
 }
 
 export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onViewQR }: TableCardProps) {
+  const [showOptions, setShowOptions] = useState(false);
   // Map typeIcon to Lucide component
   const getIcon = () => {
     switch (table.typeIcon) {
@@ -153,25 +155,37 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
       </div>
 
       {/* Footer Actions */}
-      <div className="flex items-center justify-between pt-1">
-        <button 
-          onClick={() => onEdit(table)}
-          className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
-        >
-          <SlidersHorizontal size={14} />
-          Edit Config
-        </button>
-        <div className="flex items-center gap-3 text-slate-400">
-          <button onClick={() => onDownloadQR(table)} className="hover:text-slate-700 dark:hover:text-white transition-colors" title="Download QR">
-            <QrCode size={16} />
+      <div className="flex items-center justify-end pt-2 mt-auto min-h-[28px]">
+        {showOptions ? (
+          <div className="flex w-full items-center justify-between animate-fadeIn">
+            <button 
+              onClick={() => onEdit(table)}
+              className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
+            >
+              <SlidersHorizontal size={14} />
+              Edit Config
+            </button>
+            <div className="flex items-center gap-3 text-slate-400">
+              <button onClick={() => onDownloadQR(table)} className="hover:text-slate-700 dark:hover:text-white transition-colors" title="Download QR">
+                <QrCode size={16} />
+              </button>
+              <button onClick={() => onPrintQR(table)} className="hover:text-slate-700 dark:hover:text-white transition-colors" title="Print QR">
+                <Printer size={16} />
+              </button>
+              <button onClick={() => setShowOptions(false)} className="hover:text-slate-700 dark:hover:text-white transition-colors ml-1 bg-slate-100 dark:bg-white/10 p-1 rounded-full" title="Close Options">
+                <X size={12} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button 
+            onClick={() => setShowOptions(true)}
+            className="text-slate-400 hover:text-orange-500 transition-colors p-1 rounded hover:bg-slate-100 dark:hover:bg-white/5"
+            title="More Options"
+          >
+            <MoreHorizontal size={20} />
           </button>
-          <button onClick={() => onPrintQR(table)} className="hover:text-slate-700 dark:hover:text-white transition-colors" title="Print QR">
-            <Printer size={16} />
-          </button>
-          <button className="hover:text-slate-700 dark:hover:text-white transition-colors" title="Open Link">
-            <ExternalLink size={16} />
-          </button>
-        </div>
+        )}
       </div>
     </div>
   );
