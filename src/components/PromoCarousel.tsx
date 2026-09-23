@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 const PROMOS = [
   {
@@ -29,48 +29,125 @@ const PROMOS = [
 
 export function PromoCarousel() {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const isUserScrolling = useRef(false);
+  const isDragging = useRef(false);
+  const startX = useRef(0);
+  const scrollLeft = useRef(0);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % PROMOS.length);
-    }, 4000); // Auto-roll every 4 seconds
+      if (isUserScrolling.current || isDragging.current) return;
+      setCurrentIndex((prev) => {
+        const next = (prev + 1) % PROMOS.length;
+        if (scrollRef.current) {
+          scrollRef.current.scrollTo({
+            left: next * scrollRef.current.clientWidth,
+            behavior: "smooth",
+          });
+        }
+        return next;
+      });
+    }, 4000);
     return () => clearInterval(timer);
   }, []);
 
+  const handleScroll = () => {
+    if (scrollRef.current) {
+      const left = scrollRef.current.scrollLeft;
+      const width = scrollRef.current.clientWidth;
+      const newIndex = Math.round(left / width);
+      if (newIndex !== currentIndex && newIndex >= 0 && newIndex < PROMOS.length) {
+        setCurrentIndex(newIndex);
+      }
+    }
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    isDragging.current = true;
+    isUserScrolling.current = true;
+    if (scrollRef.current) {
+      startX.current = e.pageX - scrollRef.current.offsetLeft;
+      scrollLeft.current = scrollRef.current.scrollLeft;
+      // Temporarily disable scroll snapping while dragging
+      scrollRef.current.style.scrollSnapType = 'none';
+      scrollRef.current.style.scrollBehavior = 'auto';
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging.current || !scrollRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - scrollRef.current.offsetLeft;
+    const walk = (x - startX.current) * 2; // Scroll-fast
+    scrollRef.current.scrollLeft = scrollLeft.current - walk;
+  };
+
+  const handleMouseUpOrLeave = () => {
+    if (!isDragging.current) return;
+    isDragging.current = false;
+    
+    // Re-enable scroll snapping and snap to closest
+    if (scrollRef.current) {
+      scrollRef.current.style.scrollSnapType = 'x mandatory';
+      scrollRef.current.style.scrollBehavior = 'smooth';
+      const width = scrollRef.current.clientWidth;
+      const closestIndex = Math.round(scrollRef.current.scrollLeft / width);
+      scrollRef.current.scrollTo({
+        left: closestIndex * width,
+        behavior: 'smooth'
+      });
+    }
+
+    setTimeout(() => { isUserScrolling.current = false; }, 4000);
+  };
+
   return (
-    <div className="relative rounded-2xl overflow-hidden mb-6 h-44 border border-[#333] shadow-2xl group">
-      {PROMOS.map((promo, idx) => (
-        <div 
-          key={promo.id}
-          className={`absolute inset-0 transition-opacity duration-1000 ${
-            idx === currentIndex ? 'opacity-100' : 'opacity-0 pointer-events-none'
-          }`}
-        >
-          <Image 
-            src={promo.image} 
-            alt={promo.title} 
-            fill
-            sizes="(max-width: 600px) 100vw, 600px"
-            className="object-cover opacity-80" 
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/90 to-black/20 p-5 flex flex-col justify-between">
-            <span className="bg-[#eec777] text-black text-xs font-bold px-3 py-1.5 rounded w-max uppercase tracking-wider shadow-sm">
-              {promo.tag}
-            </span>
-            <div>
-              <h2 className="text-white text-2xl font-bold leading-tight mb-3 drop-shadow-md whitespace-pre-line">
-                {promo.title}
-              </h2>
-              <button className="bg-black/30 backdrop-blur-md text-[#eec777] border border-[#eec777]/50 font-semibold text-sm px-5 py-2.5 rounded-full inline-flex items-center gap-2 active:bg-[#eec777] active:text-black transition-all touch-manipulation">
-                {promo.action} <span className="text-lg leading-none">→</span>
-              </button>
+    <div className="relative mb-6 group cursor-grab active:cursor-grabbing">
+      <div 
+        ref={scrollRef}
+        className="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide rounded-2xl border border-[#333] shadow-2xl h-44"
+        onScroll={handleScroll}
+        onTouchStart={() => { isUserScrolling.current = true; }}
+        onTouchEnd={() => { 
+           setTimeout(() => { isUserScrolling.current = false; }, 4000);
+        }}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUpOrLeave}
+        onMouseLeave={handleMouseUpOrLeave}
+      >
+        {PROMOS.map((promo) => (
+          <div 
+            key={promo.id}
+            className="min-w-full relative h-full snap-center shrink-0 pointer-events-none"
+          >
+            <Image 
+              src={promo.image} 
+              alt={promo.title} 
+              fill
+              sizes="(max-width: 600px) 100vw, 600px"
+              className="object-cover opacity-80" 
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/90 to-black/20 p-5 flex flex-col justify-between">
+              <span className="bg-[#eec777] text-black text-xs font-bold px-3 py-1.5 rounded w-max uppercase tracking-wider shadow-sm">
+                {promo.tag}
+              </span>
+              <div>
+                <h2 className="text-white text-2xl font-bold leading-tight mb-3 drop-shadow-md whitespace-pre-line">
+                  {promo.title}
+                </h2>
+                <button className="bg-black/30 backdrop-blur-md text-[#eec777] border border-[#eec777]/50 font-semibold text-sm px-5 py-2.5 rounded-full inline-flex items-center gap-2 pointer-events-auto">
+                  {promo.action} <span className="text-lg leading-none">→</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
 
       {/* Dots Indicator */}
-      <div className="absolute bottom-3 right-5 flex gap-1.5">
+      <div className="absolute bottom-3 right-5 flex gap-1.5 pointer-events-none">
         {PROMOS.map((_, idx) => (
           <div 
             key={idx} 
