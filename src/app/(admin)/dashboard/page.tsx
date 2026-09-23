@@ -140,7 +140,7 @@ export default function DashboardPage() {
 
       {/* Tables Modal */}
       {showTablesPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-3xl animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-black/90 backdrop-blur-3xl animate-fadeIn">
           <div className="glass-modal rounded-3xl w-full max-w-5xl border border-white/20 dark:border-white/10 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col animate-scaleIn">
             <div className="px-6 py-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center bg-white/30 dark:bg-white/5">
               <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -215,7 +215,7 @@ export default function DashboardPage() {
 
       {/* Orders Modal */}
       {showOrdersPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-3xl animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-black/90 backdrop-blur-3xl animate-fadeIn">
           <div className="glass-modal rounded-3xl w-full max-w-md border border-white/20 dark:border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-scaleIn">
             <div className="px-6 py-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center bg-white/30 dark:bg-white/5">
               <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -257,7 +257,7 @@ export default function DashboardPage() {
 
       {/* Revenue Modal */}
       {showRevenuePopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-3xl animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-black/90 backdrop-blur-3xl animate-fadeIn">
           <div className="glass-modal rounded-3xl w-full max-w-md border border-white/20 dark:border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-scaleIn">
             <div className="px-6 py-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center bg-white/30 dark:bg-white/5">
               <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
