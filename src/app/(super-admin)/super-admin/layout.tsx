@@ -4,7 +4,6 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { 
-  LayoutDashboard, 
   UtensilsCrossed, 
   Activity, 
   Settings, 
@@ -79,7 +78,6 @@ export default function SuperAdminLayout({
   }
 
   const navLinks = [
-    { href: '/super-admin', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/super-admin/restaurants', label: 'Restaurants', icon: UtensilsCrossed },
     { href: '/super-admin/system-monitoring', label: 'System Monitoring', icon: Activity },
     { href: '/super-admin/settings', label: 'Settings', icon: Settings },
@@ -90,7 +88,7 @@ export default function SuperAdminLayout({
       {/* Sidebar */}
       <aside className="w-64 bg-slate-950/40 backdrop-blur-xl border-r border-slate-800/50 flex flex-col z-20">
         <div className="p-6">
-          <Link href="/super-admin" className="flex items-center gap-2">
+          <Link href="/super-admin/restaurants" className="flex items-center gap-2">
             <div className="w-8 h-8 bg-cyan-500 rounded-lg flex items-center justify-center shadow-[0_0_15px_rgba(6,182,212,0.5)]">
               <span className="text-white font-bold text-lg">Q</span>
             </div>
@@ -100,9 +98,7 @@ export default function SuperAdminLayout({
         
         <nav className="flex-1 px-4 space-y-2 mt-6">
           {navLinks.map((link) => {
-            const isActive = link.href === '/super-admin' 
-              ? pathname === link.href 
-              : pathname === link.href || pathname.startsWith(`${link.href}/`);
+            const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`);
             const Icon = link.icon;
             
             return (

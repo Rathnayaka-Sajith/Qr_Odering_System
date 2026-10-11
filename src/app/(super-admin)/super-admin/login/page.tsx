@@ -33,7 +33,7 @@ export default function LoginPage() {
       // Set dummy frontend auth flag
       sessionStorage.setItem("super_admin_auth", "true");
 
-      router.push("/super-admin");
+      router.push("/super-admin/restaurants");
       router.refresh();
     } catch (error) {
       setAdminError("An unexpected error occurred");
