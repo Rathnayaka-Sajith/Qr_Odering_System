@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { mockDashboardStats } from '@/lib/admin-mock-data';
+import { useNav } from '@/context/NavContext';
 import { 
   LayoutDashboard, 
   Grid3X3, 
@@ -18,6 +19,7 @@ import {
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { collapseNav } = useNav();
   const statIcons = [Grid3X3, ShoppingCart, UtensilsCrossed, DollarSign];
 
   const [showTablesPopup, setShowTablesPopup] = useState(false);
@@ -47,6 +49,7 @@ export default function DashboardPage() {
   }));
 
   const handleStatClick = (index: number) => {
+    collapseNav();
     if (index === 0) setShowTablesPopup(true);
     if (index === 1) setShowOrdersPopup(true);
     if (index === 2) router.push('/dashboard/menu');
@@ -79,14 +82,7 @@ export default function DashboardPage() {
                 <div className="w-12 h-12 rounded-2xl bg-orange-500/10 dark:bg-orange-500/20 border border-orange-500/20 flex items-center justify-center">
                   <Icon className="w-6 h-6 text-orange-500" />
                 </div>
-                <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                  isPositive 
-                    ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20' 
-                    : 'text-red-600 dark:text-red-400 bg-red-500/10 border-red-500/20'
-                }`}>
-                  {isPositive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-                  {stat.change}
-                </div>
+
               </div>
               <div className="mt-4">
                 <h3 className="text-3xl font-bold text-gray-900 dark:text-white tracking-tight">{stat.value}</h3>

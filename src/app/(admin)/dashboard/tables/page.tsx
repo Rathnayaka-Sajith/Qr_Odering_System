@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { mockTables, RestaurantTable } from '@/lib/admin-mock-data';
 import TableCard from '@/components/admin/TableCard';
 import TableFormModal from '@/components/admin/TableFormModal';
+import { useNav } from '@/context/NavContext';
 import { Plus, Search, Filter, ChevronDown, ChevronUp } from 'lucide-react';
 
 type StatusFilter = 'all' | 'available' | 'occupied' | 'reserved';
@@ -15,6 +16,7 @@ export default function TablesPage() {
   const [zoneFilter, setZoneFilter] = useState<string>('All Zones');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTable, setEditingTable] = useState<RestaurantTable | null>(null);
+  const { collapseNav } = useNav();
   
   // New state for viewing QR code
   const [viewingQR, setViewingQR] = useState<RestaurantTable | null>(null);
@@ -28,11 +30,13 @@ export default function TablesPage() {
   });
 
   const handleEdit = (table: RestaurantTable) => {
+    collapseNav();
     setEditingTable(table);
     setIsModalOpen(true);
   };
 
   const handleAddNew = () => {
+    collapseNav();
     setEditingTable(null);
     setIsModalOpen(true);
   };
@@ -188,7 +192,7 @@ export default function TablesPage() {
             onEdit={() => handleEdit(table)}
             onDownloadQR={() => handleDownloadQR(table.id)}
             onPrintQR={() => handlePrintQR(table.id)}
-            onViewQR={() => setViewingQR(table)}
+            onViewQR={() => { collapseNav(); setViewingQR(table); }}
           />
         ))}
       </div>

@@ -5,6 +5,7 @@ import { Plus, Search } from 'lucide-react';
 import { mockMenuItems, mockCategories, AdminMenuItem } from '@/lib/admin-mock-data';
 import MenuTable from '@/components/admin/MenuTable';
 import MenuItemFormModal from '@/components/admin/MenuItemFormModal';
+import { useNav } from '@/context/NavContext';
 
 export default function MenuManagementPage() {
   const [items, setItems] = useState<AdminMenuItem[]>(mockMenuItems);
@@ -12,6 +13,7 @@ export default function MenuManagementPage() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<AdminMenuItem | null>(null);
+  const { collapseNav } = useNav();
 
   // Filter items based on search and category
   const filteredItems = items.filter((item) => {
@@ -24,6 +26,7 @@ export default function MenuManagementPage() {
   });
 
   const handleEdit = (item: AdminMenuItem) => {
+    collapseNav();
     setEditingItem(item);
     setIsModalOpen(true);
   };
@@ -70,6 +73,7 @@ export default function MenuManagementPage() {
   };
 
   const handleAddNew = () => {
+    collapseNav();
     setEditingItem(null);
     setIsModalOpen(true);
   };
