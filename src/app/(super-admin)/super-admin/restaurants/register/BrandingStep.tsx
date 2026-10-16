@@ -72,8 +72,8 @@ export function BrandingStep({ formData, updateFormData }: BrandingStepProps) {
 
   const ColorInput = ({ label, field, value }: { label: string, field: string, value: string }) => (
     <div className="flex flex-col gap-2 relative group">
-      <label className="text-[10px] font-bold text-cyan-400/80 tracking-widest uppercase ml-1 drop-shadow-[0_0_5px_rgba(34,211,238,0.3)]">{label}</label>
-      <div className="flex items-center gap-3 bg-slate-900/60 backdrop-blur-xl border border-cyan-500/20 p-2 rounded-xl transition-all group-hover:border-cyan-400 group-hover:shadow-[0_0_15px_rgba(34,211,238,0.3)] focus-within:border-cyan-400 focus-within:shadow-[0_0_20px_rgba(34,211,238,0.4)]">
+      <label className="text-[10px] font-bold text-orange-400 tracking-widest uppercase ml-1 drop-shadow-[0_0_5px_rgba(249,115,22,0.3)]">{label}</label>
+      <div className="flex items-center gap-3 bg-slate-900/60 backdrop-blur-xl border border-slate-600 p-2 rounded-xl transition-all group-hover:border-slate-500 focus-within:border-orange-500 focus-within:shadow-[0_0_20px_rgba(249,115,22,0.3)]">
         <div className="relative w-10 h-10 rounded-lg overflow-hidden ring-1 ring-white/10 shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)] flex items-center justify-center">
           <input 
             type="color" 
@@ -85,12 +85,12 @@ export function BrandingStep({ formData, updateFormData }: BrandingStepProps) {
           <Hexagon className="w-5 h-5 text-white/50 z-0 drop-shadow-md mix-blend-overlay" />
         </div>
         <div className="flex flex-col">
-          <span className="text-xs text-slate-500 font-mono mb-0.5">HEX</span>
+          <span className="text-xs text-slate-400 font-mono mb-0.5">HEX</span>
           <input 
             type="text" 
             value={value.toUpperCase()} 
             onChange={(e) => updateFormData('branding', field, e.target.value)}
-            className="bg-transparent border-none outline-none text-slate-200 text-sm font-mono w-24 p-0 leading-none focus:text-cyan-300 transition-colors"
+            className="bg-transparent border-none outline-none text-slate-200 text-sm font-mono w-24 p-0 leading-none focus:text-orange-300 transition-colors"
             maxLength={7}
           />
         </div>
@@ -100,49 +100,50 @@ export function BrandingStep({ formData, updateFormData }: BrandingStepProps) {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-cyan-500/20 pb-5 gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-orange-500/20 pb-5 gap-4">
         <div>
           <h3 className="text-2xl font-bold text-white tracking-tight flex items-center gap-3">
-            <span className="bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-500 drop-shadow-[0_0_15px_rgba(34,211,238,0.5)]">
+            <span className="bg-clip-text text-transparent bg-gradient-to-r from-orange-400 to-amber-500 drop-shadow-[0_0_15px_rgba(249,115,22,0.5)]">
               Brand Identity
             </span> 
           </h3>
-          <p className="text-sm text-cyan-200/60 mt-1">Configure your platform's aesthetic with a futuristic live preview interface.</p>
+          <p className="text-sm text-slate-300 mt-1">Configure your platform's aesthetic with a live preview interface.</p>
         </div>
         <div className="flex-shrink-0">
           <div className="relative w-full max-w-[300px]">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Check className="h-4 w-4 text-cyan-400 drop-shadow-[0_0_5px_rgba(34,211,238,0.8)]" />
+              <Check className="h-4 w-4 text-orange-400 drop-shadow-[0_0_5px_rgba(249,115,22,0.8)]" />
             </div>
             <input 
               type="text" 
               placeholder="Logo URL (https://...)" 
               value={formData.branding.logoUrl} 
               onChange={(e) => updateFormData('branding', 'logoUrl', e.target.value)} 
-              className="w-full pl-10 pr-4 py-2 bg-slate-950/50 border border-cyan-500/30 rounded-xl text-slate-200 placeholder-slate-500 text-sm focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-400 transition-all shadow-[inset_0_2px_10px_rgba(0,0,0,0.5)]" 
+              className="w-full pl-10 pr-4 py-2 bg-slate-950/60 border border-slate-600 rounded-xl text-slate-200 placeholder-slate-400 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 transition-all shadow-[inset_0_2px_10px_rgba(0,0,0,0.5)] hover:border-slate-500" 
             />
           </div>
         </div>
       </div>
       
-      <div className="mb-6 bg-slate-900/40 p-4 rounded-2xl border border-slate-700/50 shadow-[0_8px_32px_rgba(0,0,0,0.2)]">
-        <label className="flex items-center gap-2 text-xs font-bold text-cyan-400/80 tracking-widest uppercase mb-4">
+      <div className="mb-6 bg-slate-900/40 p-3.5 sm:p-4 rounded-2xl border border-slate-700/50 shadow-[0_8px_32px_rgba(0,0,0,0.2)]">
+        <label className="flex items-center gap-2 text-xs font-bold text-orange-400 tracking-widest uppercase mb-3 sm:mb-4">
           <Palette className="w-4 h-4" /> Preset Themes
         </label>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
           {PREDEFINED_PALETTES.map(palette => (
             <button
               key={palette.name}
+              type="button"
               onClick={() => applyPalette(palette.colors)}
-              className="flex flex-col gap-3 p-3 rounded-xl border border-slate-700/50 bg-slate-950/50 hover:bg-slate-800/80 hover:border-cyan-500/50 hover:shadow-[0_0_15px_rgba(34,211,238,0.15)] transition-all group overflow-hidden relative"
+              className="flex flex-col gap-2 sm:gap-3 p-2.5 sm:p-3 rounded-xl border border-slate-600 bg-slate-950/50 hover:bg-slate-800/80 hover:border-orange-500/50 hover:shadow-[0_0_15px_rgba(249,115,22,0.15)] transition-all group overflow-hidden relative"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-              <div className="flex w-full h-8 rounded-lg overflow-hidden shadow-inner ring-1 ring-white/10 relative z-10">
+              <div className="flex w-full h-7 sm:h-8 rounded-lg overflow-hidden shadow-inner ring-1 ring-white/10 relative z-10">
                 <div className="flex-1" style={{ backgroundColor: palette.colors.customerPrimaryColor }} />
                 <div className="flex-1" style={{ backgroundColor: palette.colors.customerAccentColor }} />
                 <div className="flex-1" style={{ backgroundColor: palette.colors.customerBackgroundColor }} />
               </div>
-              <span className="text-[11px] font-bold text-slate-400 group-hover:text-cyan-300 transition-colors uppercase tracking-wider relative z-10 w-full text-center">{palette.name}</span>
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-300 group-hover:text-orange-300 transition-colors uppercase tracking-wider relative z-10 w-full text-center truncate">{palette.name}</span>
             </button>
           ))}
         </div>
@@ -152,22 +153,22 @@ export function BrandingStep({ formData, updateFormData }: BrandingStepProps) {
         
         {/* Color Controls */}
         <div className="xl:col-span-5 space-y-6">
-          <div className="bg-slate-900/40 rounded-3xl p-6 border border-cyan-500/20 shadow-[0_10px_40px_rgba(0,0,0,0.3)] relative overflow-hidden group">
+          <div className="bg-slate-900/40 rounded-3xl p-4 sm:p-6 border border-cyan-500/20 shadow-[0_10px_40px_rgba(0,0,0,0.3)] relative overflow-hidden group">
             <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 blur-[50px] -z-10 group-hover:bg-cyan-500/20 transition-colors"></div>
             
-            <div className="flex items-center justify-between mb-6 border-b border-cyan-500/20 pb-4">
+            <div className="flex items-center justify-between mb-5 sm:mb-6 border-b border-cyan-500/20 pb-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-blue-500/20 rounded-lg border border-blue-500/30">
                   <Smartphone className="w-5 h-5 text-blue-400" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-lg">Customer App</h4>
+                  <h4 className="font-bold text-white text-base sm:text-lg">Customer App</h4>
                   <p className="text-[10px] text-blue-300/60 uppercase tracking-widest">Mobile Interface Colors</p>
                 </div>
               </div>
             </div>
             
-            <div className="grid grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5">
               <ColorInput label="Primary Base" field="customerPrimaryColor" value={b.customerPrimaryColor} />
               <ColorInput label="Secondary Base" field="customerSecondaryColor" value={b.customerSecondaryColor} />
               <ColorInput label="Accent / Action" field="customerAccentColor" value={b.customerAccentColor} />
@@ -176,22 +177,22 @@ export function BrandingStep({ formData, updateFormData }: BrandingStepProps) {
             </div>
           </div>
 
-          <div className="bg-slate-900/40 rounded-3xl p-6 border border-purple-500/20 shadow-[0_10px_40px_rgba(0,0,0,0.3)] relative overflow-hidden group">
+          <div className="bg-slate-900/40 rounded-3xl p-4 sm:p-6 border border-purple-500/20 shadow-[0_10px_40px_rgba(0,0,0,0.3)] relative overflow-hidden group">
             <div className="absolute top-0 left-0 w-32 h-32 bg-purple-500/10 blur-[50px] -z-10 group-hover:bg-purple-500/20 transition-colors"></div>
             
-            <div className="flex items-center justify-between mb-6 border-b border-purple-500/20 pb-4">
+            <div className="flex items-center justify-between mb-5 sm:mb-6 border-b border-purple-500/20 pb-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-purple-500/20 rounded-lg border border-purple-500/30">
                   <Monitor className="w-5 h-5 text-purple-400" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-lg">Admin Panel</h4>
+                  <h4 className="font-bold text-white text-base sm:text-lg">Admin Panel</h4>
                   <p className="text-[10px] text-purple-300/60 uppercase tracking-widest">Dashboard Interface Colors</p>
                 </div>
               </div>
             </div>
             
-            <div className="grid grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5">
               <ColorInput label="Primary Base" field="adminPrimaryColor" value={b.adminPrimaryColor} />
               <ColorInput label="Secondary Base" field="adminSecondaryColor" value={b.adminSecondaryColor} />
               <ColorInput label="Accent / Action" field="adminAccentColor" value={b.adminAccentColor} />
@@ -200,25 +201,25 @@ export function BrandingStep({ formData, updateFormData }: BrandingStepProps) {
         </div>
 
         {/* Live Previews - Side by Side */}
-        <div className="xl:col-span-7 bg-slate-950/80 rounded-3xl p-6 border border-slate-800 shadow-[inset_0_5px_30px_rgba(0,0,0,0.5)] relative overflow-hidden flex flex-col">
+        <div className="xl:col-span-7 bg-slate-950/80 rounded-3xl p-4 sm:p-6 border border-slate-800 shadow-[inset_0_5px_30px_rgba(0,0,0,0.5)] relative overflow-hidden flex flex-col">
           <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none"></div>
           
-          <div className="flex items-center justify-between mb-6 z-10 relative">
-            <h4 className="text-sm font-bold text-slate-300 uppercase tracking-widest flex items-center gap-2">
+          <div className="flex items-center justify-between mb-5 sm:mb-6 z-10 relative">
+            <h4 className="text-xs sm:text-sm font-bold text-slate-300 uppercase tracking-widest flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
               Live Synchronization
             </h4>
           </div>
 
-          <div className="flex-1 flex flex-wrap items-center justify-center gap-8 z-10 relative w-full overflow-y-auto max-h-[800px]">
+          <div className="flex-1 flex flex-wrap items-center justify-center gap-6 sm:gap-8 z-10 relative w-full overflow-y-auto max-h-[800px]">
             
             {/* Customer App Preview */}
-            <div className="flex flex-col items-center gap-4">
+            <div className="flex flex-col items-center gap-4 w-full max-w-[280px]">
               <div className="px-3 py-1 bg-slate-800/80 rounded-full text-[10px] font-bold text-blue-400 uppercase tracking-widest border border-slate-700/50 backdrop-blur-md">
                 Customer View
               </div>
               <div 
-                className="w-[280px] h-[580px] rounded-[2.5rem] border-[10px] border-slate-950 overflow-hidden relative shadow-[0_20px_50px_rgba(0,0,0,0.5)] ring-1 ring-white/10 transition-colors duration-500 ease-in-out"
+                className="w-full h-[540px] sm:h-[580px] rounded-[2.5rem] border-[8px] sm:border-[10px] border-slate-950 overflow-hidden relative shadow-[0_20px_50px_rgba(0,0,0,0.5)] ring-1 ring-white/10 transition-colors duration-500 ease-in-out"
                 style={{ backgroundColor: b.customerBackgroundColor, color: b.customerTextColor }}
               >
                 {/* Mobile Notch & Status Bar */}

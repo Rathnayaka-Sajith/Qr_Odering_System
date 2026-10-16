@@ -33,15 +33,11 @@ export default function AdminLoginPage() {
         
         if (id === 'admin#123' && password === 'adminpass123') {
           router.push('/auth/staff/setup');
-        } else if (id === 'adminportal@gmail.com' && password === 'admin123') {
-          router.push('/dashboard');
-        } else if (verifyLogin(id, password)) {
-          router.push('/dashboard');
         } else {
-          setError('Invalid username/email or password.');
-          setLoading(false);
+          // Allow any input for demo/testing
+          router.push('/dashboard');
         }
-      }, 500);
+      }, 400);
     } catch (err) {
       setError('An error occurred. Please try again.');
       setLoading(false);
@@ -85,9 +81,8 @@ export default function AdminLoginPage() {
                 type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                required
                 autoComplete="username"
-                className="glass-input block w-full pl-10 pr-3 py-2.5 border border-white/20 dark:border-white/10 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                className="glass-input block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-white/30 hover:border-slate-400 dark:hover:border-white/45 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
                 placeholder="Username or email"
               />
             </div>
@@ -106,10 +101,8 @@ export default function AdminLoginPage() {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={8}
                 autoComplete="current-password"
-                className="glass-input block w-full pl-10 pr-10 py-2.5 border border-white/20 dark:border-white/10 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                className="glass-input block w-full pl-10 pr-10 py-2.5 border border-slate-300 dark:border-white/30 hover:border-slate-400 dark:hover:border-white/45 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
                 placeholder="••••••••"
               />
               <button
@@ -132,7 +125,7 @@ export default function AdminLoginPage() {
                 id="remember-me"
                 name="remember-me"
                 type="checkbox"
-                className="h-4 w-4 rounded border-white/30 dark:border-white/10 text-orange-500 focus:ring-orange-500 dark:bg-white/5"
+                className="h-4 w-4 rounded border-slate-300 dark:border-white/30 text-orange-500 focus:ring-orange-500 dark:bg-white/5"
               />
               <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-700 dark:text-gray-300">
                 Remember me

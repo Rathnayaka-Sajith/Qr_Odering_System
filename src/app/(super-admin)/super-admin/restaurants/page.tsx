@@ -11,6 +11,7 @@ export default async function RestaurantsPage() {
       branches: 2,
       owner: 'John Doe',
       status: 'ACTIVE',
+      posType: 'MOCK_POS',
       added: '2023-10-25',
     },
     {
@@ -20,6 +21,7 @@ export default async function RestaurantsPage() {
       branches: 1,
       owner: 'Jane Smith',
       status: 'INACTIVE',
+      posType: 'CLOUD_POS',
       added: '2023-11-02',
     }
   ];
