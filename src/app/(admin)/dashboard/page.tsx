@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { mockDashboardStats } from '@/lib/admin-mock-data';
@@ -19,12 +19,23 @@ import {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { collapseNav } = useNav();
+  const { collapseNav, restoreNav } = useNav();
   const statIcons = [Grid3X3, ShoppingCart, UtensilsCrossed, DollarSign];
 
   const [showTablesPopup, setShowTablesPopup] = useState(false);
   const [showOrdersPopup, setShowOrdersPopup] = useState(false);
   const [showRevenuePopup, setShowRevenuePopup] = useState(false);
+
+  const isAnyPopupOpen = showTablesPopup || showOrdersPopup || showRevenuePopup;
+
+  useEffect(() => {
+    if (isAnyPopupOpen) {
+      collapseNav();
+      return () => {
+        restoreNav();
+      };
+    }
+  }, [isAnyPopupOpen, collapseNav, restoreNav]);
 
   // Mock data for popups
   const tablesDetailedData = {
@@ -49,7 +60,6 @@ export default function DashboardPage() {
   }));
 
   const handleStatClick = (index: number) => {
-    collapseNav();
     if (index === 0) setShowTablesPopup(true);
     if (index === 1) setShowOrdersPopup(true);
     if (index === 2) router.push('/dashboard/menu');

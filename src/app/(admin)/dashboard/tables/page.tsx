@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { mockTables, RestaurantTable } from '@/lib/admin-mock-data';
 import TableCard from '@/components/admin/TableCard';
 import TableFormModal from '@/components/admin/TableFormModal';
@@ -16,11 +16,22 @@ export default function TablesPage() {
   const [zoneFilter, setZoneFilter] = useState<string>('All Zones');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTable, setEditingTable] = useState<RestaurantTable | null>(null);
-  const { collapseNav } = useNav();
+  const { collapseNav, restoreNav } = useNav();
   
   // New state for viewing QR code
   const [viewingQR, setViewingQR] = useState<RestaurantTable | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+
+  const isAnyModalOpen = isModalOpen || Boolean(viewingQR);
+
+  useEffect(() => {
+    if (isAnyModalOpen) {
+      collapseNav();
+      return () => {
+        restoreNav();
+      };
+    }
+  }, [isAnyModalOpen, collapseNav, restoreNav]);
 
   const filteredTables = tables.filter(table => {
     const matchesSearch = table.name.toLowerCase().includes(searchQuery.toLowerCase());
@@ -30,13 +41,11 @@ export default function TablesPage() {
   });
 
   const handleEdit = (table: RestaurantTable) => {
-    collapseNav();
     setEditingTable(table);
     setIsModalOpen(true);
   };
 
   const handleAddNew = () => {
-    collapseNav();
     setEditingTable(null);
     setIsModalOpen(true);
   };
@@ -192,7 +201,7 @@ export default function TablesPage() {
             onEdit={() => handleEdit(table)}
             onDownloadQR={() => handleDownloadQR(table.id)}
             onPrintQR={() => handlePrintQR(table.id)}
-            onViewQR={() => { collapseNav(); setViewingQR(table); }}
+            onViewQR={() => setViewingQR(table)}
           />
         ))}
       </div>

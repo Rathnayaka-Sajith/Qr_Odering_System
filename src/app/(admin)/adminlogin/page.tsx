@@ -88,7 +88,7 @@ export default function AdminLoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="username"
-                className="glass-input block w-full pl-11 pr-3.5 py-2.5 border border-gray-300 dark:border-white/30 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-300"
+                className="glass-input block w-full pl-11 pr-3.5 py-2.5 border border-gray-300 dark:border-white/30 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
                 placeholder="Username or email"
               />
             </div>
@@ -110,7 +110,7 @@ export default function AdminLoginPage() {
                 required
                 minLength={8}
                 autoComplete="current-password"
-                className="glass-input block w-full pl-11 pr-11 py-2.5 border border-gray-300 dark:border-white/30 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-300"
+                className="glass-input block w-full pl-11 pr-11 py-2.5 border border-gray-300 dark:border-white/30 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
                 placeholder="••••••••"
               />
               <button
