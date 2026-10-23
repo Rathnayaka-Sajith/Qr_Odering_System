@@ -12,14 +12,18 @@ import {
 } from 'recharts';
 import { Calendar as CalendarIcon, Download, TrendingUp, Activity } from 'lucide-react';
 
-// Mock data generator for orders over a month
+// Mock data generator for orders over a month (deterministic to prevent SSR hydration mismatch)
 const generateMockData = (startDate: Date, endDate: Date) => {
   const data = [];
   let currentDate = new Date(startDate);
   
   while (currentDate <= endDate) {
-    // Generate between 20 and 120 orders per day
-    const orders = Math.floor(Math.random() * 100) + 20;
+    // Deterministic order count based on date to guarantee SSR and client produce identical output
+    const day = currentDate.getDate();
+    const month = currentDate.getMonth() + 1;
+    const pseudo = Math.sin(day * 17.13 + month * 31.41) * 10000;
+    const factor = pseudo - Math.floor(pseudo);
+    const orders = Math.floor(factor * 85) + 35;
     
     // Formatting date to 'MMM DD'
     const dateStr = currentDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -138,17 +142,17 @@ export default function AnalysisPage() {
             </div>
             <h3 className="font-medium text-gray-600 dark:text-gray-400">Total Orders in Period</h3>
           </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-white">{totalOrders}</p>
+          <p className="text-3xl font-bold text-gray-900 dark:text-white" suppressHydrationWarning>{totalOrders}</p>
         </div>
         
         <div className="glass-card rounded-2xl border border-white/20 dark:border-white/10 p-6 shadow-sm transition-all duration-300 hover:scale-[1.02]">
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-2.5 bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-xl border border-blue-500/20">
+            <div className="p-2.5 bg-orange-500/15 text-orange-600 dark:text-orange-400 rounded-xl border border-orange-500/20">
               <Activity className="w-5 h-5" />
             </div>
             <h3 className="font-medium text-gray-600 dark:text-gray-400">Average Orders / Day</h3>
           </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-white">{averageOrders}</p>
+          <p className="text-3xl font-bold text-gray-900 dark:text-white" suppressHydrationWarning>{averageOrders}</p>
         </div>
       </div>
 

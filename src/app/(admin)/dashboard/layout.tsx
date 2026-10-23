@@ -1,27 +1,57 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import Sidebar from '@/components/admin/Sidebar';
 import Header from '@/components/admin/Header';
+import { NavContext } from '@/context/NavContext';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const collapsedRef = useRef(sidebarCollapsed);
+  collapsedRef.current = sidebarCollapsed;
+
+  const prevCollapsedRef = useRef(false);
+  const openPopupsCountRef = useRef(0);
+
+  const collapseNav = useCallback(() => {
+    if (openPopupsCountRef.current === 0) {
+      prevCollapsedRef.current = collapsedRef.current;
+    }
+    openPopupsCountRef.current += 1;
+    setSidebarCollapsed(true);
+  }, []);
+
+  const restoreNav = useCallback(() => {
+    openPopupsCountRef.current = Math.max(0, openPopupsCountRef.current - 1);
+    if (openPopupsCountRef.current === 0) {
+      setSidebarCollapsed(prevCollapsedRef.current);
+    }
+  }, []);
+
   return (
-    <div className="flex h-screen bg-gradient-to-br from-gray-100 via-orange-50/30 to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
-        mobileOpen={mobileMenuOpen}
-        onMobileClose={() => setMobileMenuOpen(false)}
-      />
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <Header onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)} />
-        <main className="flex-1 overflow-y-auto p-6 md:p-8">
-          {children}
-        </main>
+    <NavContext.Provider value={{ collapseNav, restoreNav }}>
+      <div className="flex h-screen bg-gradient-to-br from-gray-100 via-orange-50/30 to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggle={() => {
+            const next = !sidebarCollapsed;
+            setSidebarCollapsed(next);
+            if (openPopupsCountRef.current === 0) {
+              prevCollapsedRef.current = next;
+            }
+          }}
+          mobileOpen={mobileMenuOpen}
+          onMobileClose={() => setMobileMenuOpen(false)}
+        />
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+          <Header onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)} />
+          <main className="flex-1 overflow-y-auto p-6 md:p-8">
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </NavContext.Provider>
   );
 }

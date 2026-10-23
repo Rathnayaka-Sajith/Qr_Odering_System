@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { mockTables, RestaurantTable } from '@/lib/admin-mock-data';
 import TableCard from '@/components/admin/TableCard';
 import TableFormModal from '@/components/admin/TableFormModal';
+import { useNav } from '@/context/NavContext';
 import { Plus, Search, Filter, ChevronDown, ChevronUp } from 'lucide-react';
 
 type StatusFilter = 'all' | 'available' | 'occupied' | 'reserved';
@@ -15,10 +16,22 @@ export default function TablesPage() {
   const [zoneFilter, setZoneFilter] = useState<string>('All Zones');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTable, setEditingTable] = useState<RestaurantTable | null>(null);
+  const { collapseNav, restoreNav } = useNav();
   
   // New state for viewing QR code
   const [viewingQR, setViewingQR] = useState<RestaurantTable | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+
+  const isAnyModalOpen = isModalOpen || Boolean(viewingQR);
+
+  useEffect(() => {
+    if (isAnyModalOpen) {
+      collapseNav();
+      return () => {
+        restoreNav();
+      };
+    }
+  }, [isAnyModalOpen, collapseNav, restoreNav]);
 
   const filteredTables = tables.filter(table => {
     const matchesSearch = table.name.toLowerCase().includes(searchQuery.toLowerCase());
