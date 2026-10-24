@@ -188,6 +188,31 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
     }
   }, [mounted, isEditModalOpen, isSettingsModalOpen]);
 
+  const mergeRestaurantData = (incoming: Partial<RestaurantDetails> | null): RestaurantDetails => {
+    if (!incoming) return defaultData;
+    return {
+      ...defaultData,
+      ...incoming,
+      admin: {
+        ...defaultData.admin,
+        ...(incoming.admin || {})
+      },
+      branch: {
+        ...defaultData.branch,
+        ...(incoming.branch || {})
+      },
+      posConnection: {
+        ...defaultData.posConnection,
+        ...(incoming.posConnection || {})
+      },
+      settings: {
+        ...defaultData.settings,
+        ...(incoming.settings || {})
+      },
+      branchesList: incoming.branchesList || defaultData.branchesList
+    };
+  };
+
   // Load from localStorage on mount
   useEffect(() => {
     setMounted(true);
@@ -196,8 +221,9 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
-          setData(parsed);
-          setEditFormData(parsed);
+          const merged = mergeRestaurantData(parsed);
+          setData(merged);
+          setEditFormData(merged);
           return;
         } catch {}
       }
@@ -213,12 +239,12 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
   };
 
   const handleOpenEdit = () => {
-    setEditFormData(JSON.parse(JSON.stringify(data)));
+    setEditFormData(mergeRestaurantData(data));
     setIsEditModalOpen(true);
   };
 
   const handleOpenSettings = () => {
-    setEditFormData(JSON.parse(JSON.stringify(data)));
+    setEditFormData(mergeRestaurantData(data));
     setIsSettingsModalOpen(true);
   };
 
@@ -676,10 +702,10 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
                       </label>
                       <input 
                         type="text" 
-                        value={editFormData.admin.firstName}
+                        value={editFormData.admin?.firstName ?? ""}
                         onChange={(e) => setEditFormData({
                           ...editFormData,
-                          admin: { ...editFormData.admin, firstName: e.target.value }
+                          admin: { ...(editFormData.admin || defaultData.admin), firstName: e.target.value }
                         })}
                         className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-950/60 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                       />
@@ -690,10 +716,10 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
                       </label>
                       <input 
                         type="text" 
-                        value={editFormData.admin.lastName}
+                        value={editFormData.admin?.lastName ?? ""}
                         onChange={(e) => setEditFormData({
                           ...editFormData,
-                          admin: { ...editFormData.admin, lastName: e.target.value }
+                          admin: { ...(editFormData.admin || defaultData.admin), lastName: e.target.value }
                         })}
                         className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-950/60 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                       />
@@ -704,10 +730,10 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
                       </label>
                       <input 
                         type="email" 
-                        value={editFormData.admin.email}
+                        value={editFormData.admin?.email ?? ""}
                         onChange={(e) => setEditFormData({
                           ...editFormData,
-                          admin: { ...editFormData.admin, email: e.target.value }
+                          admin: { ...(editFormData.admin || defaultData.admin), email: e.target.value }
                         })}
                         className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-950/60 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                       />
@@ -727,10 +753,10 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
                       </label>
                       <input 
                         type="text" 
-                        value={editFormData.branch.name}
+                        value={editFormData.branch?.name ?? ""}
                         onChange={(e) => setEditFormData({
                           ...editFormData,
-                          branch: { ...editFormData.branch, name: e.target.value }
+                          branch: { ...(editFormData.branch || defaultData.branch), name: e.target.value }
                         })}
                         className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-950/60 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                       />
@@ -741,10 +767,10 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
                       </label>
                       <input 
                         type="text" 
-                        value={editFormData.branch.city}
+                        value={editFormData.branch?.city ?? ""}
                         onChange={(e) => setEditFormData({
                           ...editFormData,
-                          branch: { ...editFormData.branch, city: e.target.value }
+                          branch: { ...(editFormData.branch || defaultData.branch), city: e.target.value }
                         })}
                         className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-950/60 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                       />
@@ -755,10 +781,10 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
                       </label>
                       <input 
                         type="text" 
-                        value={editFormData.branch.address}
+                        value={editFormData.branch?.address ?? ""}
                         onChange={(e) => setEditFormData({
                           ...editFormData,
-                          branch: { ...editFormData.branch, address: e.target.value }
+                          branch: { ...(editFormData.branch || defaultData.branch), address: e.target.value }
                         })}
                         className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-950/60 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                       />
@@ -777,10 +803,10 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
                         POS Type
                       </label>
                       <CustomSelect
-                        value={editFormData.posConnection.type}
+                        value={editFormData.posConnection?.type ?? "CLOUD_POS"}
                         onChange={(val) => setEditFormData({
                           ...editFormData,
-                          posConnection: { ...editFormData.posConnection, type: val }
+                          posConnection: { ...(editFormData.posConnection || defaultData.posConnection), type: val }
                         })}
                         options={[
                           { value: "CLOUD_POS", label: "Cloud POS" },
@@ -795,10 +821,10 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
                         POS Status
                       </label>
                       <CustomSelect
-                        value={editFormData.posConnection.status}
+                        value={editFormData.posConnection?.status ?? "CONNECTED"}
                         onChange={(val) => setEditFormData({
                           ...editFormData,
-                          posConnection: { ...editFormData.posConnection, status: val }
+                          posConnection: { ...(editFormData.posConnection || defaultData.posConnection), status: val }
                         })}
                         options={[
                           { value: "CONNECTED", label: "Connected" },
@@ -815,10 +841,10 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
                       <input 
                         type="url" 
                         placeholder="https://api.cloudpos.io/v2/..."
-                        value={editFormData.posConnection.apiUrl || ""}
+                        value={editFormData.posConnection?.apiUrl || ""}
                         onChange={(e) => setEditFormData({
                           ...editFormData,
-                          posConnection: { ...editFormData.posConnection, apiUrl: e.target.value }
+                          posConnection: { ...(editFormData.posConnection || defaultData.posConnection), apiUrl: e.target.value }
                         })}
                         className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-950/60 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-mono text-xs"
                       />
