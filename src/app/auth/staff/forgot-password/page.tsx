@@ -210,9 +210,9 @@ export default function ForgotPasswordPage() {
         {step !== 'success' && (
           <button 
             onClick={goBack}
-            className="absolute top-6 left-6 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors p-2 rounded-xl hover:bg-white/20 dark:hover:bg-white/5"
+            className="glass-btn-icon w-9 h-9 rounded-full flex items-center justify-center absolute top-6 left-6"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5 text-current" />
           </button>
         )}
         

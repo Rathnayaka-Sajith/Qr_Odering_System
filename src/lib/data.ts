@@ -31,7 +31,7 @@ export const ALL_ITEMS: MenuItem[] = [
       { name: "Regular", price: 1200.00 },
       { name: "Large", price: 1600.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Kottu_Roti_(mit_Meeresfr%C3%BCchten).jpg"
+    image: "/images/meals/kottu-roti.jpg"
   },
   {
     id: 2,
@@ -42,7 +42,7 @@ export const ALL_ITEMS: MenuItem[] = [
       { name: "Plain", price: 100.00 },
       { name: "Egg Hopper", price: 200.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Appam_(Kerala_dish).jpg"
+    image: "/images/meals/hoppers.jpg"
   },
   {
     id: 3,
@@ -52,7 +52,7 @@ export const ALL_ITEMS: MenuItem[] = [
     portions: [
       { name: "Standard", price: 600.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Kiribath_(milk_rice).jpg"
+    image: "/images/meals/kiribath.jpg"
   },
   {
     id: 4,
@@ -62,7 +62,7 @@ export const ALL_ITEMS: MenuItem[] = [
     portions: [
       { name: "Standard", price: 1800.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Lamprais_(SL).jpg"
+    image: "/images/meals/lamprais.jpg"
   },
   {
     id: 5,
@@ -72,7 +72,7 @@ export const ALL_ITEMS: MenuItem[] = [
     portions: [
       { name: "10 Pieces", price: 400.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Idiyappam(Rice_noodles_with_coconut_milk).jpg"
+    image: "/images/meals/string-hoppers.jpg"
   },
   {
     id: 6,
@@ -82,7 +82,7 @@ export const ALL_ITEMS: MenuItem[] = [
     portions: [
       { name: "Regular", price: 500.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Watalappan_(23091763250).jpg"
+    image: "/images/meals/watalappam.jpg"
   },
   {
     id: 7,
@@ -92,7 +92,7 @@ export const ALL_ITEMS: MenuItem[] = [
     portions: [
       { name: "Regular", price: 250.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Coconut_Sambol.jpg"
+    image: "/images/meals/pol-sambol.jpg"
   },
   {
     id: 8,
@@ -102,7 +102,7 @@ export const ALL_ITEMS: MenuItem[] = [
     portions: [
       { name: "Regular", price: 850.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Appam_with_Chicken_Curry_(9191503698).jpg"
+    image: "/images/meals/chicken-curry.jpg"
   },
   {
     id: 9,
@@ -112,7 +112,7 @@ export const ALL_ITEMS: MenuItem[] = [
     portions: [
       { name: "Regular", price: 400.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Dal_soup_(Indian_lentil_dish).jpg"
+    image: "/images/meals/dhal-curry.jpg"
   },
   {
     id: 10,
@@ -122,7 +122,7 @@ export const ALL_ITEMS: MenuItem[] = [
     portions: [
       { name: "3 Pieces", price: 300.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Parippu_Vada_aka_Paruppu_Vadai_-_Vada_made_with_Lentil.jpg"
+    image: "/images/meals/parippu-vada.jpg"
   },
   {
     id: 11,
@@ -132,7 +132,7 @@ export const ALL_ITEMS: MenuItem[] = [
     portions: [
       { name: "Regular", price: 950.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Meen_Curry.jpg"
+    image: "/images/meals/fish-curry.jpg"
   },
   {
     id: 12,
@@ -143,6 +143,6 @@ export const ALL_ITEMS: MenuItem[] = [
       { name: "Vegetable", price: 700.00 },
       { name: "Chicken/Fish", price: 1100.00 }
     ],
-    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Sri_lanka_food_in_usa_(2252037176).jpg"
+    image: "/images/meals/rice-and-curry.jpg"
   }
 ];

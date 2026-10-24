@@ -216,7 +216,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
                 key={idx}
                 onClick={() => handleSend(chip)}
                 disabled={isTyping}
-                className="whitespace-nowrap px-4 py-2 bg-[#1e1e1e]/80 backdrop-blur-md hover:bg-[#333]/90 border border-[#444] hover:border-[#eec777]/50 rounded-full text-xs font-medium text-gray-200 transition-all active:scale-95 disabled:opacity-50 shadow-md touch-manipulation"
+                className="whitespace-nowrap px-4 py-2 glass-btn-secondary rounded-full text-xs font-medium transition-all active:scale-95 disabled:opacity-50 touch-manipulation"
               >
                 {chip}
               </button>
@@ -240,7 +240,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
               <button
                 type="submit"
                 disabled={!inputText.trim() || isTyping}
-                className="w-10 h-10 rounded-full bg-[#eec777] flex items-center justify-center text-black disabled:opacity-50 disabled:bg-[#333] disabled:text-gray-500 transition-all active:scale-95 touch-manipulation flex-shrink-0 shadow-lg"
+                className="w-10 h-10 rounded-full glass-btn-primary flex items-center justify-center text-current disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95 touch-manipulation flex-shrink-0 shadow-lg"
               >
                 <ArrowUp className="w-5 h-5" />
               </button>
@@ -248,7 +248,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
 
             <button
               onClick={handleClose}
-              className="w-12 h-12 flex-shrink-0 rounded-full bg-[#1e1e1e]/80 backdrop-blur-md border border-[#444] flex items-center justify-center text-gray-300 active:scale-90 transition-transform touch-manipulation hover:bg-[#333] hover:text-white shadow-lg"
+              className="glass-btn-icon w-11 h-11 flex-shrink-0 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform touch-manipulation shadow-lg"
             >
               <X className="w-5 h-5" />
             </button>

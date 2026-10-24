@@ -11,9 +11,9 @@ export default function CartPage() {
   return (
     <div className="min-h-full bg-[#111111] pb-32 font-sans text-white flex flex-col relative">
       {/* Top Navigation */}
-      <div className="px-4 py-4 flex items-center bg-[#1e1e1e] border-b border-[#333]">
-        <Link href="/le-bistro/menu" className="p-3 -m-3 mr-3">
-          <ArrowLeft className="w-6 h-6 text-gray-300" />
+      <div className="px-4 py-4 flex items-center bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-white/10 sticky top-0 z-20">
+        <Link href="/le-bistro/menu" className="glass-btn-icon w-9 h-9 rounded-full flex items-center justify-center mr-3">
+          <ArrowLeft className="w-5 h-5 text-gray-300" />
         </Link>
         <span className="font-bold text-lg">Your Orders</span>
       </div>
@@ -44,10 +44,10 @@ export default function CartPage() {
                   </div>
                   <div className="flex justify-between items-center mt-2">
                     <span className="font-semibold text-[#eec777] text-sm">Rs. {(item.price * item.quantity).toFixed(2)}</span>
-                    <div className="flex items-center gap-1 bg-[#1e1e1e] rounded-full border border-[#444] px-1 py-1">
-                      <button onClick={() => updateQuantity(item.id, -1)} className="w-9 h-9 flex items-center justify-center text-gray-400 active:text-white active:bg-[#333] rounded-full transition-colors"><Minus className="w-5 h-5" /></button>
+                    <div className="flex items-center gap-1 bg-white/[0.06] backdrop-blur-md rounded-full border border-white/10 px-1 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+                      <button onClick={() => updateQuantity(item.id, -1)} className="glass-btn-icon w-8 h-8 flex items-center justify-center rounded-full"><Minus className="w-4 h-4" /></button>
                       <span className="font-medium text-sm w-6 text-center">{item.quantity}</span>
-                      <button onClick={() => updateQuantity(item.id, 1)} className="w-9 h-9 flex items-center justify-center text-gray-400 active:text-white active:bg-[#333] rounded-full transition-colors"><Plus className="w-5 h-5" /></button>
+                      <button onClick={() => updateQuantity(item.id, 1)} className="glass-btn-icon w-8 h-8 flex items-center justify-center rounded-full"><Plus className="w-4 h-4" /></button>
                     </div>
                   </div>
                 </div>
@@ -55,7 +55,7 @@ export default function CartPage() {
             ))
           )}
           
-          <Link href="/le-bistro/menu" className="border border-[#eec777] text-[#eec777] active:bg-[#eec777] active:text-black transition-colors px-6 py-3 rounded-full text-sm font-medium inline-flex items-center gap-2 mt-2">
+          <Link href="/le-bistro/menu" className="glass-btn-outline-gold px-6 py-3 rounded-full text-sm font-medium inline-flex items-center gap-2 mt-2">
             Add Items <Plus className="w-5 h-5" />
           </Link>
         </div>
@@ -106,14 +106,14 @@ export default function CartPage() {
       </div>
 
       {/* Sticky Bottom Action */}
-      <div className="sticky bottom-0 left-0 right-0 bg-[#1e1e1e] border-t border-[#333] px-4 py-4 z-50">
+      <div className="sticky bottom-0 left-0 right-0 bg-[#1e1e1e]/80 backdrop-blur-xl border-t border-white/10 px-4 py-4 z-50 shadow-[0_-8px_30px_rgba(0,0,0,0.5)]">
         <div className="flex justify-between items-center mb-4">
           <span className="font-bold text-gray-300">Subtotal</span>
           <span className="font-bold text-[#eec777]">Rs. {subtotal.toFixed(2)}</span>
         </div>
         <Link 
           href="/le-bistro/checkout"
-          className="w-full bg-[#eec777] hover:bg-[#d5b062] text-black font-bold py-3.5 rounded-full block text-center transition-colors"
+          className="glass-btn-primary w-full font-bold py-3.5 rounded-full block text-center"
         >
           Checkout
         </Link>
