@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
   UserPlus,
-  ShieldCheck,
   Eye,
   EyeOff,
   Check,
@@ -227,16 +226,6 @@ export default function SettingsPage() {
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-1.5 sm:space-y-2">
-              <label className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">Administrator Role</label>
-              <div className="flex gap-4">
-                <div className="flex items-center gap-2 px-4 py-2 rounded-lg border bg-orange-500/10 border-orange-500/40 text-orange-600 dark:text-orange-400 shadow-[0_0_10px_rgba(249,115,22,0.1)] text-xs sm:text-sm font-medium select-none">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Super Admin</span>
                 </div>
               </div>
             </div>
