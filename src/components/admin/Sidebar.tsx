@@ -11,14 +11,14 @@ import {
   BarChart3,
   ChevronsLeft, 
   ChevronsRight, 
-  LogOut 
+  LogOut,
 } from 'lucide-react';
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/dashboard/tables', label: 'Tables', icon: Grid3X3 },
   { href: '/dashboard/menu', label: 'Menu', icon: UtensilsCrossed },
-  { href: '/dashboard/import', label: 'Import', icon: Upload },
+  { href: '/dashboard/menu-sync', label: 'Menu Sync', icon: Upload },
   { href: '/dashboard/analysis', label: 'Analysis & Reports', icon: BarChart3 },
 ];
 

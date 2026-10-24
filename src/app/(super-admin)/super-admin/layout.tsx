@@ -4,9 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { 
-  LayoutDashboard, 
   UtensilsCrossed, 
-  Activity, 
+  PlusCircle,
   Settings, 
   Bell, 
   LogOut,
@@ -79,9 +78,9 @@ export default function SuperAdminLayout({
   }
 
   const navLinks = [
-    { href: '/super-admin', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/super-admin/restaurants', label: 'Restaurants', icon: UtensilsCrossed },
-    { href: '/super-admin/system-monitoring', label: 'System Monitoring', icon: Activity },
+    { href: '/super-admin', label: 'Restaurants', icon: UtensilsCrossed },
+    { href: '/super-admin/register', label: 'Register New Restaurant', icon: PlusCircle },
+    { href: '/super-admin/alerts', label: 'Alerts', icon: Bell },
     { href: '/super-admin/settings', label: 'Settings', icon: Settings },
   ];
 

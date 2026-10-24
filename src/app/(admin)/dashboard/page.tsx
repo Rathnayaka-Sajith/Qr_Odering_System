@@ -125,14 +125,14 @@ export default function DashboardPage() {
           </Link>
 
           <Link 
-            href="/dashboard/import"
+            href="/dashboard/menu-sync"
             className="glass-card rounded-2xl hover:scale-[1.02] p-5 group flex items-center gap-4 cursor-pointer"
           >
             <div className="w-10 h-10 rounded-xl bg-orange-500/10 dark:bg-orange-500/20 border border-orange-500/20 flex items-center justify-center group-hover:bg-orange-500/20 dark:group-hover:bg-orange-500/30 transition-colors">
               <Upload className="w-5 h-5 text-gray-500 dark:text-gray-400 group-hover:text-orange-500 transition-colors" />
             </div>
             <span className="font-medium text-gray-700 dark:text-gray-200 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
-              Import Data
+              Menu Sync
             </span>
           </Link>
         </div>
