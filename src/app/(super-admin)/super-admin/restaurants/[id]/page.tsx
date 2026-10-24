@@ -1,4 +1,5 @@
 import React from "react";
+// import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { 
@@ -15,41 +16,37 @@ import {
 } from "lucide-react";
 
 export default async function RestaurantDetailsPage({ params }: { params: { id: string } }) {
-  // Hardcoded dummy data for pure frontend operation
+  const { id } = await params;
+  
+  // Mock Data instead of Prisma Query
   const restaurant = {
-    id: params.id,
-    restaurantCode: `RES-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`,
-    name: "Burger King (Frontend Demo)",
-    slug: "burger-king-demo",
-    email: "contact@bk-demo.com",
-    phone: "+1 234 567 890",
+    id,
+    name: "The Rustic Spoon",
+    restaurantCode: "RS-1234",
+    slug: "rustic-spoon",
+    email: "contact@rusticspoon.com",
+    phone: "+1 555-1234",
     status: "ACTIVE",
-    users: [
-      {
-        role: "RESTAURANT_MANAGER",
-        firstName: "John",
-        lastName: "Smith",
-        username: "jsmith",
-        email: "john@bk-demo.com",
-        mustChangePassword: false,
-      }
-    ],
-    branches: [
-      {
-        name: "Times Square Branch",
-        city: "New York",
-        address: "123 Broadway, NY 10036",
-      }
-    ],
     posConnection: {
-      type: "CLOUD_POS",
+      type: "MOCK_POS",
       status: "CONNECTED",
-      apiUrl: "https://api.pos-cloud.com/v1/sync",
+      apiUrl: ""
     }
   };
 
-  const admin = restaurant.users.find(u => u.role === "RESTAURANT_MANAGER");
-  const branch = restaurant.branches[0];
+  const admin = {
+    firstName: "John",
+    lastName: "Doe",
+    username: "johndoe",
+    email: "john@rusticspoon.com",
+    mustChangePassword: false
+  };
+
+  const branch = {
+    name: "Main Branch",
+    city: "New York",
+    address: "123 Main St, NY 10001"
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {

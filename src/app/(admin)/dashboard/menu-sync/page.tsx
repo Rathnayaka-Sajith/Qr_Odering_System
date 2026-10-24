@@ -217,9 +217,6 @@ export default function MenuSyncPage() {
             <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-1">
               New Items
             </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              Click to review new items & add photos.
-            </p>
           </div>
 
           {activeTab === 'NEW' && (
@@ -257,9 +254,6 @@ export default function MenuSyncPage() {
             <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-1">
               Updated Items
             </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              Changes in POS prices or details.
-            </p>
           </div>
 
           {activeTab === 'UPDATED' && (
@@ -296,9 +290,6 @@ export default function MenuSyncPage() {
             </h3>
             <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-1">
               Existing Items
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              Current active dishes with no modifications.
             </p>
           </div>
 
@@ -369,10 +360,7 @@ export default function MenuSyncPage() {
         {filteredItems.length === 0 ? (
           <div className="glass-card rounded-2xl p-12 text-center border border-white/20 dark:border-white/10">
             <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-3 opacity-80" />
-            <p className="text-gray-900 dark:text-white font-semibold">No items match your criteria.</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Select another section above or adjust search query.
-            </p>
+            <p className="text-gray-900 dark:text-white font-medium text-sm">No items found</p>
           </div>
         ) : (
           filteredItems.map((item) => {

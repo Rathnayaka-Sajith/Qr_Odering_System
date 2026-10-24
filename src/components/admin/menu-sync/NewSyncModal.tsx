@@ -67,7 +67,6 @@ export default function NewSyncModal({ isOpen, onClose, onSyncComplete }: NewSyn
   const syncOptions: {
     id: SyncMethodType;
     title: string;
-    subtitle: string;
     icon: React.ReactNode;
     badge: string;
     badgeColor: string;
@@ -75,7 +74,6 @@ export default function NewSyncModal({ isOpen, onClose, onSyncComplete }: NewSyn
     {
       id: 'CSV',
       title: 'CSV / File Upload',
-      subtitle: 'Upload CSV or JSON files exported from your POS system',
       icon: <FileSpreadsheet className="w-5 h-5 text-blue-500" />,
       badge: 'Manual',
       badgeColor: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',
@@ -83,15 +81,13 @@ export default function NewSyncModal({ isOpen, onClose, onSyncComplete }: NewSyn
     {
       id: 'API',
       title: 'API Polling',
-      subtitle: 'Direct real-time pull from your connected POS REST API',
       icon: <Wifi className="w-5 h-5 text-emerald-500" />,
       badge: 'Live',
       badgeColor: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
     },
     {
       id: 'LEGACY',
-      title: 'Legacy Update (Python Extractor)',
-      subtitle: 'Execute Python script for on-premise legacy database POS',
+      title: 'Legacy Update',
       icon: <Terminal className="w-5 h-5 text-amber-500" />,
       badge: 'Script',
       badgeColor: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
@@ -119,9 +115,6 @@ export default function NewSyncModal({ isOpen, onClose, onSyncComplete }: NewSyn
               <h3 className="font-bold text-gray-900 dark:text-white text-base tracking-tight">
                 New Menu Sync
               </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                Choose a data ingestion source to pull menu updates
-              </p>
             </div>
           </div>
 
@@ -151,50 +144,38 @@ export default function NewSyncModal({ isOpen, onClose, onSyncComplete }: NewSyn
                 <p className="text-xs text-orange-600 dark:text-orange-400 font-medium mt-1">
                   {processingStep}
                 </p>
-                <p className="text-[11px] text-gray-400 mt-2">
-                  Matching items, validating types, and formatting food names.
-                </p>
               </div>
             </div>
           ) : (
             <>
               {/* Option Selection List */}
               <div className="space-y-2">
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Select Ingestion Method
-                </label>
-
                 {syncOptions.map((opt) => {
                   const isSelected = selectedMethod === opt.id;
                   return (
                     <div
                       key={opt.id}
                       onClick={() => setSelectedMethod(opt.id)}
-                      className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 backdrop-blur-sm ${
+                      className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 backdrop-blur-sm ${
                         isSelected
                           ? 'border-orange-500/50 bg-orange-500/15 dark:bg-orange-500/20 ring-2 ring-orange-500/30 shadow-sm'
                           : 'border-white/50 dark:border-white/10 hover:border-orange-500/30 bg-white/40 dark:bg-white/5 hover:bg-white/60 dark:hover:bg-white/10'
                       }`}
                     >
-                      <div className={`p-2 rounded-xl mt-0.5 border shrink-0 ${
-                        isSelected ? 'bg-white dark:bg-gray-800 border-orange-500/30 shadow-sm' : 'bg-white/60 dark:bg-white/10 border-white/40 dark:border-white/5'
-                      }`}>
-                        {opt.icon}
+                      <div className="flex items-center gap-3">
+                        <div className={`p-2 rounded-xl border shrink-0 ${
+                          isSelected ? 'bg-white dark:bg-gray-800 border-orange-500/30 shadow-sm' : 'bg-white/60 dark:bg-white/10 border-white/40 dark:border-white/5'
+                        }`}>
+                          {opt.icon}
+                        </div>
+                        <h4 className="font-bold text-gray-900 dark:text-white text-sm">
+                          {opt.title}
+                        </h4>
                       </div>
 
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="font-bold text-gray-900 dark:text-white text-sm">
-                            {opt.title}
-                          </h4>
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${opt.badgeColor}`}>
-                            {opt.badge}
-                          </span>
-                        </div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                          {opt.subtitle}
-                        </p>
-                      </div>
+                      <span className={`px-2.5 py-0.5 rounded text-[10px] font-semibold border ${opt.badgeColor}`}>
+                        {opt.badge}
+                      </span>
                     </div>
                   );
                 })}
@@ -205,7 +186,7 @@ export default function NewSyncModal({ isOpen, onClose, onSyncComplete }: NewSyn
                 <div className="mt-3 p-3.5 rounded-2xl bg-white/40 dark:bg-white/5 border border-white/50 dark:border-white/10 backdrop-blur-sm space-y-2.5 animate-fadeIn">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                      Upload File (.csv, .xlsx, .json)
+                      Upload File
                     </span>
                     {selectedFile && (
                       <button 
@@ -244,14 +225,11 @@ export default function NewSyncModal({ isOpen, onClose, onSyncComplete }: NewSyn
                         </span>
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center justify-center space-y-0.5">
-                        <Upload className="w-5 h-5 text-gray-400 mb-0.5" />
-                        <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                          Click to browse or drop POS export file
-                        </p>
-                        <p className="text-[10px] text-gray-400">
-                          Supported: CSV, JSON, TSV
-                        </p>
+                      <div className="flex items-center justify-center gap-2 py-1">
+                        <Upload className="w-4 h-4 text-gray-400" />
+                        <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
+                          Select or drop file
+                        </span>
                       </div>
                     )}
                   </div>
