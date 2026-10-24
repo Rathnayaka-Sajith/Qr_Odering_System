@@ -12,6 +12,7 @@ import {
   Power
 } from 'lucide-react';
 import CustomSelect from '@/components/CustomSelect';
+import { getRestaurantData } from './[id]/RestaurantDetailsClient';
 
 type RestaurantData = {
   id: string;
@@ -79,8 +80,9 @@ export default function RestaurantsClient({ restaurants }: { restaurants: Restau
           localStorage.setItem(storageKey, JSON.stringify(parsed));
         } catch {}
       } else {
-        // Fallback store
-        localStorage.setItem(storageKey, JSON.stringify({ status: nextStatus }));
+        // Fallback store with full restaurant structure
+        const base = getRestaurantData(id);
+        localStorage.setItem(storageKey, JSON.stringify({ ...base, status: nextStatus }));
       }
     }
 
