@@ -63,9 +63,6 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
       {/* Top Header Section */}
       <div className="flex justify-between items-start mb-4">
         <div className="flex gap-3">
-          <div className="pt-1">
-            <input type="checkbox" className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-orange-500 focus:ring-orange-500 cursor-pointer accent-orange-500" />
-          </div>
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-[17px] font-bold text-slate-800 dark:text-white leading-tight">{table.name}</h3>
