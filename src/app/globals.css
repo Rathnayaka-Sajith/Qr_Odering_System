@@ -137,6 +137,183 @@ body {
   box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
 }
 
+/* ── Liquid Glass Buttons (#eec777 Warm Amber Glass System) ── */
+
+.liquid-glass-btn,
+.glass-btn-primary,
+.glass-btn-secondary,
+.glass-btn-outline-gold,
+.glass-btn-icon,
+.glass-btn-admin-primary {
+  position: relative;
+  border-radius: 9999px;
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  text-decoration: none;
+}
+
+/* 1. Primary Glass Button (Add to Cart, Checkout, Pay, Sign In, etc.) */
+.glass-btn-primary,
+.liquid-glass-btn,
+.glass-btn-admin-primary {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(238, 199, 119, 0.22);
+  box-shadow: 
+    inset 0 1px 0 0 rgba(245, 212, 142, 0.45),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.15);
+  color: #f3f4f6;
+}
+
+.glass-btn-primary:hover:not(:disabled):not(:active):not(.is-active):not([data-active="true"]),
+.liquid-glass-btn:hover:not(:disabled):not(:active):not(.is-active):not([data-active="true"]),
+.glass-btn-admin-primary:hover:not(:disabled):not(:active):not(.is-active) {
+  background: rgba(238, 199, 119, 0.1);
+  border-color: rgba(238, 199, 119, 0.45);
+  box-shadow: 
+    inset 0 1px 0 0 rgba(245, 212, 142, 0.65),
+    0 4px 12px rgba(0, 0, 0, 0.2);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+/* Primary Glass Button - Active / Clicked / Selected (Changes to existing #eec777 UI) */
+.glass-btn-primary:active:not(:disabled),
+.glass-btn-primary.is-active,
+.glass-btn-primary[data-active="true"],
+.liquid-glass-btn:active:not(:disabled),
+.liquid-glass-btn.is-active,
+.liquid-glass-btn[data-active="true"],
+.glass-btn-admin-primary:active:not(:disabled),
+.glass-btn-admin-primary.is-active {
+  background: linear-gradient(135deg, #eec777 0%, #d5b062 100%) !important;
+  color: #000000 !important;
+  text-shadow: none !important;
+  border-color: rgba(238, 199, 119, 0.85) !important;
+  box-shadow: 
+    inset 0 1px 1px rgba(255, 255, 255, 0.7),
+    0 2px 8px rgba(0, 0, 0, 0.25) !important;
+}
+
+.glass-btn-primary:active:not(:disabled),
+.liquid-glass-btn:active:not(:disabled),
+.glass-btn-admin-primary:active:not(:disabled) {
+  transform: scale(0.97) translateY(0) !important;
+}
+
+.glass-btn-primary:active *,
+.glass-btn-primary.is-active *,
+.glass-btn-primary[data-active="true"] *,
+.liquid-glass-btn:active *,
+.liquid-glass-btn.is-active *,
+.liquid-glass-btn[data-active="true"] *,
+.glass-btn-admin-primary:active *,
+.glass-btn-admin-primary.is-active * {
+  color: #000000 !important;
+  stroke: #000000 !important;
+}
+
+/* 2. Secondary Glass Button */
+.glass-btn-secondary {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.25);
+  color: #e5e7eb;
+}
+
+.glass-btn-secondary:hover:not(:disabled):not(:active):not(.is-active) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(238, 199, 119, 0.35);
+  box-shadow: 
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.4),
+    0 4px 12px rgba(0, 0, 0, 0.2);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.glass-btn-secondary:active:not(:disabled),
+.glass-btn-secondary.is-active {
+  background: rgba(238, 199, 119, 0.2) !important;
+  border-color: rgba(238, 199, 119, 0.5) !important;
+  box-shadow: 
+    inset 0 1px 1px rgba(255, 255, 255, 0.4),
+    0 2px 6px rgba(0, 0, 0, 0.2) !important;
+  color: #ffffff !important;
+  transform: scale(0.97) translateY(0) !important;
+}
+
+/* 3. Outline Glass Button ("View All", "Add Items", Promo button) */
+.glass-btn-outline-gold {
+  background: rgba(238, 199, 119, 0.06);
+  border: 1px solid rgba(238, 199, 119, 0.3);
+  box-shadow: inset 0 1px 0 0 rgba(245, 212, 142, 0.4);
+  color: #f3f4f6;
+}
+
+.glass-btn-outline-gold:hover:not(:disabled):not(:active):not(.is-active) {
+  background: rgba(238, 199, 119, 0.14);
+  border-color: rgba(238, 199, 119, 0.55);
+  box-shadow: 
+    inset 0 1px 0 0 rgba(245, 212, 142, 0.6),
+    0 4px 12px rgba(0, 0, 0, 0.2);
+  transform: translateY(-1px);
+  color: #ffffff;
+}
+
+.glass-btn-outline-gold:active:not(:disabled),
+.glass-btn-outline-gold.is-active {
+  background: linear-gradient(135deg, #eec777 0%, #d5b062 100%) !important;
+  color: #000000 !important;
+  text-shadow: none !important;
+  border-color: rgba(238, 199, 119, 0.85) !important;
+  box-shadow: 
+    inset 0 1px 1px rgba(255, 255, 255, 0.7),
+    0 2px 8px rgba(0, 0, 0, 0.25) !important;
+  transform: scale(0.97) translateY(0) !important;
+}
+
+.glass-btn-outline-gold:active *,
+.glass-btn-outline-gold.is-active * {
+  color: #000000 !important;
+  stroke: #000000 !important;
+}
+
+/* 4. Circular / Compact Glass Icon Button */
+.glass-btn-icon {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(238, 199, 119, 0.22);
+  box-shadow: inset 0 1px 0 0 rgba(245, 212, 142, 0.45);
+  color: #ffffff;
+}
+
+.glass-btn-icon:hover:not(:disabled):not(:active) {
+  background: rgba(238, 199, 119, 0.12);
+  border-color: rgba(238, 199, 119, 0.45);
+  box-shadow: 
+    inset 0 1px 0 0 rgba(245, 212, 142, 0.65),
+    0 4px 10px rgba(0, 0, 0, 0.2);
+  transform: translateY(-1px);
+  color: #ffffff;
+}
+
+.glass-btn-icon:active:not(:disabled) {
+  background: linear-gradient(135deg, #eec777 0%, #d5b062 100%) !important;
+  color: #000000 !important;
+  border-color: rgba(238, 199, 119, 0.85) !important;
+  box-shadow: 
+    inset 0 1px 1px rgba(255, 255, 255, 0.7),
+    0 2px 6px rgba(0, 0, 0, 0.25) !important;
+  transform: scale(0.93) !important;
+}
+
+.glass-btn-icon:active svg {
+  color: #000000 !important;
+  stroke: #000000 !important;
+}
+
 /* ── Animation Keyframes ── */
 
 @keyframes fadeIn {
@@ -184,6 +361,29 @@ body {
 }
 
 .animate-shimmer { animation: shimmer 3s infinite linear; }
+
+@keyframes glassShine {
+  0% {
+    transform: translateX(-160%) skewX(-20deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  50% {
+    transform: translateX(250%) skewX(-20deg);
+    opacity: 0.95;
+  }
+  51%, 100% {
+    transform: translateX(250%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.animate-glass-shine {
+  animation: glassShine 2.5s infinite ease-in-out;
+  animation-delay: 0.3s;
+}
 
 /* Fix for Chrome autofill yellow background */
 input:-webkit-autofill,

@@ -48,9 +48,9 @@ export default function CheckoutPage() {
   return (
     <div className="min-h-full bg-[#111111] pb-32 font-sans text-white flex flex-col relative">
       {/* Top Navigation */}
-      <div className="px-4 py-4 flex items-center bg-[#1e1e1e] border-b border-[#333]">
-        <Link href={`/${params.restaurantId}/cart`} className="p-3 -m-3 mr-3">
-          <ArrowLeft className="w-6 h-6 text-gray-300" />
+      <div className="px-4 py-4 flex items-center bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-white/10 sticky top-0 z-20">
+        <Link href={`/${params.restaurantId}/cart`} className="glass-btn-icon w-9 h-9 rounded-full flex items-center justify-center mr-3">
+          <ArrowLeft className="w-5 h-5 text-gray-300" />
         </Link>
         <span className="font-bold text-lg">Checkout</span>
       </div>
@@ -111,7 +111,11 @@ export default function CheckoutPage() {
               <button
                 key={percent}
                 onClick={() => setTipPercent(percent)}
-                className={`px-5 py-2 rounded-full text-sm font-medium touch-manipulation ${tipPercent === percent ? 'bg-[#eec777] text-black shadow-[0_0_15px_rgba(238,199,119,0.3)]' : 'bg-[#1e1e1e] text-gray-400 border border-[#333]'}`}
+                className={`px-5 py-2 rounded-full text-sm cursor-pointer touch-manipulation ${
+                  tipPercent === percent 
+                    ? 'glass-btn-primary is-active font-bold' 
+                    : 'glass-btn-primary font-medium'
+                }`}
               >
                 {percent}%
               </button>
@@ -143,10 +147,10 @@ export default function CheckoutPage() {
       </div>
 
       {/* Sticky Bottom Action */}
-      <div className="sticky bottom-0 left-0 right-0 bg-[#1e1e1e] border-t border-[#333] px-4 py-4 shadow-[0_-4px_15px_rgba(0,0,0,0.5)] z-40">
+      <div className="sticky bottom-0 left-0 right-0 bg-[#1e1e1e]/80 backdrop-blur-xl border-t border-white/10 px-4 py-4 shadow-[0_-8px_30px_rgba(0,0,0,0.5)] z-40">
         <button
           onClick={openPaymentModal}
-          className="w-full bg-[#eec777] hover:bg-[#d5b062] active:scale-95 text-black font-bold py-3.5 rounded-full flex items-center justify-center gap-2 transition-transform touch-manipulation"
+          className="glass-btn-primary w-full font-bold py-3.5 rounded-full flex items-center justify-center gap-2 touch-manipulation"
         >
           Pay Rs. {totalBill.toFixed(2)}
         </button>
@@ -160,7 +164,7 @@ export default function CheckoutPage() {
           onClick={closePaymentModal}
         >
           <div
-            className={`bg-[#111111] w-full sm:w-[450px] rounded-t-3xl sm:rounded-3xl border-t sm:border border-[#333] flex flex-col relative shadow-2xl p-6 ${isClosingModal
+            className={`bg-[#111111]/95 backdrop-blur-2xl w-full sm:w-[450px] rounded-t-3xl sm:rounded-3xl border-t sm:border border-white/10 flex flex-col relative shadow-2xl p-6 ${isClosingModal
               ? 'animate-out slide-out-to-bottom-full sm:slide-out-to-bottom-10 duration-[300ms] ease-in'
               : 'animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-10 duration-[600ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
               }`}
@@ -170,18 +174,18 @@ export default function CheckoutPage() {
               <h2 className="text-xl font-bold text-white">Select Payment Method</h2>
               <button
                 onClick={closePaymentModal}
-                className="w-8 h-8 rounded-full bg-[#222] flex items-center justify-center text-gray-400 active:scale-90 transition-transform touch-manipulation"
+                className="glass-btn-icon w-8 h-8 rounded-full flex items-center justify-center text-gray-300 touch-manipulation"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="flex flex-col gap-4">
               <button
                 onClick={() => handlePaymentSelection('table')}
-                className="flex items-center gap-4 bg-[#1e1e1e] border border-[#333] p-4 rounded-2xl active:bg-[#252525] active:border-[#eec777]/50 transition-colors touch-manipulation text-left"
+                className="glass-btn-secondary flex items-center gap-4 p-4 rounded-2xl touch-manipulation text-left w-full hover:border-[#eec777]/50"
               >
-                <div className="w-12 h-12 bg-[#2a2a2a] rounded-full flex items-center justify-center flex-shrink-0">
+                <div className="w-12 h-12 bg-white/[0.08] rounded-full flex items-center justify-center flex-shrink-0 border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]">
                   <Utensils className="w-6 h-6 text-[#eec777]" />
                 </div>
                 <div>
@@ -192,9 +196,9 @@ export default function CheckoutPage() {
 
               <button
                 onClick={() => handlePaymentSelection('card')}
-                className="flex items-center gap-4 bg-[#1e1e1e] border border-[#333] p-4 rounded-2xl active:bg-[#252525] active:border-[#eec777]/50 transition-colors touch-manipulation text-left"
+                className="glass-btn-secondary flex items-center gap-4 p-4 rounded-2xl touch-manipulation text-left w-full hover:border-[#eec777]/50"
               >
-                <div className="w-12 h-12 bg-[#2a2a2a] rounded-full flex items-center justify-center flex-shrink-0">
+                <div className="w-12 h-12 bg-white/[0.08] rounded-full flex items-center justify-center flex-shrink-0 border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]">
                   <CreditCard className="w-6 h-6 text-[#eec777]" />
                 </div>
                 <div>

@@ -285,7 +285,7 @@ export default function CardPaymentPage() {
           <div className="w-full max-w-sm flex flex-col gap-3">
             <Link 
               href={`/${params.restaurantId}/order/${stableOrderId}`}
-              className="w-full bg-[#eec777] hover:bg-[#d5b062] text-black font-bold py-3.5 rounded-full transition-colors touch-manipulation flex items-center justify-center"
+              className="glass-btn-primary w-full font-bold py-3.5 rounded-full touch-manipulation flex items-center justify-center"
             >
               Track Order Status
             </Link>
@@ -312,13 +312,13 @@ export default function CardPaymentPage() {
       />
 
       {/* Top Navigation */}
-      <div className="px-4 py-4 flex items-center bg-[#1e1e1e] border-b border-[#333] sticky top-0 z-10">
+      <div className="px-4 py-4 flex items-center bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-white/10 sticky top-0 z-10">
         <button 
           onClick={cancelPayment} 
-          className="p-3 -m-3 mr-3 active:scale-95 transition-transform"
+          className="glass-btn-icon w-9 h-9 rounded-full flex items-center justify-center mr-3"
           disabled={paymentState === 'processing'}
         >
-          <ArrowLeft className="w-6 h-6 text-gray-300" />
+          <ArrowLeft className="w-5 h-5 text-gray-300" />
         </button>
         <span className="font-bold text-lg">Secure Checkout</span>
       </div>
@@ -335,13 +335,13 @@ export default function CardPaymentPage() {
             <div className="flex gap-3 justify-center">
               <button 
                 onClick={retryPayment}
-                className="bg-[#1e1e1e] border border-[#333] hover:bg-[#252525] text-white px-6 py-2.5 rounded-full text-sm font-medium transition-colors"
+                className="glass-btn-secondary px-6 py-2.5 rounded-full text-sm font-medium"
               >
                 Retry Payment
               </button>
               <Link 
                 href={`/${params.restaurantId}/checkout`}
-                className="bg-[#eec777] text-black px-6 py-2.5 rounded-full text-sm font-bold transition-colors"
+                className="glass-btn-primary px-6 py-2.5 rounded-full text-sm font-bold"
               >
                 Other Methods
               </Link>
@@ -357,13 +357,13 @@ export default function CardPaymentPage() {
             <div className="flex flex-col gap-3">
               <button 
                 onClick={retryPayment}
-                className="w-full bg-[#eec777] hover:bg-[#d5b062] text-black font-bold py-3.5 rounded-full transition-colors"
+                className="glass-btn-primary w-full font-bold py-3.5 rounded-full"
               >
                 Try Again
               </button>
               <Link 
                 href={`/${params.restaurantId}/checkout`}
-                className="w-full bg-transparent border border-[#333] hover:bg-[#1a1a1a] text-white font-medium py-3.5 rounded-full transition-colors"
+                className="glass-btn-secondary w-full font-medium py-3.5 rounded-full block text-center"
               >
                 Change Payment Method
               </Link>
@@ -514,11 +514,11 @@ export default function CardPaymentPage() {
 
       {/* Sticky Bottom Action */}
       {(paymentState === 'idle' || paymentState === 'processing') && (
-        <div className="fixed bottom-0 left-0 right-0 bg-[#1e1e1e] border-t border-[#333] px-4 py-4 shadow-[0_-4px_15px_rgba(0,0,0,0.5)] z-40">
+        <div className="fixed bottom-0 left-0 right-0 bg-[#1e1e1e]/80 backdrop-blur-xl border-t border-white/10 px-4 py-4 shadow-[0_-8px_30px_rgba(0,0,0,0.5)] z-40">
           <button 
             onClick={handlePayHereCheckout}
             disabled={paymentState === 'processing'}
-            className="w-full max-w-lg mx-auto bg-[#eec777] hover:bg-[#d5b062] active:scale-95 disabled:opacity-70 disabled:active:scale-100 text-black font-bold py-3.5 rounded-full flex items-center justify-center gap-2 transition-all touch-manipulation"
+            className="glass-btn-primary w-full max-w-lg mx-auto font-bold py-3.5 rounded-full flex items-center justify-center gap-2 touch-manipulation disabled:opacity-70 disabled:active:scale-100"
           >
             {paymentState === 'processing' ? (
               <>

@@ -171,7 +171,7 @@ export default function OrderTrackingPage() {
           <p className="text-red-400 mt-2 mb-6">{error}</p>
           <button
             onClick={() => window.location.reload()}
-            className="bg-[#eec777] hover:bg-[#d5b062] text-black px-6 py-2.5 rounded-full font-bold transition-colors"
+            className="glass-btn-primary px-6 py-2.5 rounded-full font-bold"
           >
             Retry
           </button>
@@ -184,14 +184,14 @@ export default function OrderTrackingPage() {
     <MobileWrapper>
       <div className="flex-1 overflow-y-auto scrollbar-hide relative pb-12 flex flex-col">
         {/* Top Navigation */}
-        <div className="px-4 py-4 flex items-center justify-between bg-[#111111]/80 backdrop-blur-md border-b border-[#333]/50 sticky top-0 z-20">
+        <div className="px-4 py-4 flex items-center justify-between bg-[#111111]/80 backdrop-blur-xl border-b border-white/10 sticky top-0 z-20">
         <div className="flex items-center">
-          <Link href={`/${params.restaurantId}/menu`} className="p-3 -m-3 mr-3 active:scale-95 transition-transform">
-            <ArrowLeft className="w-6 h-6 text-gray-300" />
+          <Link href={`/${params.restaurantId}/menu`} className="glass-btn-icon w-9 h-9 rounded-full flex items-center justify-center mr-3">
+            <ArrowLeft className="w-5 h-5 text-gray-300" />
           </Link>
           <span className="font-bold text-lg">Order Status</span>
         </div>
-        <div className="bg-[#eec777]/20 text-[#eec777] px-3 py-1 rounded-full text-sm font-medium">
+        <div className="glass-btn-outline-gold px-3.5 py-1 rounded-full text-xs font-semibold cursor-default">
           #{params.orderId}
         </div>
       </div>
