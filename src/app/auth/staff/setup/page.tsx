@@ -187,7 +187,7 @@ export default function StaffAccountSetupPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full flex justify-center items-center bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl py-3 px-4 shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100 mt-2"
+            className="glass-btn-admin-primary w-full flex justify-center items-center py-3.5 px-4 font-semibold rounded-full mt-2 disabled:opacity-70 disabled:cursor-not-allowed"
           >
             {isLoading ? (
               <>

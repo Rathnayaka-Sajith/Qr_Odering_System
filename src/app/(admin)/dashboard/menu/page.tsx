@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { mockMenuItems, mockCategories, AdminMenuItem } from '@/lib/admin-mock-data';
 import MenuTable from '@/components/admin/MenuTable';
 import MenuItemFormModal from '@/components/admin/MenuItemFormModal';
+import { useNav } from '@/context/NavContext';
 
 export default function MenuManagementPage() {
   const [items, setItems] = useState<AdminMenuItem[]>(mockMenuItems);
@@ -12,6 +13,16 @@ export default function MenuManagementPage() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<AdminMenuItem | null>(null);
+  const { collapseNav, restoreNav } = useNav();
+
+  useEffect(() => {
+    if (isModalOpen) {
+      collapseNav();
+      return () => {
+        restoreNav();
+      };
+    }
+  }, [isModalOpen, collapseNav, restoreNav]);
 
   // Filter items based on search and category
   const filteredItems = items.filter((item) => {

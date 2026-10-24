@@ -48,8 +48,8 @@ export default function RegisterPage() {
       <div className="w-full min-h-screen sm:min-h-0 sm:h-[850px] sm:w-[400px] sm:rounded-[40px] shadow-2xl bg-[#111111] border-0 sm:border border-[#222] relative flex flex-col">
         {/* Header */}
         <div className="px-6 py-6 flex items-center border-b border-[#222]">
-          <Link href="/auth/signin" className="p-3 -m-3 mr-4">
-            <ArrowLeft className="w-6 h-6 text-gray-300" />
+          <Link href="/auth/signin" className="glass-btn-icon w-10 h-10 rounded-full flex items-center justify-center mr-4">
+            <ArrowLeft className="w-5 h-5 text-current" />
           </Link>
           <span className="font-bold text-xl">Create Account</span>
         </div>
@@ -131,9 +131,9 @@ export default function RegisterPage() {
             <button 
               type="submit" 
               disabled={isLoading || success}
-              className="w-full bg-[#eec777] hover:bg-[#d5b062] active:scale-95 text-black font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all mt-8 disabled:opacity-70"
+              className="glass-btn-primary w-full font-bold py-3.5 rounded-full flex items-center justify-center gap-2 transition-all mt-8 disabled:opacity-70 disabled:cursor-not-allowed"
             >
-              {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><UserPlus className="w-5 h-5" /> Register</>}
+              {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><UserPlus className="w-5 h-5 text-current" /> Register</>}
             </button>
           </form>
 

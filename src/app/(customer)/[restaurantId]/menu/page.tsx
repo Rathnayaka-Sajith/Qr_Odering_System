@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { UserPlus, Globe, Search, ShoppingBag, Grid2X2, X, Sparkles } from "lucide-react";
 import { useCart } from "../../CartContext";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MenuItem, ALL_ITEMS, CATEGORIES } from "@/lib/data";
 import { MenuItemCard } from "@/components/MenuItemCard";
 import { CategoryFilter } from "@/components/CategoryFilter";
@@ -20,6 +21,45 @@ export default function MenuPage() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [selectedMeal, setSelectedMeal] = useState<MenuItem | null>(null);
   
+  // Dynamic greeting based on Sri Lanka Standard Time (Asia/Colombo)
+  const [greeting, setGreeting] = useState("Good Evening");
+
+  useEffect(() => {
+    const updateGreeting = () => {
+      try {
+        const formatter = new Intl.DateTimeFormat("en-US", {
+          timeZone: "Asia/Colombo",
+          hour: "numeric",
+          hourCycle: "h23",
+        });
+        const hour = parseInt(formatter.format(new Date()), 10);
+        if (hour >= 5 && hour < 12) {
+          setGreeting("Good Morning");
+        } else if (hour >= 12 && hour < 17) {
+          setGreeting("Good Afternoon");
+        } else {
+          setGreeting("Good Evening");
+        }
+      } catch {
+        const now = new Date();
+        const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+        const slDate = new Date(utc + 5.5 * 3600000);
+        const hour = slDate.getHours();
+        if (hour >= 5 && hour < 12) {
+          setGreeting("Good Morning");
+        } else if (hour >= 12 && hour < 17) {
+          setGreeting("Good Afternoon");
+        } else {
+          setGreeting("Good Evening");
+        }
+      }
+    };
+
+    updateGreeting();
+    const interval = setInterval(updateGreeting, 60000);
+    return () => clearInterval(interval);
+  }, []);
+
   // Search state
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -33,6 +73,7 @@ export default function MenuPage() {
   // Product Modal state
   const [selectedPortionIdx, setSelectedPortionIdx] = useState(0);
   const [modalQuantity, setModalQuantity] = useState(1);
+  const [productModalOrigin, setProductModalOrigin] = useState<{ x: number; y: number } | null>(null);
 
   const filteredItems = ALL_ITEMS.filter(item => {
     const matchesCategory = activeCategory === "All" || item.category === activeCategory;
@@ -41,7 +82,15 @@ export default function MenuPage() {
     return matchesCategory && matchesSearch;
   });
 
-  const openModal = (meal: MenuItem) => {
+  const openModal = (meal: MenuItem, e?: React.MouseEvent) => {
+    if (e) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX || (rect.left + rect.width / 2);
+      const y = e.clientY || (rect.top + rect.height / 2);
+      setProductModalOrigin({ x, y });
+    } else {
+      setProductModalOrigin(null);
+    }
     setSelectedMeal(meal);
     setSelectedPortionIdx(0);
     setModalQuantity(1);
@@ -49,6 +98,7 @@ export default function MenuPage() {
 
   const closeModal = () => {
     setSelectedMeal(null);
+    setProductModalOrigin(null);
   };
 
   const handleAddToCart = (portionIdx: number, quantity: number) => {
@@ -72,19 +122,26 @@ export default function MenuPage() {
       {/* Top Navigation */}
       <div className="px-4 pt-6 pb-2 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-[#eec777] rounded-full flex items-center justify-center shadow-lg shadow-[#eec777]/20">
-            <span className="text-xl">🍕</span>
+          <div className="w-10 h-10 bg-white rounded-full overflow-hidden border border-[#eec777]/50 shadow-[0_0_12px_rgba(238,199,119,0.25)] flex items-center justify-center flex-shrink-0 relative">
+            <Image 
+              src="/restaurant-logo.png" 
+              alt="Restaurant Logo" 
+              width={40} 
+              height={40} 
+              className="w-full h-full object-cover scale-110"
+              priority
+            />
           </div>
           <div>
-            <p className="text-gray-400 text-xs font-medium">Good Evening</p>
+            <p className="text-gray-400 text-xs font-medium">{greeting}</p>
             <span className="font-bold text-sm tracking-wide">Colombo Bistro</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/auth/signin" className="p-2 -m-2 active:scale-95 transition-transform">
-            <UserPlus className="w-6 h-6 text-gray-400 hover:text-white transition-colors" />
+          <Link href="/auth/signin" className="glass-btn-icon w-9 h-9 rounded-full flex items-center justify-center">
+            <UserPlus className="w-4 h-4 text-gray-300" />
           </Link>
-          <div className="flex items-center gap-1 bg-[#1e1e1e] px-4 py-2 ml-2 rounded-full border border-[#333] text-sm font-medium cursor-pointer active:scale-95 transition-transform">
+          <div className="glass-btn-secondary flex items-center gap-1.5 px-3.5 py-1.5 ml-2 rounded-full text-sm font-medium cursor-pointer">
             <Globe className="w-4 h-4 text-gray-400" />
             <span>EN</span>
           </div>
@@ -95,16 +152,16 @@ export default function MenuPage() {
       <div className="px-4 py-4">
         {!isSearchActive ? (
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 bg-[#1e1e1e] px-4 py-2.5 rounded-full border border-[#333] shadow-inner">
+            <div className="glass-btn-secondary flex items-center gap-2 px-4 py-2 rounded-full cursor-default">
               <Grid2X2 className="w-4 h-4 text-[#eec777]" />
               <span className="font-semibold text-sm text-gray-300">Table 12</span>
             </div>
             <div className="flex items-center gap-3">
-              <button onClick={() => setIsSearchActive(true)} className="w-11 h-11 rounded-full border border-[#333] bg-[#1e1e1e] flex items-center justify-center active:scale-95 transition-transform shadow-md">
-                <Search className="w-5 h-5 text-gray-400" />
+              <button onClick={() => setIsSearchActive(true)} className="glass-btn-icon w-11 h-11 rounded-full flex items-center justify-center">
+                <Search className="w-5 h-5 text-gray-300" />
               </button>
-              <Link href="/le-bistro/cart" className="w-11 h-11 rounded-full bg-[#eec777] flex items-center justify-center relative active:scale-95 transition-transform shadow-lg shadow-[#eec777]/20">
-                <ShoppingBag className="w-5 h-5 text-black" />
+              <Link href="/le-bistro/cart" className="glass-btn-primary w-11 h-11 rounded-full flex items-center justify-center relative">
+                <ShoppingBag className="w-5 h-5 text-current transition-colors" />
                 {cartItemCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full border-2 border-[#111111] flex items-center justify-center animate-in zoom-in duration-300">
                     {cartItemCount}
@@ -115,7 +172,7 @@ export default function MenuPage() {
           </div>
         ) : (
           <div className="flex items-center gap-3 w-full animate-in fade-in slide-in-from-right-4 duration-200">
-            <div className="flex-grow flex items-center bg-[#1e1e1e] rounded-full border border-[#eec777] px-4 py-2.5 shadow-[0_0_10px_rgba(238,199,119,0.1)]">
+            <div className="flex-grow flex items-center bg-white/[0.06] backdrop-blur-md rounded-full border border-[#eec777]/60 px-4 py-2.5 shadow-[0_0_15px_rgba(238,199,119,0.15)]">
               <Search className="w-5 h-5 text-[#eec777] mr-2" />
               <input 
                 type="text"
@@ -123,17 +180,17 @@ export default function MenuPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search meals..."
-                className="bg-transparent border-none outline-none text-base text-white w-full placeholder-gray-500"
+                className="bg-transparent border-none outline-none text-base text-white w-full placeholder-gray-400"
               />
               {searchQuery && (
-                <button onClick={() => setSearchQuery("")} className="p-1 -m-1">
-                  <X className="w-4 h-4 text-gray-400" />
+                <button onClick={() => setSearchQuery("")} className="glass-btn-icon w-6 h-6 rounded-full flex items-center justify-center">
+                  <X className="w-3.5 h-3.5 text-gray-300" />
                 </button>
               )}
             </div>
             <button 
               onClick={() => { setIsSearchActive(false); setSearchQuery(""); }} 
-              className="text-sm font-medium text-gray-400 p-2 -m-2 active:text-white transition-colors"
+              className="glass-btn-secondary text-sm font-medium px-3.5 py-2 rounded-full"
             >
               Cancel
             </button>
@@ -156,7 +213,7 @@ export default function MenuPage() {
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-lg font-bold tracking-tight">{activeCategory === "All" ? "Full Menu" : activeCategory}</h3>
           {activeCategory !== "All" && (
-            <button onClick={() => setActiveCategory("All")} className="text-sm text-[#eec777] font-semibold p-2 -mr-2 active:scale-95 transition-transform">View All</button>
+            <button onClick={() => setActiveCategory("All")} className="glass-btn-outline-gold text-xs font-semibold px-3 py-1 rounded-full">View All</button>
           )}
         </div>
 
@@ -175,7 +232,7 @@ export default function MenuPage() {
                 setSearchQuery("");
                 setActiveCategory("All");
               }} 
-              className="mt-6 text-[#eec777] font-medium border border-[#eec777] px-6 py-2 rounded-full"
+              className="glass-btn-outline-gold mt-6 font-medium px-6 py-2 rounded-full"
             >
               Clear Search
             </button>
@@ -186,7 +243,7 @@ export default function MenuPage() {
               <MenuItemCard 
                 key={item.id} 
                 item={item} 
-                onClick={() => openModal(item)} 
+                onClick={(e) => openModal(item, e)} 
               />
             ))}
           </div>
@@ -221,6 +278,7 @@ export default function MenuPage() {
       {selectedMeal && (
         <ProductModal 
           meal={selectedMeal}
+          originPos={productModalOrigin}
           onClose={closeModal}
           onAddToCart={handleAddToCart}
           selectedPortionIdx={selectedPortionIdx}

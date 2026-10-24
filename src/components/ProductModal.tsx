@@ -11,6 +11,7 @@ interface ProductModalProps {
   setSelectedPortionIdx: (idx: number) => void;
   quantity: number;
   setQuantity: (qty: number) => void;
+  originPos?: { x: number; y: number } | null;
 }
 
 export function ProductModal({ 
@@ -20,53 +21,81 @@ export function ProductModal({
   selectedPortionIdx,
   setSelectedPortionIdx,
   quantity,
-  setQuantity
+  setQuantity,
+  originPos,
 }: ProductModalProps) {
   const [isClosing, setIsClosing] = useState(false);
+  const [visible, setVisible] = useState(false);
 
-  // Lock body scroll when modal is open
+  // Lock body scroll and trigger smooth entrance animation from clicking point
   useEffect(() => {
     document.body.style.overflow = "hidden";
+    const raf = requestAnimationFrame(() => {
+      setVisible(true);
+    });
     return () => {
+      cancelAnimationFrame(raf);
       document.body.style.overflow = "unset";
     };
   }, []);
 
   const handleClose = () => {
+    if (isClosing) return;
     setIsClosing(true);
+    setVisible(false);
     setTimeout(() => {
       onClose();
-    }, 300); // match animation duration
+    }, 280);
   };
 
   const handleAddToCart = () => {
+    if (isClosing) return;
     setIsClosing(true);
+    setVisible(false);
     setTimeout(() => {
       onAddToCart(selectedPortionIdx, quantity);
-    }, 300);
+    }, 280);
   };
 
+  const transformOrigin = originPos
+    ? `${originPos.x}px ${originPos.y}px`
+    : "center center";
+
   return (
-    <div 
-      className={`fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex justify-center items-end sm:items-center ${
-        isClosing ? 'animate-out fade-out duration-[300ms]' : 'animate-in fade-in duration-[700ms]'
-      }`} 
-      onClick={handleClose}
-    >
+    <>
+      {/* Backdrop */}
       <div 
-        className={`bg-[#111111] w-full sm:w-[450px] max-h-[85vh] sm:max-h-[90vh] sm:rounded-3xl rounded-t-3xl border-t sm:border border-[#333] flex flex-col relative shadow-2xl ${
-          isClosing 
-            ? 'animate-out slide-out-to-bottom-full sm:slide-out-to-bottom-10 duration-[300ms] ease-in' 
-            : 'animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-10 duration-[700ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
-        }`}
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-md"
+        style={{
+          opacity: visible && !isClosing ? 1 : 0,
+          transition: "opacity 320ms cubic-bezier(0.16, 1, 0.3, 1)",
+          pointerEvents: visible && !isClosing ? "auto" : "none",
+        }}
+        onClick={handleClose}
+      />
+
+      {/* Origin-anchored Expansion Container */}
+      <div 
+        className="fixed inset-0 z-[101] flex justify-center items-end sm:items-center pointer-events-none p-0 sm:p-4"
+        style={{
+          transformOrigin,
+          transform: visible && !isClosing ? "scale(1)" : "scale(0.25)",
+          opacity: visible && !isClosing ? 1 : 0,
+          transition: isClosing
+            ? "transform 260ms cubic-bezier(0.4, 0, 1, 1), opacity 220ms ease"
+            : "transform 380ms cubic-bezier(0.16, 1, 0.3, 1), opacity 280ms cubic-bezier(0.16, 1, 0.3, 1)",
+        }}
       >
+        <div 
+          className="bg-[#111111] w-full sm:w-[450px] max-h-[85vh] sm:max-h-[90vh] sm:rounded-3xl rounded-t-3xl border-t sm:border border-white/10 flex flex-col relative shadow-[0_25px_60px_rgba(0,0,0,0.85)] pointer-events-auto overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+        >
         
         <button 
           onClick={handleClose}
-          className="absolute top-4 right-4 w-10 h-10 bg-black/60 backdrop-blur-md rounded-full flex items-center justify-center text-white z-10 active:scale-90 transition-transform"
+          className="glass-btn-icon absolute top-4 right-4 w-10 h-10 rounded-full flex items-center justify-center z-10"
         >
-          <X className="w-6 h-6" />
+          <X className="w-5 h-5" />
         </button>
 
         {/* Image Header */}
@@ -77,6 +106,7 @@ export function ProductModal({
             fill
             sizes="(max-width: 450px) 100vw, 450px"
             className="object-cover rounded-t-3xl" 
+            unoptimized
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-transparent to-transparent"></div>
         </div>
@@ -90,7 +120,7 @@ export function ProductModal({
         </div>
 
         {/* Sticky Footer Area (Portions + Add to Cart) */}
-        <div className="p-5 border-t border-[#333] bg-[#111111] pb-safe-bottom flex flex-col gap-4">
+        <div className="p-5 border-t border-white/10 bg-[#111111]/90 backdrop-blur-xl pb-safe-bottom flex flex-col gap-4">
           
           {/* Sticky Portions */}
           <div>
@@ -101,8 +131,8 @@ export function ProductModal({
                   key={idx}
                   className={`flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition-all duration-200 touch-manipulation ${
                     selectedPortionIdx === idx 
-                      ? 'border-[#eec777] bg-[#eec777]/10' 
-                      : 'border-[#333] bg-[#1a1a1a] active:bg-[#252525]'
+                      ? 'border-[#eec777]/80 bg-[#eec777]/10 backdrop-blur-md shadow-[inset_0_1px_0_rgba(238,199,119,0.3)]' 
+                      : 'border-white/10 bg-white/[0.04] backdrop-blur-md hover:bg-white/[0.08] active:bg-white/[0.12]'
                   }`}
                   onClick={() => setSelectedPortionIdx(idx)}
                 >
@@ -120,17 +150,17 @@ export function ProductModal({
 
           <div className="flex items-center gap-3 pt-2">
             {/* Quantity Selector */}
-            <div className="flex items-center justify-between bg-[#1e1e1e] border border-[#333] rounded-full px-1.5 py-1.5 w-[110px] flex-shrink-0">
+            <div className="flex items-center justify-between bg-white/[0.06] backdrop-blur-md border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] rounded-full px-1.5 py-1.5 w-[110px] flex-shrink-0">
               <button 
                 onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                className="w-9 h-9 flex items-center justify-center text-gray-400 active:scale-90 active:bg-[#333] rounded-full transition-all touch-manipulation"
+                className="glass-btn-icon w-8 h-8 flex items-center justify-center rounded-full touch-manipulation"
               >
                 <Minus className="w-4 h-4" />
               </button>
               <span className="font-bold text-white text-[15px]">{quantity}</span>
               <button 
                 onClick={() => setQuantity(quantity + 1)}
-                className="w-9 h-9 flex items-center justify-center text-gray-400 active:scale-90 active:bg-[#333] rounded-full transition-all touch-manipulation"
+                className="glass-btn-icon w-8 h-8 flex items-center justify-center rounded-full touch-manipulation"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -139,7 +169,7 @@ export function ProductModal({
             {/* Add to Cart Button */}
             <button 
               onClick={handleAddToCart}
-              className="flex-grow bg-[#eec777] active:scale-95 text-black font-bold py-3.5 rounded-full flex items-center justify-between px-5 transition-transform shadow-lg shadow-[#eec777]/20 touch-manipulation"
+              className="glass-btn-primary flex-grow font-bold py-3.5 rounded-full flex items-center justify-between px-5 touch-manipulation"
             >
               <span className="text-[14px]">Add to Cart</span>
               <span className="text-[14px]">Rs. {(meal.portions[selectedPortionIdx].price * quantity).toFixed(2)}</span>
@@ -148,5 +178,6 @@ export function ProductModal({
         </div>
       </div>
     </div>
-  );
+  </>
+);
 }

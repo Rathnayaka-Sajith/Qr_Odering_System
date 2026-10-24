@@ -3,7 +3,7 @@ import { MenuItem } from "@/lib/data";
 
 interface MenuItemCardProps {
   item: MenuItem;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
 
 export function MenuItemCard({ item, onClick }: MenuItemCardProps) {
@@ -23,18 +23,14 @@ export function MenuItemCard({ item, onClick }: MenuItemCardProps) {
           className="object-cover opacity-90"
           unoptimized
         />
-        
-        {/* Price Badge on Image */}
-        <div className="absolute top-2 right-2 bg-black/80 backdrop-blur-md px-2.5 py-1 rounded-lg border border-[#333] z-10">
-          <span className="font-bold text-[#eec777] text-xs">
-            Rs. {item.portions[0].price.toFixed(0)}
-          </span>
-        </div>
       </div>
       
-      {/* Product Info */}
-      <div className="p-3">
-        <h4 className="font-bold text-sm leading-tight text-gray-100 line-clamp-2">{item.title}</h4>
+      {/* Product Info - Two lines: Name and Price */}
+      <div className="p-3 flex flex-col">
+        <h4 className="font-bold text-sm leading-tight text-gray-100 truncate">{item.title}</h4>
+        <span className="text-[#eec777] font-bold text-sm mt-1">
+          Rs. {item.portions[0].price.toFixed(0)}
+        </span>
       </div>
     </div>
   );
