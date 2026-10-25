@@ -1,8 +1,8 @@
 import React from 'react';
-// import { prisma } from '@/lib/prisma';
 import RestaurantsClient from './RestaurantsClient';
 
 export default async function RestaurantsPage() {
+  // Hardcoded dummy data for pure frontend operation
   const formattedRestaurants = [
     {
       id: 'mock-1',
