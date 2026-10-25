@@ -199,7 +199,7 @@ export const mockDashboardStats: DashboardStat[] = [
   { label: 'Total Tables', value: '12', change: '0%', changeType: 'neutral', icon: 'table' },
   { label: 'Active Orders', value: '8', change: '+2', changeType: 'positive', icon: 'clipboard-list' },
   { label: 'Menu Items', value: '45', change: '+5', changeType: 'positive', icon: 'utensils' },
-  { label: "Today's Revenue", value: 'Rs. 24,500', change: '+12%', changeType: 'positive', icon: 'dollar-sign' }
+  { label: "Today's Revenue", value: 'Rs. 24,500', change: '+12%', changeType: 'positive', icon: 'banknote' }
 ];
 
 export const dbFields = [
