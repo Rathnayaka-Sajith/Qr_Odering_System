@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { 
   UtensilsCrossed, 
-  PlusCircle,
+  Activity, 
   Settings, 
   Bell, 
   LogOut, 
@@ -20,8 +20,7 @@ import {
   Check,
   Menu,
   Sun,
-  Moon,
-  Activity
+  Moon
 } from 'lucide-react';
 
 export default function SuperAdminLayout({

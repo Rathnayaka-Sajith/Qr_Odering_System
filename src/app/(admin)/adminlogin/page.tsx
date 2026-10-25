@@ -142,7 +142,7 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="glass-btn-admin-primary w-full flex justify-center items-center py-3.5 px-4 font-semibold rounded-full mt-2 disabled:opacity-70 disabled:cursor-not-allowed"
+            className="w-full flex justify-center items-center bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl py-3 px-4 shadow-lg shadow-orange-600/30 hover:shadow-orange-600/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:text-gray-100 mt-2"
           >
             {loading ? (
               <>
