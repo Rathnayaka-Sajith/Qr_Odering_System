@@ -23,6 +23,20 @@ export default function DashboardPage() {
   const statIcons = [Grid3X3, ShoppingCart, UtensilsCrossed, Banknote];
   const todayRevenue = mockDashboardStats.find(s => s.label === "Today's Revenue")?.value || 'Rs. 24,500';
 
+  const [greeting, setGreeting] = useState(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  });
+
+  useEffect(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) setGreeting('Good morning');
+    else if (hour < 18) setGreeting('Good afternoon');
+    else setGreeting('Good evening');
+  }, []);
+
   const [showTablesPopup, setShowTablesPopup] = useState(false);
   const [showOrdersPopup, setShowOrdersPopup] = useState(false);
   const [showRevenuePopup, setShowRevenuePopup] = useState(false);
@@ -76,12 +90,9 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8 animate-fadeIn">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
-          Good evening, Admin
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight" suppressHydrationWarning>
+          {greeting}, Admin
         </h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Here's what's happening with your restaurant today.
-        </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
