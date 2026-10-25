@@ -151,8 +151,7 @@ body {
 .glass-btn-primary,
 .glass-btn-secondary,
 .glass-btn-outline-gold,
-.glass-btn-icon,
-.glass-btn-admin-primary {
+.glass-btn-icon {
   position: relative;
   border-radius: 9999px;
   backdrop-filter: blur(20px) saturate(180%);
@@ -166,8 +165,7 @@ body {
 
 /* 1. Primary Glass Button (Add to Cart, Checkout, Pay, Sign In, etc.) */
 .glass-btn-primary,
-.liquid-glass-btn,
-.glass-btn-admin-primary {
+.liquid-glass-btn {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(238, 199, 119, 0.22);
   box-shadow: 
@@ -177,8 +175,7 @@ body {
 }
 
 .glass-btn-primary:hover:not(:disabled):not(:active):not(.is-active):not([data-active="true"]),
-.liquid-glass-btn:hover:not(:disabled):not(:active):not(.is-active):not([data-active="true"]),
-.glass-btn-admin-primary:hover:not(:disabled):not(:active):not(.is-active) {
+.liquid-glass-btn:hover:not(:disabled):not(:active):not(.is-active):not([data-active="true"]) {
   background: rgba(238, 199, 119, 0.1);
   border-color: rgba(238, 199, 119, 0.45);
   box-shadow: 
@@ -194,9 +191,7 @@ body {
 .glass-btn-primary[data-active="true"],
 .liquid-glass-btn:active:not(:disabled),
 .liquid-glass-btn.is-active,
-.liquid-glass-btn[data-active="true"],
-.glass-btn-admin-primary:active:not(:disabled),
-.glass-btn-admin-primary.is-active {
+.liquid-glass-btn[data-active="true"] {
   background: linear-gradient(135deg, #eec777 0%, #d5b062 100%) !important;
   color: #000000 !important;
   text-shadow: none !important;
@@ -207,8 +202,7 @@ body {
 }
 
 .glass-btn-primary:active:not(:disabled),
-.liquid-glass-btn:active:not(:disabled),
-.glass-btn-admin-primary:active:not(:disabled) {
+.liquid-glass-btn:active:not(:disabled) {
   transform: scale(0.97) translateY(0) !important;
 }
 
@@ -217,9 +211,7 @@ body {
 .glass-btn-primary[data-active="true"] *,
 .liquid-glass-btn:active *,
 .liquid-glass-btn.is-active *,
-.liquid-glass-btn[data-active="true"] *,
-.glass-btn-admin-primary:active *,
-.glass-btn-admin-primary.is-active * {
+.liquid-glass-btn[data-active="true"] * {
   color: #000000 !important;
   stroke: #000000 !important;
 }
