@@ -10,7 +10,7 @@ import {
   Grid3X3, 
   ShoppingCart, 
   UtensilsCrossed, 
-  DollarSign, 
+  Banknote, 
   ArrowUpRight, 
   ArrowDownRight,
   Upload,
@@ -20,7 +20,22 @@ import {
 export default function DashboardPage() {
   const router = useRouter();
   const { collapseNav, restoreNav } = useNav();
-  const statIcons = [Grid3X3, ShoppingCart, UtensilsCrossed, DollarSign];
+  const statIcons = [Grid3X3, ShoppingCart, UtensilsCrossed, Banknote];
+  const todayRevenue = mockDashboardStats.find(s => s.label === "Today's Revenue")?.value || 'Rs. 24,500';
+
+  const [greeting, setGreeting] = useState(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  });
+
+  useEffect(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) setGreeting('Good morning');
+    else if (hour < 18) setGreeting('Good afternoon');
+    else setGreeting('Good evening');
+  }, []);
 
   const [showTablesPopup, setShowTablesPopup] = useState(false);
   const [showOrdersPopup, setShowOrdersPopup] = useState(false);
@@ -52,12 +67,18 @@ export default function DashboardPage() {
     { id: 'ORD-1032', table: 'Patio 2', status: 'Preparing', time: '15 min ago' },
   ];
 
-  const revenueData = Array.from({ length: 15 }).map((_, i) => ({
-    id: `TXN-${9000 + i}`,
-    amount: (Math.random() * 50 + 15).toFixed(2),
-    method: Math.random() > 0.4 ? 'Card' : 'Cash',
-    time: `${Math.floor(Math.random() * 12 + 1)}:${Math.floor(Math.random() * 50 + 10)} PM`
-  }));
+  // Fixed realistic transactions in rupees summing to Rs. 24,500
+  const revenueData = [
+    { id: 'TXN-9014', amount: '3,850.00', method: 'Cash', time: '11:39 PM' },
+    { id: 'TXN-9013', amount: '1,450.00', method: 'Cash', time: '10:38 PM' },
+    { id: 'TXN-9012', amount: '2,650.00', method: 'Card', time: '9:45 PM' },
+    { id: 'TXN-9011', amount: '4,200.00', method: 'Cash', time: '8:15 PM' },
+    { id: 'TXN-9010', amount: '1,900.00', method: 'Card', time: '7:30 PM' },
+    { id: 'TXN-9009', amount: '2,150.00', method: 'Card', time: '6:50 PM' },
+    { id: 'TXN-9008', amount: '1,100.00', method: 'Cash', time: '5:15 PM' },
+    { id: 'TXN-9007', amount: '3,200.00', method: 'Card', time: '4:20 PM' },
+    { id: 'TXN-9006', amount: '4,000.00', method: 'Cash', time: '2:10 PM' },
+  ];
 
   const handleStatClick = (index: number) => {
     if (index === 0) setShowTablesPopup(true);
@@ -69,12 +90,9 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8 animate-fadeIn">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
-          Good evening, Admin
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight" suppressHydrationWarning>
+          {greeting}, Admin
         </h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Here's what's happening with your restaurant today.
-        </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -267,7 +285,7 @@ export default function DashboardPage() {
           <div className="glass-modal rounded-3xl w-full max-w-md border border-white/20 dark:border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-scaleIn">
             <div className="px-6 py-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center bg-white/30 dark:bg-white/5">
               <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <DollarSign className="w-5 h-5 text-orange-500" />
+                <Banknote className="w-5 h-5 text-orange-500" />
                 Today's Revenue
               </h3>
               <button 
@@ -279,7 +297,7 @@ export default function DashboardPage() {
             </div>
             <div className="p-6 bg-orange-500/10 dark:bg-orange-500/20 flex flex-col items-center justify-center border-b border-white/20 dark:border-white/10 backdrop-blur-md">
               <span className="text-sm font-medium text-orange-600 dark:text-orange-400 mb-1">Total Collections</span>
-              <span className="text-4xl font-bold text-gray-900 dark:text-white">$1,248.50</span>
+              <span className="text-4xl font-bold text-gray-900 dark:text-white">{todayRevenue}</span>
             </div>
             <div className="p-4 overflow-y-auto space-y-2">
               {revenueData.map((tx, i) => (
@@ -290,14 +308,14 @@ export default function DashboardPage() {
                         ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/20' 
                         : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                     }`}>
-                      {tx.method === 'Card' ? 'CC' : '$$'}
+                      {tx.method === 'Card' ? 'Card' : 'Cash'}
                     </div>
                     <div>
                       <p className="font-medium text-gray-900 dark:text-white">{tx.id}</p>
                       <p className="text-xs text-gray-500 dark:text-gray-400">{tx.time}</p>
                     </div>
                   </div>
-                  <span className="font-bold text-gray-900 dark:text-white">+${tx.amount}</span>
+                  <span className="font-bold text-gray-900 dark:text-white">+Rs. {tx.amount}</span>
                 </div>
               ))}
             </div>
