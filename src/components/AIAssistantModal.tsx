@@ -3,12 +3,17 @@
 import { useState, useEffect, useRef } from "react";
 import { X, ArrowUp } from "lucide-react";
 import { ALL_ITEMS, MenuItem } from "@/lib/data";
+import { useCart } from "@/app/(customer)/CartContext";
+import { useAIAssistant, ChatMessage } from "@/context/AIAssistantContext";
+import { usePathname, useParams, useRouter } from "next/navigation";
 
 interface AppContext {
   activeCategory: string;
   searchQuery: string;
   cartItemCount: number;
   selectedMeal: MenuItem | null;
+  selectedPortionIdx?: number;
+  modalQuantity?: number;
 }
 
 interface AIAssistantModalProps {
@@ -19,26 +24,39 @@ interface AIAssistantModalProps {
   originPos?: { x: number; y: number } | null;
 }
 
-interface ChatMessage {
-  id: string;
-  role: "ai" | "user";
-  text: string;
-  suggestions?: MenuItem[];
-}
-
 export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentContext, originPos }: AIAssistantModalProps) {
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [visible, setVisible] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const { cart, addToCart } = useCart();
+  const sharedAI = useAIAssistant();
+  const pathname = usePathname();
+  const params = useParams();
+  const router = useRouter();
+
+  const [localMessages, setLocalMessages] = useState<ChatMessage[]>([
     {
       id: "1",
       role: "ai",
       text: "Hello! I'm your personal dining assistant. What are you in the mood for today?",
     }
   ]);
+
+  const messages = sharedAI ? sharedAI.messages : localMessages;
+  const setMessages = sharedAI ? sharedAI.setMessages : setLocalMessages;
+
+  // Detect current customer route for context awareness
+  const getCurrentRoute = (): "menu" | "cart" | "checkout" | "payment" | "order-tracking" | "success" => {
+    if (!pathname) return "menu";
+    if (pathname.includes("/payment")) return "payment";
+    if (pathname.includes("/checkout")) return "checkout";
+    if (pathname.includes("/cart")) return "cart";
+    if (pathname.includes("/order")) return "order-tracking";
+    if (pathname.includes("/success")) return "success";
+    return "menu";
+  };
 
   // Trigger the CSS open animation on next frame (so transition fires)
   useEffect(() => {
@@ -67,55 +85,125 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
   };
 
   const getQuickChips = () => {
-    if (currentContext?.selectedMeal) {
-      const mealName = currentContext.selectedMeal.title;
+    const route = getCurrentRoute();
+    const activeMeal = currentContext?.selectedMeal;
+
+    if (activeMeal) {
+      const mealName = activeMeal.title;
       return [
         `Is the ${mealName} spicy?`,
+        `How big is the ${mealName} portion?`,
         `What are the ingredients?`,
-        `What drinks pair well?`
+        `What pairs well with ${mealName}?`
+      ];
+    }
+    if (route === "checkout" || route === "payment") {
+      return [
+        `Explain my total bill & taxes`,
+        `Split bill for our group`,
+        `Pay at Table vs Card?`
       ];
     }
     if (currentContext?.cartItemCount && currentContext.cartItemCount > 0) {
-      return [`Suggest a dessert`, `How do I checkout?`, `Are there combos?`];
+      return [`Suggest a dessert`, `How do I checkout?`, `Are there combos?`, `Split group bill`];
     }
-    return ["🔥 Spicy & Heavy", "🥗 Light & Healthy", "🤝 Can't Decide", "🚫 Nut Allergy"];
+    return ["🔥 Spicy & Heavy", "🥗 Light & Healthy", "🍛 Indian & Sri Lankan Mix", "🚫 Nut Allergy"];
   };
 
-  const handleSend = (text: string) => {
-    if (!text.trim()) return;
+  const handleSend = async (text: string) => {
+    if (!text.trim() || isTyping) return;
 
-    setMessages(prev => [...prev, { id: Date.now().toString(), role: "user", text }]);
+    const trimmed = text.trim();
+    const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", text: trimmed };
+    const updatedHistory = [...messages, userMsg];
+
+    setMessages(prev => [...prev, userMsg]);
     setInputText("");
     setIsTyping(true);
 
-    setTimeout(() => {
-      let aiText = "Here are some great options based on what you asked for!";
-      let matchedItems: MenuItem[] = [];
-      const query = text.toLowerCase();
+    try {
+      const restaurantId = (params?.restaurantId as string) || "le-bistro";
+      const response = await fetch("/api/ai-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: trimmed,
+          history: updatedHistory.slice(-8).map(m => ({ role: m.role, text: m.text })),
+          context: {
+            restaurantId,
+            tableNumber: 12,
+            currentRoute: getCurrentRoute(),
+            activeCategory: currentContext?.activeCategory || "All",
+            searchQuery: currentContext?.searchQuery || "",
+            cartItemCount: cart.reduce((sum, i) => sum + i.quantity, 0),
+            selectedMeal: currentContext?.selectedMeal || null,
+            selectedMealId: currentContext?.selectedMeal?.id || null,
+            selectedPortionIdx: currentContext?.selectedPortionIdx ?? 0,
+            modalQuantity: currentContext?.modalQuantity ?? 1,
+            lastViewedMealId: sharedAI?.lastViewedMeal?.id || null,
+            cart: cart.map(item => ({
+              id: item.id,
+              title: item.title,
+              price: item.price,
+              quantity: item.quantity,
+            })),
+            tipPercent: sharedAI?.tipPercent ?? 7,
+            paymentState: sharedAI?.paymentState ?? "idle",
+            paymentError: sharedAI?.paymentError ?? "",
+          },
+        }),
+      });
 
-      if (query.includes("spicy") || query.includes("🔥")) {
-        matchedItems = ALL_ITEMS.filter(i => i.title.includes("Spicy") || i.description.includes("spicy") || i.category === "Mains").slice(0, 2);
-      } else if (query.includes("light") || query.includes("healthy") || query.includes("🥗")) {
-        matchedItems = ALL_ITEMS.filter(i => i.category === "Salads" || i.category === "Starters").slice(0, 2);
-      } else if (query.includes("ingredients") && currentContext?.selectedMeal) {
-        aiText = `The ${currentContext.selectedMeal.title} contains fresh, locally sourced ingredients!`;
-      } else if (query.includes("checkout")) {
-        aiText = "To checkout, just click the golden shopping bag icon in the top right corner!";
-      } else if (query.includes("allergy") || query.includes("nut")) {
-        aiText = "I've filtered out anything containing nuts. These are completely safe!";
-        matchedItems = ALL_ITEMS.slice(1, 3);
-      } else {
-        matchedItems = ALL_ITEMS.slice(0, 2);
+      if (!response.ok) {
+        throw new Error("Assistant API error");
       }
 
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        role: "ai",
-        text: aiText,
-        suggestions: matchedItems.length > 0 ? matchedItems : undefined
-      }]);
+      const data = await response.json();
+
+      // Execute validated clientAction if explicitly requested by the user (e.g. "Add Kottu to cart")
+      if (data.clientAction && data.clientAction.type === "ADD_TO_CART" && data.clientAction.mealId) {
+        const meal = ALL_ITEMS.find(i => i.id === Number(data.clientAction.mealId));
+        if (meal) {
+          const pIdx = Number(data.clientAction.portionIdx || 0);
+          const portion = meal.portions[pIdx] || meal.portions[0];
+          const qty = Number(data.clientAction.quantity || 1);
+          for (let i = 0; i < qty; i++) {
+            addToCart({
+              id: parseInt(`${meal.id}${pIdx}`),
+              title: `${meal.title} (${portion.name})`,
+              price: portion.price,
+              image: meal.image,
+            });
+          }
+        }
+      } else if (data.clientAction && data.clientAction.type === "NAVIGATE" && data.clientAction.route) {
+        const restaurantId = (params?.restaurantId as string) || "le-bistro";
+        handleClose();
+        router.push(`/${restaurantId}/${data.clientAction.route}`);
+      }
+
+      setMessages(prev => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          role: "ai",
+          text: data.reply || "Here are some great options from our menu!",
+          suggestions: Array.isArray(data.suggestions) && data.suggestions.length > 0 ? data.suggestions : undefined,
+        },
+      ]);
+    } catch {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          role: "ai",
+          text: "Here are some of our signature Sri Lankan dishes you can explore right now!",
+          suggestions: ALL_ITEMS.slice(0, 2),
+        },
+      ]);
+    } finally {
       setIsTyping(false);
-    }, 1500);
+    }
   };
 
   // Build transform-origin from the exact pixel center of the FAB button
@@ -163,7 +251,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
           >
             {messages.map((msg) => (
               <div key={msg.id} className={`flex flex-col w-full flex-shrink-0 ${msg.role === "user" ? "items-end" : "items-start"} animate-in fade-in slide-in-from-bottom-4 duration-500`}>
-                <div className={`p-4 rounded-2xl text-[14px] leading-relaxed shadow-lg max-w-[90%] ${
+                <div className={`p-4 rounded-2xl text-[14px] leading-relaxed shadow-lg max-w-[90%] whitespace-pre-line ${
                   msg.role === "user"
                     ? "bg-[#eec777] text-black rounded-tr-sm"
                     : "bg-[#1e1e1e]/90 backdrop-blur-md border border-[#444] text-gray-100 rounded-tl-sm"
