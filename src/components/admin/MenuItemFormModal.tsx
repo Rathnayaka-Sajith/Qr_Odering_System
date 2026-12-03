@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { AdminMenuItem } from '@/lib/admin-mock-data';
 import { X, Plus, UtensilsCrossed } from 'lucide-react';
 import ImageUploadZone from './ImageUploadZone';
@@ -17,11 +17,17 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Appetizers');
   const [price, setPrice] = useState('');
+  const uploadRequest = useRef(0);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [image, setImage] = useState<string | undefined>();
   const [variants, setVariants] = useState<{ name: string; price: number }[]>([]);
   const [modifiers, setModifiers] = useState<string[]>([]);
 
   useEffect(() => {
+    uploadRequest.current++;
+    setUploading(false);
+    setUploadError('');
     if (item) {
       setName(item.name);
       setDescription(item.description);
@@ -56,6 +62,7 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
   if (!isOpen) return null;
 
   const handleSave = () => {
+    if (uploading || uploadError) return;
     onSave({
       id: item?.id,
       name,
@@ -69,11 +76,27 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
     onClose();
   };
 
-  const handleImageChange = (file: File | null) => {
-    if (file) {
-      setImage(URL.createObjectURL(file));
-    } else {
+  const handleImageChange = async (file: File | null) => {
+    const requestId = ++uploadRequest.current;
+    setUploadError('');
+    setUploading(Boolean(file));
+    if (!file) {
       setImage(undefined);
+      return;
+    }
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok || !data.url) throw new Error(data.error || 'Image upload failed.');
+      if (requestId === uploadRequest.current) setImage(data.url);
+    } catch (err) {
+      if (requestId === uploadRequest.current) {
+        setUploadError(err instanceof Error ? err.message : 'Image upload failed.');
+      }
+    } finally {
+      if (requestId === uploadRequest.current) setUploading(false);
     }
   };
 
@@ -185,6 +208,8 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
               Image
             </label>
             <ImageUploadZone currentImage={image} onImageChange={handleImageChange} />
+            {uploading && <p role="status">Uploading image...</p>}
+            {uploadError && <p role="alert">{uploadError} Remove the selection or choose another image.</p>}
           </div>
 
           <div>
@@ -280,6 +305,7 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
           <button 
             type="button"
             onClick={handleSave}
+            disabled={uploading || Boolean(uploadError)}
             className="flex-1 px-4 py-2.5 bg-orange-500 hover:bg-orange-600 active:scale-[0.98] hover:scale-[1.02] text-white rounded-2xl font-medium shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all duration-200"
           >
             {item ? 'Save Changes' : 'Add Item'}

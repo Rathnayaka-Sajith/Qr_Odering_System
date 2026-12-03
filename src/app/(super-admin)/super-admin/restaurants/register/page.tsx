@@ -21,10 +21,13 @@ import {
   X,
   Layers
 } from "lucide-react";
+import { createRestaurant } from "./actions";
 import { BrandingStep } from "./BrandingStep";
 
 export default function RegisterRestaurantPage() {
   const router = useRouter();
+  const [operatorEmail, setOperatorEmail] = useState("");
+  const [operatorPassword, setOperatorPassword] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -188,9 +191,23 @@ export default function RegisterRestaurantPage() {
     setIsLoading(true);
     setError("");
     try {
-      // Save new restaurant into localStorage so it immediately appears in the dashboard
-      if (typeof window !== "undefined") {
-        const generatedId = `mock-${Date.now()}`;
+      if (formData.admin.password !== formData.admin.confirmPassword) {
+        setError("The initial passwords do not match.");
+        return;
+      }
+      const result = await createRestaurant({
+        name: formData.restaurant.name, slug: formData.restaurant.slug,
+        address: formData.branch.address, city: formData.branch.city, phone: formData.restaurant.phone,
+        adminName: [formData.admin.firstName, formData.admin.lastName].join(" ").trim(),
+        username: formData.admin.username, email: formData.admin.email, password: formData.admin.password,
+      }, operatorEmail, operatorPassword);
+      if (!result.restaurantId) {
+        setError(result.error || "Account creation failed.");
+        return;
+      }
+      setOperatorPassword("");
+      try {
+        const generatedId = result.restaurantId;
         const newRestaurantData = {
           id: generatedId,
           name: formData.restaurant.name || "New Restaurant",
@@ -229,10 +246,11 @@ export default function RegisterRestaurantPage() {
         };
 
         localStorage.setItem(`restaurant_details_${generatedId}`, JSON.stringify(newRestaurantData));
+      } catch {
+        // Account creation already succeeded even if browser storage is unavailable.
       }
-
-      await new Promise(resolve => setTimeout(resolve, 800)); // fake loading delay
-      router.push("/super-admin/restaurants");
+      setFormData(prev => ({ ...prev, admin: { ...prev.admin, password: "", confirmPassword: "" } }));
+      setSuccessData({ restaurantId: result.restaurantId, restaurantCode: result.restaurantId });
     } catch (e: any) {
       setError("Failed to submit form: " + e.message);
     } finally {
@@ -252,7 +270,7 @@ export default function RegisterRestaurantPage() {
           </div>
         </div>
         <h2 className="text-3xl font-bold text-white mb-2 drop-shadow-md">Restaurant Registered Successfully!</h2>
-        <p className="text-slate-300 mb-8">The restaurant and initial branch have been configured.</p>
+        <p className="text-slate-300 mb-8">Give the admin their username and initial password privately. They will choose a new password at /adminlogin.</p>
         
         <div className="bg-slate-950/60 border border-slate-700 p-6 rounded-lg text-left space-y-4 mb-8 shadow-[inset_0_2px_10px_rgba(0,0,0,0.3)]">
           <div className="grid grid-cols-2 gap-4">
@@ -925,6 +943,17 @@ export default function RegisterRestaurantPage() {
         )}
       </div>
 
+      {currentStep === 7 && (
+        <fieldset className="space-y-3 rounded-lg border p-4">
+          <legend>Confirm your super-admin account</legend>
+          <label className="block">Super-admin email
+            <input type="email" autoComplete="username" className="glass-input block p-2" value={operatorEmail} onChange={e => setOperatorEmail(e.target.value)} />
+          </label>
+          <label className="block">Super-admin password
+            <input type="password" autoComplete="current-password" className="glass-input block p-2" value={operatorPassword} onChange={e => setOperatorPassword(e.target.value)} />
+          </label>
+        </fieldset>
+      )}
       {/* Navigation Buttons */}
       <div className="flex justify-between items-center pt-4">
         <button 

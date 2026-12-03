@@ -16,6 +16,8 @@ enum SubscriptionStatus {
   INACTIVE
   SUSPENDED
   TRIAL
+
+  @@map("subscription_status_enum")
 }
 
 enum AdminRole {
@@ -24,6 +26,8 @@ enum AdminRole {
   STAFF
   CASHIER
   KITCHEN
+
+  @@map("admin_role_enum")
 }
 
 enum TableStatus {
@@ -31,17 +35,23 @@ enum TableStatus {
   OCCUPIED
   RESERVED
   INACTIVE
+
+  @@map("table_status_enum")
 }
 
 enum AvailabilityStatus {
   AVAILABLE
   SOLD_OUT
   HIDDEN
+
+  @@map("availability_status_enum")
 }
 
 enum CustomerType {
   GUEST
   REGISTERED
+
+  @@map("customer_type_enum")
 }
 
 enum SessionStatus {
@@ -49,6 +59,8 @@ enum SessionStatus {
   CHECKOUT_LOCKED
   COMPLETED
   CANCELLED
+
+  @@map("session_status_enum")
 }
 
 enum OrderStatus {
@@ -57,6 +69,8 @@ enum OrderStatus {
   PREPARED
   SERVED
   CANCELLED
+
+  @@map("order_status_enum")
 }
 
 enum DiscountType {
@@ -64,6 +78,8 @@ enum DiscountType {
   FIXED_AMOUNT
   BOGO
   LOYALTY
+
+  @@map("discount_type_enum")
 }
 
 enum PaymentMethod {
@@ -71,6 +87,8 @@ enum PaymentMethod {
   CARD
   PAYHERE
   SPLIT
+
+  @@map("payment_method_enum")
 }
 
 enum PaymentStatus {
@@ -79,6 +97,8 @@ enum PaymentStatus {
   FAILED
   CANCELLED
   REFUNDED
+
+  @@map("payment_status_enum")
 }
 
 enum SyncStatus {
@@ -86,6 +106,8 @@ enum SyncStatus {
   SUCCESS
   FAILED
   RETRYING
+
+  @@map("sync_status_enum")
 }
 
 // 1. SuperAdmin
@@ -135,7 +157,19 @@ model RestaurantContact {
 }
 
 // 3. RestaurantAdmin (Handle 1:N relationship from Restaurant)
+model AdminSession {
+  TokenHash String @id @db.VarChar(64)
+  AdminID String @db.VarChar(64)
+  ExpiresAt DateTime @db.Timestamptz(6)
+  Admin RestaurantAdmin @relation(fields: [AdminID], references: [AdminID], onDelete: Cascade)
+
+  @@index([AdminID])
+}
+
 model RestaurantAdmin {
+  Username String? @unique @db.VarChar(64)
+  MustChangePassword Boolean @default(true)
+  Sessions AdminSession[]
   AdminID      String     @id @default(cuid()) @db.VarChar(64)
   RestaurantID String     @db.VarChar(64)
   Name         String     @db.VarChar(150)
@@ -156,6 +190,9 @@ model RestaurantTable {
   TableNumber   Int
   QRCodeString  String         @unique
   Status        TableStatus    @default(AVAILABLE)
+  Seats         Int            @default(4)
+  Shape         String         @default("Square") @db.VarChar(50)
+  Location      String         @default("Main Hall") @db.VarChar(100)
 
   Restaurant    Restaurant     @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade)
   OrderSessions OrderSession[]
@@ -173,6 +210,8 @@ model MenuItem {
   Description        String?
   Price              Decimal            @db.Decimal(10, 2)
   AvailabilityStatus AvailabilityStatus @default(AVAILABLE)
+  Category           String             @default("Main Course") @db.VarChar(100)
+  ImageURL           String?
 
   Restaurant         Restaurant         @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade)
   Tags               MenuItemTag[]
@@ -313,6 +352,7 @@ model RegisteredCustomerOffer {
 
 // 11. Bill (Includes 1:1 with OrderSession, Receives with Customer, Places N:1 with Offer)
 model Bill {
+  PaidAt         DateTime?     @db.Timestamptz(6)
   BillID         String        @id @default(cuid()) @db.VarChar(64)
   OrderSessionID String        @unique @db.VarChar(64)
   CustomerID     String        @db.VarChar(64)
@@ -329,6 +369,7 @@ model Bill {
 
   @@index([CustomerID], map: "idx_bill_customer")
   @@index([OfferID], map: "idx_bill_offer")
+  @@index([PaidAt], map: "idx_bill_paid_at")
   @@map("Bill")
 }
 

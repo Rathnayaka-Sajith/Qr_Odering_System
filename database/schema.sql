@@ -104,6 +104,21 @@ CREATE TABLE IF NOT EXISTS "RestaurantAdmin" (
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
+
+ALTER TABLE "RestaurantAdmin"
+    ADD COLUMN IF NOT EXISTS "Username" VARCHAR(64),
+    ADD COLUMN IF NOT EXISTS "MustChangePassword" BOOLEAN NOT NULL DEFAULT TRUE;
+CREATE UNIQUE INDEX IF NOT EXISTS "RestaurantAdmin_Username_key" ON "RestaurantAdmin" ("Username");
+
+CREATE TABLE IF NOT EXISTS "AdminSession" (
+    "TokenHash" VARCHAR(64) PRIMARY KEY,
+    "AdminID" VARCHAR(64) NOT NULL REFERENCES "RestaurantAdmin"("AdminID") ON DELETE CASCADE,
+    "ExpiresAt" TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "AdminSession_AdminID_idx" ON "AdminSession" ("AdminID");
+ALTER TABLE "AdminSession" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "AdminSession" FROM anon, authenticated;
+
 -- ── 4. Table (`Has`: 1 Restaurant : N Table) ────────────────────────────────
 CREATE TABLE IF NOT EXISTS "Table" (
     "TableID"      VARCHAR(64) PRIMARY KEY,
@@ -111,6 +126,9 @@ CREATE TABLE IF NOT EXISTS "Table" (
     "TableNumber"  INTEGER NOT NULL CHECK ("TableNumber" > 0),
     "QRCodeString" TEXT NOT NULL UNIQUE,
     "Status"       table_status_enum NOT NULL DEFAULT 'AVAILABLE',
+    "Seats"        INTEGER NOT NULL DEFAULT 4,
+    "Shape"        VARCHAR(50) NOT NULL DEFAULT 'Square',
+    "Location"     VARCHAR(100) NOT NULL DEFAULT 'Main Hall',
     CONSTRAINT "uq_restaurant_tablenumber" UNIQUE ("RestaurantID", "TableNumber"),
     CONSTRAINT "fk_table_restaurant"
         FOREIGN KEY ("RestaurantID")
@@ -126,6 +144,8 @@ CREATE TABLE IF NOT EXISTS "MenuItem" (
     "Description"        TEXT,
     "Price"              NUMERIC(10, 2) NOT NULL CHECK ("Price" >= 0),
     "AvailabilityStatus" availability_status_enum NOT NULL DEFAULT 'AVAILABLE',
+    "Category"           VARCHAR(100) NOT NULL DEFAULT 'Main Course',
+    "ImageURL"           TEXT,
     CONSTRAINT "fk_menuitem_restaurant"
         FOREIGN KEY ("RestaurantID")
         REFERENCES "Restaurant"("RestaurantID")
@@ -309,4 +329,42 @@ CREATE INDEX IF NOT EXISTS "idx_bill_customer" ON "Bill"("CustomerID");
 CREATE INDEX IF NOT EXISTS "idx_bill_offer" ON "Bill"("OfferID");
 CREATE INDEX IF NOT EXISTS "idx_possync_bill" ON "POS_Sync"("BillID");
 
+
+ALTER TABLE public."Bill" ADD COLUMN IF NOT EXISTS "PaidAt" timestamptz;
+
+CREATE OR REPLACE FUNCTION public.set_bill_paid_at() RETURNS trigger
+LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF NEW."PaymentStatus" = 'PAID' THEN
+    IF TG_OP = 'INSERT' OR OLD."PaymentStatus" IS DISTINCT FROM NEW."PaymentStatus" THEN
+      NEW."PaidAt" := COALESCE(NEW."PaidAt", CURRENT_TIMESTAMP);
+    END IF;
+  ELSE
+    NEW."PaidAt" := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER bill_set_paid_at
+BEFORE INSERT OR UPDATE OF "PaymentStatus" ON public."Bill"
+FOR EACH ROW EXECUTE FUNCTION public.set_bill_paid_at();
+
+CREATE INDEX IF NOT EXISTS idx_bill_paid_at ON public."Bill" ("PaidAt");
+
+-- These legacy tables are accessed through the trusted backend. They may
+-- be absent on new installations that only have the Q-Menu schema.
+DO $$
+DECLARE
+  relation_name text;
+BEGIN
+  FOREACH relation_name IN ARRAY ARRAY['Branch', 'User', 'POSConnection', 'AuditLog', 'RestaurantTheme']
+  LOOP
+    IF to_regclass(format('public.%I', relation_name)) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', relation_name);
+      EXECUTE format('REVOKE ALL PRIVILEGES ON public.%I FROM PUBLIC, anon, authenticated', relation_name);
+    END IF;
+  END LOOP;
+END;
+$$;
 COMMIT;

@@ -16,6 +16,21 @@ export default function MenuManagementPage() {
   const { collapseNav, restoreNav } = useNav();
 
   useEffect(() => {
+    let active = true;
+    fetch('/api/admin/menu')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.items) {
+          setItems(data.items);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (isModalOpen) {
       collapseNav();
       return () => {
@@ -39,42 +54,60 @@ export default function MenuManagementPage() {
     setIsModalOpen(true);
   };
 
-  const handleDelete = (item: AdminMenuItem) => {
+  const handleDelete = async (item: AdminMenuItem) => {
     if (confirm(`Are you sure you want to delete "${item.name}"?`)) {
-      setItems((prev) => prev.filter((i) => i.id !== item.id));
+      try {
+        const res = await fetch(`/api/admin/menu/${item.id}`, { method: 'DELETE' });
+        if (res.ok) {
+          setItems((prev) => prev.filter((i) => i.id !== item.id));
+        }
+      } catch (err) {
+        console.error('Failed to delete menu item:', err);
+      }
     }
   };
 
-  const handleToggleSoldOut = (item: AdminMenuItem) => {
+  const handleToggleSoldOut = async (item: AdminMenuItem) => {
+    const nextSoldOut = !item.soldOut;
     setItems((prev) =>
-      prev.map((i) =>
-        i.id === item.id ? { ...i, soldOut: !i.soldOut } : i
-      )
+      prev.map((i) => (i.id === item.id ? { ...i, soldOut: nextSoldOut } : i))
     );
+    try {
+      await fetch(`/api/admin/menu/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ soldOut: nextSoldOut }),
+      });
+    } catch (err) {
+      console.error('Failed to toggle soldOut:', err);
+    }
   };
 
-  const handleSave = (data: Partial<AdminMenuItem>) => {
-    if (editingItem) {
-      // Update existing item
-      setItems((prev) =>
-        prev.map((i) =>
-          i.id === editingItem.id ? { ...i, ...data } : i
-        )
-      );
-    } else {
-      // Add new item
-      const newItem: AdminMenuItem = {
-        id: `m${Date.now()}`,
-        name: data.name || 'New Item',
-        description: data.description || '',
-        category: data.category || 'Appetizers',
-        price: data.price || 0,
-        image: data.image || '',
-        soldOut: data.soldOut || false,
-        variants: data.variants,
-        modifiers: data.modifiers,
-      };
-      setItems((prev) => [...prev, newItem]);
+  const handleSave = async (data: Partial<AdminMenuItem>) => {
+    try {
+      if (editingItem) {
+        const res = await fetch(`/api/admin/menu/${editingItem.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        if (res.ok) {
+          const result = await res.json();
+          setItems((prev) => prev.map((i) => (i.id === editingItem.id ? result.item : i)));
+        }
+      } else {
+        const res = await fetch('/api/admin/menu', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        if (res.ok) {
+          const result = await res.json();
+          setItems((prev) => [...prev, result.item]);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to save menu item:', err);
     }
     setIsModalOpen(false);
     setEditingItem(null);

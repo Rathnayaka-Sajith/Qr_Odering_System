@@ -1,4 +1,5 @@
 'use client';
+import { logoutAdmin } from '@/lib/logout-admin';
 
 import { useState, useEffect, useRef } from 'react';
 import { Menu, Sun, Moon, Bell, User, Settings, LogOut } from 'lucide-react';
@@ -136,10 +137,7 @@ export default function Header({ onMobileMenuToggle }: { onMobileMenuToggle: () 
               </div>
               <div className="p-2 border-t border-white/20 dark:border-white/10">
                 <button 
-                  onClick={() => {
-                    // Logic to handle logout
-                    window.location.href = '/adminlogin';
-                  }}
+                  onClick={logoutAdmin}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-500/10 dark:hover:bg-red-500/20 rounded-xl transition-colors"
                 >
                   <LogOut className="w-4 h-4" />

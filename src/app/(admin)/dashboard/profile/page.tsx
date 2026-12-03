@@ -1,40 +1,80 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User, Lock, Mail, Save, AlertCircle } from 'lucide-react';
 
 export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<'info' | 'password'>('info');
   
-  // Mock state for user info
+  // User info state loaded from Supabase RestaurantAdmin
   const [name, setName] = useState('Admin User');
   const [email, setEmail] = useState('admin@qroder.com');
   
-  // Mock state for password change
+  // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   
   const [isSaved, setIsSaved] = useState(false);
 
-  const handleUpdateInfo = (e: React.FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/profile')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.profile) {
+          setName(data.profile.name || '');
+          setEmail(data.profile.email || '');
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleUpdateInfo = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
+    try {
+      const res = await fetch('/api/admin/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email }),
+      });
+      if (res.ok) {
+        setIsSaved(true);
+        setTimeout(() => setIsSaved(false), 3000);
+      }
+    } catch (err) {
+      console.error('Failed to update profile:', err);
+    }
   };
 
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
       alert("Passwords don't match!");
       return;
     }
-    // Implement actual password change logic here
-    setIsSaved(true);
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setTimeout(() => setIsSaved(false), 3000);
+    try {
+      const res = await fetch('/api/admin/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Failed to update password');
+        return;
+      }
+      setIsSaved(true);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setTimeout(() => setIsSaved(false), 3000);
+    } catch (err) {
+      console.error('Failed to change password:', err);
+    }
   };
 
   return (

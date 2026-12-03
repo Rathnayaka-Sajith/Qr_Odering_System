@@ -19,6 +19,10 @@ export default function ImageUploadZone({ currentImage, onImageChange }: ImageUp
     }
   }, [currentImage]);
 
+  useEffect(() => {
+    return () => { if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview); };
+  }, [preview]);
+
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(true);
@@ -75,7 +79,7 @@ export default function ImageUploadZone({ currentImage, onImageChange }: ImageUp
     >
       <input 
         type="file" 
-        accept="image/*" 
+        accept="image/jpeg,image/png"
         className="hidden" 
         ref={fileInputRef}
         onChange={handleFileChange}

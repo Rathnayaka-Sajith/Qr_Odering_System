@@ -23,9 +23,7 @@ export default function CsvUploadZone({ onFileUpload, uploadedFile }: CsvUploadZ
   };
 
   const processFile = (file: File) => {
-    if (file.name.endsWith('.csv') || file.name.endsWith('.xlsx')) {
-      onFileUpload(file);
-    }
+    onFileUpload(file);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -64,7 +62,7 @@ export default function CsvUploadZone({ onFileUpload, uploadedFile }: CsvUploadZ
     >
       <input 
         type="file" 
-        accept=".csv, .xlsx" 
+        accept=".csv"
         className="hidden" 
         ref={fileInputRef}
         onChange={handleFileChange}
@@ -95,7 +93,7 @@ export default function CsvUploadZone({ onFileUpload, uploadedFile }: CsvUploadZ
           >
             Browse Files
           </button>
-          <p className="text-xs text-gray-400 mt-4">.csv, .xlsx files supported</p>
+          <p className="text-xs text-gray-400 mt-4">.csv files supported</p>
         </div>
       )}
     </div>

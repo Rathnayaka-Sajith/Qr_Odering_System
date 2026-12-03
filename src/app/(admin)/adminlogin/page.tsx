@@ -1,17 +1,19 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, UtensilsCrossed, Loader2, AlertCircle } from 'lucide-react';
-import { verifyLogin } from '../../../lib/demoAuthState';
+
 
 export default function AdminLoginPage() {
-  const router = useRouter();
+
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   
+  const [firstLogin, setFirstLogin] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -27,17 +29,32 @@ export default function AdminLoginPage() {
     setError('');
 
     try {
-      // Simulate network request
-      setTimeout(() => {
-        const id = email.trim();
-        
-        if (id === 'admin#123' && password === 'adminpass123') {
-          router.push('/auth/staff/setup');
-        } else {
-          // Allow any input for demo/testing
-          router.push('/dashboard');
-        }
-      }, 400);
+      const id = email.trim();
+      if (firstLogin && (!newPassword || newPassword !== confirmation)) {
+        setError('Enter and confirm your new password.');
+        setLoading(false);
+        return;
+      }
+      const res = await fetch('/api/admin/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: id, password, newPassword: firstLogin ? newPassword : undefined }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || 'Invalid email or password.');
+        setLoading(false);
+        return;
+      }
+
+      const data = await res.json();
+      if (data.mustChangePassword) {
+        setFirstLogin(true);
+        setLoading(false);
+        return;
+      }
+      window.location.replace('/dashboard');
     } catch (err) {
       setError('An error occurred. Please try again.');
       setLoading(false);
@@ -58,7 +75,7 @@ export default function AdminLoginPage() {
             <UtensilsCrossed className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Admin Portal</h1>
-          <p className="text-gray-600 dark:text-gray-300 text-center">Sign in to manage your restaurant</p>
+          <p className="text-gray-600 dark:text-gray-300 text-center">{firstLogin ? 'Choose your own password to finish signing in.' : 'Sign in to manage your restaurant'}</p>
         </div>
 
         {error && (
@@ -78,6 +95,7 @@ export default function AdminLoginPage() {
                 <Mail className="h-5 w-5 text-gray-400 dark:text-gray-300" />
               </div>
               <input
+                readOnly={firstLogin}
                 id="email"
                 type="text"
                 value={email}
@@ -98,6 +116,7 @@ export default function AdminLoginPage() {
                 <Lock className="h-5 w-5 text-gray-400 dark:text-gray-300" />
               </div>
               <input
+                readOnly={firstLogin}
                 id="password"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
@@ -120,25 +139,16 @@ export default function AdminLoginPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <input
-                id="remember-me"
-                name="remember-me"
-                type="checkbox"
-                className="h-4 w-4 rounded border-slate-300 dark:border-white/30 text-orange-600 focus:ring-orange-500 dark:bg-white/10"
-              />
-              <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-700 dark:text-gray-200">
-                Remember me
+          {firstLogin && (
+            <>
+              <label className="block">New password
+                <input className="glass-input block w-full rounded-xl p-3" type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={e => setNewPassword(e.target.value)} />
               </label>
-            </div>
-            <div className="text-sm">
-              <button type="button" onClick={() => router.push('/auth/staff/forgot-password')} className="font-medium text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300">
-                Forgot password?
-              </button>
-            </div>
-          </div>
-
+              <label className="block">Confirm new password
+                <input className="glass-input block w-full rounded-xl p-3" type="password" autoComplete="new-password" required value={confirmation} onChange={e => setConfirmation(e.target.value)} />
+              </label>
+            </>
+          )}
           <button
             type="submit"
             disabled={loading}
@@ -150,30 +160,10 @@ export default function AdminLoginPage() {
                 Please wait...
               </>
             ) : (
-              'Sign In'
+              firstLogin ? 'Save password and sign in' : 'Sign In'
             )}
           </button>
         </form>
-        {/* Developer Reset Button */}
-        <div className="mt-8 text-center">
-          <button 
-            type="button" 
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                localStorage.removeItem('staffSetupCompleted');
-                localStorage.removeItem('staffRegisteredUsername');
-                localStorage.removeItem('staffRegisteredEmail');
-                localStorage.removeItem('staffRegisteredPassword');
-                localStorage.removeItem('qmenu_demo_staff_account');
-                alert("Demo state has been reset! You can now log in with admin#123 / adminpass123 to start fresh.");
-                window.location.reload();
-              }
-            }}
-            className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 underline transition-colors"
-          >
-            [Dev Only] Reset Demo State
-          </button>
-        </div>
       </div>
     </div>
   );

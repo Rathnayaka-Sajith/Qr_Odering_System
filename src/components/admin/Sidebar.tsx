@@ -1,8 +1,8 @@
 'use client';
+import { logoutAdmin } from '@/lib/logout-admin';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { signOut } from 'next-auth/react';
 import { 
   LayoutDashboard, 
   Grid3X3, 
@@ -100,7 +100,7 @@ export default function Sidebar({
         </button>
 
         <button
-          onClick={() => signOut({ callbackUrl: '/adminlogin' })}
+          onClick={logoutAdmin}
           className={`flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:bg-red-500/10 dark:hover:bg-red-500/20 transition-all duration-200 group ${
             collapsed ? 'justify-center' : ''
           }`}

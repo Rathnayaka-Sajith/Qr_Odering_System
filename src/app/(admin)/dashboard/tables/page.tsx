@@ -17,6 +17,21 @@ export default function TablesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTable, setEditingTable] = useState<RestaurantTable | null>(null);
   const { collapseNav, restoreNav } = useNav();
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/tables')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.tables) {
+          setTables(data.tables);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   
   // New state for viewing QR code
   const [viewingQR, setViewingQR] = useState<RestaurantTable | null>(null);
@@ -50,11 +65,31 @@ export default function TablesPage() {
     setIsModalOpen(true);
   };
 
-  const handleSave = (updatedTable: any) => {
-    if (editingTable) {
-      setTables(tables.map(t => t.id === editingTable.id ? { ...t, ...updatedTable } : t));
-    } else {
-      setTables([...tables, { ...updatedTable, id: Date.now().toString(), status: 'available' }]);
+  const handleSave = async (updatedTable: Partial<RestaurantTable>) => {
+    try {
+      if (editingTable) {
+        const res = await fetch(`/api/admin/tables/${editingTable.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedTable),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setTables((prev) => prev.map((t) => (t.id === editingTable.id ? data.table : t)));
+        }
+      } else {
+        const res = await fetch('/api/admin/tables', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedTable),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setTables((prev) => [...prev, data.table]);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to save table:', err);
     }
     setIsModalOpen(false);
   };
