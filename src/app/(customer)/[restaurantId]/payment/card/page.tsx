@@ -16,6 +16,7 @@ import {
   ExternalLink
 } from "lucide-react";
 import { useCart } from "../../../CartContext";
+import { useAIAssistant } from "@/context/AIAssistantContext";
 
 // Extend Window interface for PayHere JS SDK
 declare global {
@@ -51,12 +52,21 @@ export default function CardPaymentPage() {
   const params = useParams();
   const searchParams = useSearchParams();
   const { getCartTotal, clearCart } = useCart();
+  const sharedAI = useAIAssistant();
   
   // Payment States
   const [paymentState, setPaymentState] = useState<PaymentState>('idle');
   const [errorMessage, setErrorMessage] = useState("");
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [payhereLoaded, setPayhereLoaded] = useState(false);
+
+  useEffect(() => {
+    sharedAI?.setPaymentState(paymentState);
+  }, [paymentState, sharedAI]);
+
+  useEffect(() => {
+    sharedAI?.setPaymentError(errorMessage);
+  }, [errorMessage, sharedAI]);
 
   const [name, setName] = useState("");
   const [cardNumber, setCardNumber] = useState("");

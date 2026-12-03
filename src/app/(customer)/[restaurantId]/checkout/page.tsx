@@ -3,12 +3,18 @@
 import Link from "next/link";
 import { ArrowLeft, Info, CreditCard, Utensils, X } from "lucide-react";
 import { useCart } from "../../CartContext";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
+import { useAIAssistant } from "@/context/AIAssistantContext";
 
 export default function CheckoutPage() {
   const { cart, getCartTotal, clearCart } = useCart();
+  const sharedAI = useAIAssistant();
   const [tipPercent, setTipPercent] = useState(7);
+
+  useEffect(() => {
+    sharedAI?.setTipPercent(tipPercent);
+  }, [tipPercent, sharedAI]);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isClosingModal, setIsClosingModal] = useState(false);
   const router = useRouter();

@@ -13,9 +13,11 @@ import { PromoCarousel } from "@/components/PromoCarousel";
 import { AIAssistantModal } from "@/components/AIAssistantModal";
 import { DraggableFAB } from "@/components/DraggableFAB";
 import { AnimatePresence } from "framer-motion";
+import { useAIAssistant } from "@/context/AIAssistantContext";
 
 export default function MenuPage() {
   const { addToCart, cart } = useCart();
+  const sharedAI = useAIAssistant();
   const cartItemCount = cart.reduce((total, item) => total + item.quantity, 0);
 
   const [activeCategory, setActiveCategory] = useState("All");
@@ -92,9 +94,17 @@ export default function MenuPage() {
       setProductModalOrigin(null);
     }
     setSelectedMeal(meal);
+    sharedAI?.setLastViewedMeal(meal);
     setSelectedPortionIdx(0);
     setModalQuantity(1);
   };
+
+  useEffect(() => {
+    if (sharedAI?.pendingMealToOpen) {
+      openModal(sharedAI.pendingMealToOpen);
+      sharedAI.setPendingMealToOpen(null);
+    }
+  }, [sharedAI?.pendingMealToOpen]);
 
   const closeModal = () => {
     setSelectedMeal(null);
@@ -269,7 +279,9 @@ export default function MenuPage() {
             activeCategory,
             searchQuery,
             cartItemCount,
-            selectedMeal
+            selectedMeal,
+            selectedPortionIdx,
+            modalQuantity
           }}
         />
       )}
