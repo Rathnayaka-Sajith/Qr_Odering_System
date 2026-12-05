@@ -1,5 +1,5 @@
 import type { AvailabilityStatus, TableStatus as PrismaTableStatus } from '@/generated/prisma/enums';
-import type { AdminMenuItem, RestaurantTable, TableStatus } from '@/lib/admin-mock-data';
+import type { AdminMenuItem, RestaurantTable, TableStatus } from '@/lib/admin-data';
 
 export function mapPrismaTableStatus(status: PrismaTableStatus): TableStatus {
   switch (status) {

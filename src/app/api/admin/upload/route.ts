@@ -3,6 +3,29 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BUCKET_NAME = 'menu-images';
 
+function detectImage(bytes: Buffer) {
+  const tag = (start: number, end: number) => bytes.toString('latin1', start, end);
+  if (bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
+    return { extension: 'png', mime: 'image/png' };
+  }
+  if (bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))) {
+    return { extension: 'jpg', mime: 'image/jpeg' };
+  }
+  if (['GIF87a', 'GIF89a'].includes(tag(0, 6))) {
+    return { extension: 'gif', mime: 'image/gif' };
+  }
+  if (tag(0, 4) === 'RIFF' && tag(8, 12) === 'WEBP') {
+    return { extension: 'webp', mime: 'image/webp' };
+  }
+  if (tag(4, 8) === 'ftyp' && ['avif', 'avis'].includes(tag(8, 12))) {
+    return { extension: 'avif', mime: 'image/avif' };
+  }
+  if (tag(0, 2) === 'BM' && bytes.length >= 26 &&
+      bytes.readUInt32LE(2) === bytes.length && bytes.readUInt32LE(10) < bytes.length) {
+    return { extension: 'bmp', mime: 'image/bmp' };
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const admin = await currentAdmin();
@@ -27,15 +50,14 @@ export async function POST(request: NextRequest) {
     }
 
     if (!file.size || file.size > 5 * 1024 * 1024) {
-      return NextResponse.json({ error: 'Choose a JPEG or PNG image up to 5 MB.' }, { status: 400 });
+      return NextResponse.json({ error: 'Choose an image file up to 5 MB.' }, { status: 400 });
     }
     const bytes = Buffer.from(await file.arrayBuffer());
-    const png = bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
-    const jpeg = bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'));
-    if (!png && !jpeg) {
-      return NextResponse.json({ error: 'Choose a JPEG or PNG image.' }, { status: 415 });
+    const image = detectImage(bytes);
+    if (!image) {
+      return NextResponse.json({ error: 'Could not recognize the image format.' }, { status: 415 });
     }
-    const objectPath = `items/${encodeURIComponent(admin.RestaurantID)}/${crypto.randomUUID()}.${png ? 'png' : 'jpg'}`;
+    const objectPath = `items/${encodeURIComponent(admin.RestaurantID)}/${crypto.randomUUID()}.${image.extension}`;
     const cleanBaseUrl = supabaseUrl.replace(/\/$/, '');
 
     const uploadRes = await fetch(
@@ -45,7 +67,7 @@ export async function POST(request: NextRequest) {
         headers: {
           ...(supabaseKey.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${supabaseKey}` }),
           apikey: supabaseKey,
-          'Content-Type': png ? 'image/png' : 'image/jpeg',
+          'Content-Type': image.mime,
         },
         redirect: 'error',
         body: bytes,
