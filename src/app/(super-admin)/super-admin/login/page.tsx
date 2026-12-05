@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, ShieldCheck, Loader2, User, Sun, Moon } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { verifyLogin } from '@/lib/demoAuthState';
+import { signIn } from 'next-auth/react';
 
 export default function SuperAdminLoginPage() {
   const router = useRouter();
@@ -69,22 +69,37 @@ export default function SuperAdminLoginPage() {
     setError('');
 
     try {
-      setTimeout(() => {
-        const id = email.trim() || 'chatgptusets@gmail.com';
+      const id = email.trim();
+      if (!id || !password) {
+        setError('Please enter your email and password.');
+        setLoading(false);
+        return;
+      }
 
-        if (rememberMe) {
-          localStorage.setItem('super_admin_remember', id);
-        } else {
-          localStorage.removeItem('super_admin_remember');
-        }
-        
-        sessionStorage.setItem('super_admin_auth', 'true');
-        sessionStorage.setItem('super_admin_email', id);
-        
-        router.push('/super-admin/restaurants');
-        router.refresh();
-      }, 400);
-    } catch (err) {
+      const result = await signIn('credentials', {
+        redirect: false,
+        email: id,
+        password,
+      });
+
+      if (result?.error) {
+        setError(result.error);
+        setLoading(false);
+        return;
+      }
+
+      if (rememberMe) {
+        localStorage.setItem('super_admin_remember', id);
+      } else {
+        localStorage.removeItem('super_admin_remember');
+      }
+
+      sessionStorage.setItem('super_admin_auth', 'true');
+      sessionStorage.setItem('super_admin_email', id);
+
+      router.push('/super-admin/restaurants');
+      router.refresh();
+    } catch {
       setError('An error occurred. Please try again.');
       setLoading(false);
     }
@@ -96,41 +111,59 @@ export default function SuperAdminLoginPage() {
     setError('');
     setSuccess('');
 
-    if (password && confirmPassword && password !== confirmPassword) {
+    if (!fullName.trim() || !email.trim() || !password) {
+      setError('Please fill in all required fields.');
+      setLoading(false);
+      return;
+    }
+
+    if (password !== confirmPassword) {
       setError('Passwords do not match.');
       setLoading(false);
       return;
     }
 
     try {
-      setTimeout(() => {
-        const registeredName = fullName.trim() || 'Super Admin';
-        const registeredEmail = email.trim() || 'admin@qmenu.com';
+      const registeredName = fullName.trim();
+      const registeredEmail = email.trim().toLowerCase();
 
-        if (typeof window !== 'undefined') {
-          // Store Super Admin profile in localStorage so it reflects across Settings and Layout
-          localStorage.setItem('super_admin_name', registeredName);
-          localStorage.setItem('super_admin_email', registeredEmail);
-          if (password) {
-            localStorage.setItem('super_admin_password', password);
-          }
-          if (rememberMe) {
-            localStorage.setItem('super_admin_remember', registeredEmail);
-          }
+      const res = await fetch('/api/super-admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: registeredName,
+          email: registeredEmail,
+          password,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Registration failed.');
+        setLoading(false);
+        return;
+      }
 
-          // Set active session auth
-          sessionStorage.setItem('super_admin_auth', 'true');
-          sessionStorage.setItem('super_admin_name', registeredName);
-          sessionStorage.setItem('super_admin_email', registeredEmail);
+      await signIn('credentials', {
+        redirect: false,
+        email: registeredEmail,
+        password,
+      });
+
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('super_admin_name', registeredName);
+        localStorage.setItem('super_admin_email', registeredEmail);
+        if (rememberMe) {
+          localStorage.setItem('super_admin_remember', registeredEmail);
         }
+        sessionStorage.setItem('super_admin_auth', 'true');
+        sessionStorage.setItem('super_admin_name', registeredName);
+        sessionStorage.setItem('super_admin_email', registeredEmail);
+      }
 
-        setSuccess('Super Admin account created successfully! Redirecting...');
-        setTimeout(() => {
-          router.push('/super-admin/restaurants');
-          router.refresh();
-        }, 500);
-      }, 400);
-    } catch (err) {
+      setSuccess('Super Admin account created successfully! Redirecting...');
+      router.push('/super-admin/restaurants');
+      router.refresh();
+    } catch {
       setError('Registration failed. Please try again.');
       setLoading(false);
     }
@@ -444,38 +477,6 @@ export default function SuperAdminLoginPage() {
             className="text-xs text-orange-500 hover:text-orange-400 transition-colors font-medium"
           >
             {isRegister ? 'Already registered? Sign In instead' : 'Need a new Super Admin account? Register here'}
-          </button>
-        </div>
-
-        {/* Developer Reset Button */}
-        <div className="mt-4 text-center">
-          <button 
-            type="button" 
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                sessionStorage.removeItem('super_admin_auth');
-                sessionStorage.removeItem('super_admin_email');
-                sessionStorage.removeItem('super_admin_name');
-                localStorage.removeItem('super_admin_remember');
-                localStorage.removeItem('super_admin_name');
-                localStorage.removeItem('super_admin_email');
-                localStorage.removeItem('super_admin_password');
-                localStorage.removeItem('staffSetupCompleted');
-                localStorage.removeItem('staffRegisteredUsername');
-                localStorage.removeItem('staffRegisteredEmail');
-                localStorage.removeItem('staffRegisteredPassword');
-                localStorage.removeItem('qmenu_demo_staff_account');
-                setEmail('');
-                setPassword('');
-                setFullName('');
-                setConfirmPassword('');
-                alert("Demo state has been reset! All Super Admin data is back to fresh state.");
-                window.location.reload();
-              }
-            }}
-            className="text-xs text-gray-400 hover:text-gray-300 underline transition-colors"
-          >
-            [Dev Only] Reset Demo State
           </button>
         </div>
       </div>
