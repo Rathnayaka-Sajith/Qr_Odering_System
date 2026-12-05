@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { parseMenuCsv } from '@/lib/menu-csv';
-import { dbFields } from '@/lib/admin-mock-data';
+import { dbFields } from '@/lib/admin-data';
+import { SkeletonBlock, SkeletonStatus } from '@/components/admin/AdminSkeleton';
 import CsvUploadZone from '@/components/admin/CsvUploadZone';
 import ColumnMapper from '@/components/admin/ColumnMapper';
 import { FileSpreadsheet, CheckCircle2 } from 'lucide-react';
@@ -18,11 +19,13 @@ export default function ImportPage() {
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const mappingComplete = dbFields.every(f => !f.required || mapping[f.field.toLowerCase().replace(/\s+/g, '_')]);
   const [error, setError] = useState('');
+  const [readingFile, setReadingFile] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importedCount, setImportedCount] = useState(0);
 
   const handleFileUpload = async (file: File) => {
     setError('');
+    setReadingFile(true);
     try {
       if (!file.name.toLowerCase().endsWith('.csv')) throw new Error('Choose a CSV file.');
       const { headers, rows } = parseMenuCsv(await file.text());
@@ -32,6 +35,8 @@ export default function ImportPage() {
       setStep('mapping');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not read the file.');
+    } finally {
+      setReadingFile(false);
     }
   };
 
@@ -89,7 +94,16 @@ export default function ImportPage() {
       {error && <p role="alert" className="text-red-600">{error}</p>}
       {step === 'upload' && (
         <div className="mt-8 animate-slideUp">
-          <CsvUploadZone onFileUpload={handleFileUpload} uploadedFile={uploadedFile} />
+          {readingFile ? (
+            <SkeletonStatus label="Reading CSV file">
+              <div className="glass-card flex min-h-80 flex-col items-center justify-center gap-4 rounded-3xl p-8 sm:min-h-[360px]">
+                <SkeletonBlock className="size-16" />
+                <SkeletonBlock className="h-6 w-52 max-w-full" />
+                <SkeletonBlock className="h-4 w-40" />
+                <SkeletonBlock className="h-11 w-36" />
+              </div>
+            </SkeletonStatus>
+          ) : <CsvUploadZone onFileUpload={handleFileUpload} uploadedFile={uploadedFile} />}
         </div>
       )}
 
@@ -119,6 +133,7 @@ export default function ImportPage() {
           <div className="flex justify-end mt-6">
             <button
               disabled={!mappingComplete || importing}
+              aria-busy={importing}
               onClick={handleImportSubmit}
               className={`px-8 py-3 rounded-2xl font-semibold transition-all duration-300 ${
                 mappingComplete && !importing
@@ -126,7 +141,12 @@ export default function ImportPage() {
                   : 'bg-gray-200/50 dark:bg-gray-800/50 text-gray-400 cursor-not-allowed'
               }`}
             >
-              {importing ? 'Importing...' : 'Review & Import'}
+              {importing ? (
+                <>
+                  <span role="status" className="sr-only">Importing menu items</span>
+                  <SkeletonBlock className="h-6 w-32" />
+                </>
+              ) : 'Review & Import'}
             </button>
           </div>
         </div>

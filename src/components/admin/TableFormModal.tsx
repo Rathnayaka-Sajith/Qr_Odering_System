@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { RestaurantTable, TableStatus } from '@/lib/admin-mock-data';
+import { RestaurantTable, TableStatus } from '@/lib/admin-data';
 import { X, Grid3X3 } from 'lucide-react';
 
 interface TableFormModalProps {

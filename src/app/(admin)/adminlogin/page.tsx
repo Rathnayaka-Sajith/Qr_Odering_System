@@ -1,7 +1,9 @@
 'use client';
 
+import { SkeletonBlock } from '@/components/admin/AdminSkeleton';
+
 import { useState, useEffect } from 'react';
-import { Mail, Lock, Eye, EyeOff, UtensilsCrossed, Loader2, AlertCircle } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, UtensilsCrossed, AlertCircle } from 'lucide-react';
 
 
 export default function AdminLoginPage() {
@@ -152,12 +154,13 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={loading}
+            aria-busy={loading}
             className="w-full flex justify-center items-center bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl py-3 px-4 shadow-lg shadow-orange-600/30 hover:shadow-orange-600/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:text-gray-100 mt-2"
           >
             {loading ? (
               <>
-                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                Please wait...
+                <span role="status" className="sr-only">Signing in</span>
+                <SkeletonBlock className="h-6 w-24 !bg-white/30" />
               </>
             ) : (
               firstLogin ? 'Save password and sign in' : 'Sign In'

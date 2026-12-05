@@ -5,7 +5,7 @@ import Sidebar from '@/components/admin/Sidebar';
 import Header from '@/components/admin/Header';
 import { NavContext } from '@/context/NavContext';
 
-export default function DashboardShell({ children }: { children: React.ReactNode }) {
+export default function DashboardShell({ children, adminName, adminEmail }: { children: React.ReactNode; adminName: string; adminEmail: string }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -46,7 +46,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           onMobileClose={() => setMobileMenuOpen(false)}
         />
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          <Header onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)} />
+          <Header adminName={adminName} adminEmail={adminEmail} onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)} />
           <main className="flex-1 overflow-y-auto p-6 md:p-8">
             {children}
           </main>

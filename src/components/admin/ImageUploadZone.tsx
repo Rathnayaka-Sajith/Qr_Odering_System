@@ -34,8 +34,6 @@ export default function ImageUploadZone({ currentImage, onImageChange }: ImageUp
   };
 
   const processFile = (file: File) => {
-    if (!file.type.startsWith('image/')) return;
-    
     const url = URL.createObjectURL(file);
     setPreview(url);
     onImageChange(file);
@@ -79,7 +77,7 @@ export default function ImageUploadZone({ currentImage, onImageChange }: ImageUp
     >
       <input 
         type="file" 
-        accept="image/jpeg,image/png"
+        accept="image/*,.avif,.bmp,.gif,.heic,.heif,.svg,.tif,.tiff,.webp"
         className="hidden" 
         ref={fileInputRef}
         onChange={handleFileChange}
@@ -104,7 +102,7 @@ export default function ImageUploadZone({ currentImage, onImageChange }: ImageUp
         <div className="flex flex-col items-center justify-center py-4">
           <CloudUpload className="w-10 h-10 text-gray-400 dark:text-gray-500 mb-3" />
           <p className="text-gray-500 dark:text-gray-400 mb-1">Drag & drop image here, or click to browse</p>
-          <p className="text-xs text-gray-400 dark:text-gray-500">PNG, JPG up to 5MB</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500">Image files up to 5 MB</p>
         </div>
       )}
     </div>

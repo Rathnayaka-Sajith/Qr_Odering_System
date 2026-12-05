@@ -1,9 +1,10 @@
 'use client';
 
+import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
+
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { mockDashboardStats } from '@/lib/admin-mock-data';
 import { useNav } from '@/context/NavContext';
 import { 
   LayoutDashboard, 
@@ -21,7 +22,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const { collapseNav, restoreNav } = useNav();
   const statIcons = [Grid3X3, ShoppingCart, UtensilsCrossed, Banknote];
-  const [statsCards, setStatsCards] = useState(mockDashboardStats.map(card => ({ ...card, value: '...' })));
+  const [statsCards, setStatsCards] = useState<{ label: string; value: string }[]>([]);
   const [statsError, setStatsError] = useState('');
   const [tablesDetailedData, setTablesDetailedData] = useState<{ total: number; occupied: string[]; available: string[]; reserved: string[] }>({
     total: 0, occupied: [], available: [], reserved: [],
@@ -38,10 +39,10 @@ export default function DashboardPage() {
         if (!active) return;
         if (!data?.stats) throw new Error('Statistics unavailable');
         setStatsCards([
-          { label: 'Total Tables', value: String(data.stats.totalTables), change: '+0%', changeType: 'neutral', icon: 'Grid3X3' },
-          { label: 'Active Orders', value: String(data.stats.activeOrders), change: '+0%', changeType: 'neutral', icon: 'ShoppingCart' },
-          { label: 'Menu Items', value: String(data.stats.menuItems), change: '+0%', changeType: 'neutral', icon: 'UtensilsCrossed' },
-          { label: "Today's Revenue", value: data.stats.todayRevenue, change: '+0%', changeType: 'neutral', icon: 'DollarSign' },
+          { label: 'Total Tables', value: String(data.stats.totalTables) },
+          { label: 'Active Orders', value: String(data.stats.activeOrders) },
+          { label: 'Menu Items', value: String(data.stats.menuItems) },
+          { label: "Today's Revenue", value: data.stats.todayRevenue },
         ]);
         if (data.tablesDetailed) setTablesDetailedData(data.tablesDetailed);
         if (data.activeOrders) setActiveOrdersData(data.activeOrders);
@@ -98,10 +99,10 @@ export default function DashboardPage() {
         </h1>
       </div>
 
+      {!statsError && statsCards.length === 0 && <AdminSkeleton view="dashboard" />}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {statsCards.map((stat, index) => {
           const Icon = statIcons[index] || LayoutDashboard;
-          const isPositive = stat.change.startsWith('+');
 
           return (
             <button 
@@ -152,14 +153,14 @@ export default function DashboardPage() {
           </Link>
 
           <Link 
-            href="/dashboard/menu-sync"
+            href="/dashboard/import"
             className="glass-card rounded-2xl hover:scale-[1.02] p-5 group flex items-center gap-4 cursor-pointer"
           >
             <div className="w-10 h-10 rounded-xl bg-orange-500/10 dark:bg-orange-500/20 border border-orange-500/20 flex items-center justify-center group-hover:bg-orange-500/20 dark:group-hover:bg-orange-500/30 transition-colors">
               <Upload className="w-5 h-5 text-gray-500 dark:text-gray-400 group-hover:text-orange-500 transition-colors" />
             </div>
             <span className="font-medium text-gray-700 dark:text-gray-200 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
-              Menu Sync
+              Import
             </span>
           </Link>
         </div>

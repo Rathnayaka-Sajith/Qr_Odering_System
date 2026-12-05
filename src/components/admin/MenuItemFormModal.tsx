@@ -1,15 +1,37 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { AdminMenuItem } from '@/lib/admin-mock-data';
+import { AdminMenuItem } from '@/lib/admin-data';
 import { X, Plus, UtensilsCrossed } from 'lucide-react';
 import ImageUploadZone from './ImageUploadZone';
+import { SkeletonBlock, SkeletonStatus } from './AdminSkeleton';
 
 interface MenuItemFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   item?: AdminMenuItem | null;
   onSave: (item: Partial<AdminMenuItem>) => void;
+}
+
+async function convertImageToPng(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Image conversion unavailable.');
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!png) throw new Error('Image conversion failed.');
+    return png;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: MenuItemFormModalProps) {
@@ -85,9 +107,19 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
       return;
     }
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      const res = await fetch('/api/admin/upload', { method: 'POST', body: formData });
+      const upload = (image: Blob, name: string) => {
+        const formData = new FormData();
+        formData.append('file', image, name);
+        return fetch('/api/admin/upload', { method: 'POST', body: formData });
+      };
+      let res = await upload(file, file.name);
+      if (res.status === 415 && requestId === uploadRequest.current) {
+        const converted = await convertImageToPng(file).catch(() => {
+          throw new Error('This browser could not open the image. Export it as PNG or WebP and try again.');
+        });
+        if (requestId !== uploadRequest.current) return;
+        res = await upload(converted, 'converted.png');
+      }
       const data = await res.json();
       if (!res.ok || !data.url) throw new Error(data.error || 'Image upload failed.');
       if (requestId === uploadRequest.current) setImage(data.url);
@@ -207,8 +239,16 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Image
             </label>
-            <ImageUploadZone currentImage={image} onImageChange={handleImageChange} />
-            {uploading && <p role="status">Uploading image...</p>}
+            <div className="relative">
+              <ImageUploadZone currentImage={image} onImageChange={handleImageChange} />
+              {uploading && (
+                <div className="pointer-events-none absolute inset-0 rounded-2xl bg-white/90 p-6 dark:bg-gray-900/90">
+                  <SkeletonStatus label="Uploading image">
+                    <SkeletonBlock className="mx-auto h-40 w-full max-w-64" />
+                  </SkeletonStatus>
+                </div>
+              )}
+            </div>
             {uploadError && <p role="alert">{uploadError} Remove the selection or choose another image.</p>}
           </div>
 

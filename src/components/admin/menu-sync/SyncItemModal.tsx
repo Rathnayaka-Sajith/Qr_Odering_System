@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Upload, Check, Camera, TrendingUp, CloudUpload, Image as ImageIcon } from 'lucide-react';
-import { SyncMenuItem, syncCategories } from '@/lib/menu-sync-mock-data';
+import { SyncMenuItem, syncCategories } from '@/lib/menu-sync-data';
 
 interface SyncItemModalProps {
   item: SyncMenuItem;

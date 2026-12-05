@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 // Assuming dbFields exists in this location based on requirements
-import { dbFields } from '@/lib/admin-mock-data';
+import { dbFields } from '@/lib/admin-data';
 
 const fields = dbFields.map((f) => ({
   id: f.field.toLowerCase().replace(/\s+/g, '_'),

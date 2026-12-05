@@ -1,20 +1,25 @@
 'use client';
 
+import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
+
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { User, Lock, Mail, Save, AlertCircle } from 'lucide-react';
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'info' | 'password'>('info');
   
   // User info state loaded from Supabase RestaurantAdmin
-  const [name, setName] = useState('Admin User');
-  const [email, setEmail] = useState('admin@qroder.com');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [isSaved, setIsSaved] = useState(false);
 
   useEffect(() => {
@@ -22,12 +27,14 @@ export default function ProfilePage() {
     fetch('/api/admin/profile')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (active && data?.profile) {
+        if (!data?.profile) throw new Error('Profile unavailable');
+        if (active) {
+          setLoadState('ready');
           setName(data.profile.name || '');
           setEmail(data.profile.email || '');
         }
       })
-      .catch(() => {});
+      .catch(() => { if (active) setLoadState('error'); });
     return () => {
       active = false;
     };
@@ -42,6 +49,7 @@ export default function ProfilePage() {
         body: JSON.stringify({ name, email }),
       });
       if (res.ok) {
+        router.refresh();
         setIsSaved(true);
         setTimeout(() => setIsSaved(false), 3000);
       }
@@ -115,7 +123,9 @@ export default function ProfilePage() {
 
         {/* Content Area */}
         <div className="flex-1 p-8">
-          {activeTab === 'info' && (
+          {activeTab === 'info' && loadState === 'loading' && <AdminSkeleton view="profile" />}
+          {activeTab === 'info' && loadState === 'error' && <p role="alert">Could not load your profile. Refresh to try again.</p>}
+          {activeTab === 'info' && loadState === 'ready' && (
             <div className="animate-slideUp">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Profile Information</h2>
               <form onSubmit={handleUpdateInfo} className="space-y-6 max-w-md">

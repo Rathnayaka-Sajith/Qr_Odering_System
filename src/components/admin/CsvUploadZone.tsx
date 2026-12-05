@@ -36,9 +36,9 @@ export default function CsvUploadZone({ onFileUpload, uploadedFile }: CsvUploadZ
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      processFile(e.target.files[0]);
-    }
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (file) processFile(file);
   };
 
   const formatFileSize = (bytes: number) => {
@@ -54,7 +54,7 @@ export default function CsvUploadZone({ onFileUpload, uploadedFile }: CsvUploadZ
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`border-2 border-dashed rounded-3xl p-16 text-center transition-all duration-300 backdrop-blur-sm ${
+      className={`border-2 border-dashed rounded-3xl px-6 py-12 sm:p-16 text-center transition-all duration-300 backdrop-blur-sm ${
         isDragging 
           ? 'border-orange-500 bg-orange-500/10 shadow-xl shadow-orange-500/10' 
           : 'border-white/30 dark:border-white/10 bg-white/30 dark:bg-white/5 hover:border-orange-300 dark:hover:border-orange-500/30'

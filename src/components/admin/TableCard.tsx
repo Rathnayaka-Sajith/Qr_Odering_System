@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { RestaurantTable } from '@/lib/admin-mock-data';
+import { RestaurantTable } from '@/lib/admin-data';
 import { 
   SlidersHorizontal, QrCode, Printer, MoreHorizontal, X,
   Umbrella, Utensils, Sofa, Wine, DoorOpen,
