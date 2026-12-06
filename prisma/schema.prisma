@@ -66,6 +66,7 @@ enum SessionStatus {
 enum OrderStatus {
   PLACED
   CONFIRMED
+  PREPARING
   PREPARED
   SERVED
   CANCELLED
