@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, 
+  ClipboardList,
   Grid3X3, 
   UtensilsCrossed, 
   Upload, 
@@ -17,6 +18,7 @@ import {
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/dashboard/tables', label: 'Tables', icon: Grid3X3 },
+  { href: '/dashboard/orders', label: 'Orders', icon: ClipboardList },
   { href: '/dashboard/menu', label: 'Menu', icon: UtensilsCrossed },
   { href: '/dashboard/import', label: 'Import', icon: Upload },
   { href: '/dashboard/analysis', label: 'Analysis & Reports', icon: BarChart3 },

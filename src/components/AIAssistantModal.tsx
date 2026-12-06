@@ -163,23 +163,33 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
       // Execute validated clientAction if explicitly requested by the user (e.g. "Add Kottu to cart")
       if (data.clientAction && data.clientAction.type === "ADD_TO_CART" && data.clientAction.mealId) {
         const meal = ALL_ITEMS.find(i => i.id === Number(data.clientAction.mealId));
-        if (meal) {
-          const pIdx = Number(data.clientAction.portionIdx || 0);
-          const portion = meal.portions[pIdx] || meal.portions[0];
-          const qty = Number(data.clientAction.quantity || 1);
-          for (let i = 0; i < qty; i++) {
-            addToCart({
-              id: parseInt(`${meal.id}${pIdx}`),
-              title: `${meal.title} (${portion.name})`,
-              price: portion.price,
-              image: meal.image,
-            });
+        const restaurantId = params?.restaurantId;
+        if (meal && typeof restaurantId === "string") {
+          const menuResponse = await fetch(`/api/customer-menu?restaurantId=${encodeURIComponent(restaurantId)}`);
+          const menuData = await menuResponse.json();
+          const available = menuResponse.ok && menuData.items.find((item: { title: string }) =>
+            item.title.toLowerCase() === meal.title.toLowerCase()
+          );
+          const quantity = Number(data.clientAction.quantity || 1);
+          if (available && Number.isInteger(quantity) && quantity > 0 && quantity <= 50) {
+            for (let i = 0; i < quantity; i++) {
+              addToCart({ id: available.id, restaurantId, title: available.title, price: available.price, image: available.image });
+            }
+          } else {
+            data.reply = 'This item is unavailable on the current restaurant menu.';
+            data.message = data.reply;
           }
         }
       } else if (data.clientAction && data.clientAction.type === "NAVIGATE" && data.clientAction.route) {
         const restaurantId = (params?.restaurantId as string) || "le-bistro";
         handleClose();
-        router.push(`/${restaurantId}/${data.clientAction.route}`);
+        const currentQuery = new URLSearchParams(window.location.search);
+        const table = currentQuery.get("table");
+        const qr = currentQuery.get("t");
+        const query = new URLSearchParams();
+        if (table) query.set("table", table);
+        if (qr) query.set("t", qr);
+        router.push(`/${restaurantId}/${data.clientAction.route}${query.size ? "?" + query : ""}`);
       }
 
       setMessages(prev => [

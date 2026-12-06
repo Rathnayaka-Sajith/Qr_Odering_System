@@ -13,6 +13,7 @@ export function SkeletonStatus({ label, children }: { label: string; children: R
   );
 }
 
+export function AdminSkeleton({ view }: { view: 'dashboard' | 'tables' | 'menu' | 'profile' | 'orders' }) {
 export function AdminSkeleton({ view }: { view: 'dashboard' | 'tables' | 'menu' | 'profile' }) {
   if (view === 'profile') {
     return (
@@ -31,6 +32,9 @@ export function AdminSkeleton({ view }: { view: 'dashboard' | 'tables' | 'menu' 
     );
   }
 
+  if (view === 'menu' || view === 'orders') {
+    return (
+      <SkeletonStatus label={view === 'orders' ? 'Loading orders' : 'Loading menu items'}>
   if (view === 'menu') {
     return (
       <SkeletonStatus label="Loading menu items">

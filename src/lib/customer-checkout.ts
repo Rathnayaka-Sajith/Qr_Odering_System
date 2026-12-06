@@ -1,0 +1,43 @@
+import type { PaymentMethod, PaymentStatus } from '@/generated/prisma/enums';
+import type { OrderStatus } from '@/lib/admin-orders';
+
+export type CustomerMenuItem = {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  price: number;
+  image: string;
+};
+
+export type CustomerOrder = {
+  id: string;
+  restaurantId: string;
+  table: number;
+  bill: { amount: string; method: PaymentMethod; status: PaymentStatus } | null;
+  items: { id: string; name: string; quantity: number; status: OrderStatus; subtotal: string }[];
+};
+
+export function tableSearch(params: { get(name: string): string | null }) {
+  const result = new URLSearchParams();
+  for (const key of ['table', 't']) {
+    const value = params.get(key);
+    if (value) result.set(key, value);
+  }
+  return result.size ? `?${result}` : '';
+}
+
+export function orderToken(orderId: string) {
+  return sessionStorage.getItem(`qmenu-order:${orderId}`);
+}
+
+export async function loadCustomerOrder(orderId: string, signal?: AbortSignal): Promise<CustomerOrder> {
+  const token = orderToken(orderId);
+  if (!token) throw new Error('Open this order in the tab where you placed it.');
+  const response = await fetch(`/api/orders?id=${encodeURIComponent(orderId)}`, {
+    headers: { 'x-checkout-token': token }, signal,
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Could not load the order.');
+  return data;
+}

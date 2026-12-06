@@ -11,6 +11,7 @@ export type SpiceLevel = "mild" | "medium" | "spicy" | "fiery";
 
 export interface MenuItem {
   id: number;
+  databaseId?: string;
   title: string;
   description: string;
   category: string;
