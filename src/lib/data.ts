@@ -9,14 +9,31 @@ export interface Portion {
 
 export type SpiceLevel = "mild" | "medium" | "spicy" | "fiery";
 
+export interface MenuTag {
+  tagID: string;
+  name: string;
+  description?: string | null;
+}
+
+export interface MenuOffer {
+  offerID: string;
+  discountType: string;
+  value: number;
+  criteria?: string | null;
+}
+
 export interface MenuItem {
   id: number;
+  itemId?: string;
   databaseId?: string;
   title: string;
   description: string;
   category: string;
   portions: Portion[];
   image: string;
+  availabilityStatus?: "AVAILABLE" | "SOLD_OUT" | "HIDDEN";
+  tags?: MenuTag[];
+  offers?: MenuOffer[];
   // Enriched AI Ground-Truth Metadata
   spiceLevel?: SpiceLevel;
   dietary?: ("vegetarian" | "vegan" | "halal" | "gluten-free" | "dairy-free" | "pescatarian")[];

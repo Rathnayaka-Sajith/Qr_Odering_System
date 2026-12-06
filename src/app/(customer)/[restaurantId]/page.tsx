@@ -2,35 +2,107 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { Utensils } from "lucide-react";
+import { Utensils, AlertCircle } from "lucide-react";
 
 export default function WelcomePage() {
   const router = useRouter();
   const params = useParams();
   const restaurantId = params.restaurantId as string;
   const [isFadingOut, setIsFadingOut] = useState(false);
+  const [restaurantName, setRestaurantName] = useState("Colombo Bistro");
+  const [tableNumber, setTableNumber] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!restaurantId) return;
-    
-    // Start prefetching the menu page for an instant transition
-    router.prefetch(`/${restaurantId}/menu`);
 
-    // Trigger the fade-out effect slightly before navigation
-    const animTimer = setTimeout(() => {
-      setIsFadingOut(true);
-    }, 2700);
+    let isMounted = true;
+    let animTimer: ReturnType<typeof setTimeout> | undefined;
+    let navTimer: ReturnType<typeof setTimeout> | undefined;
 
-    // Auto-redirect to menu
-    const navTimer = setTimeout(() => {
-      router.push(`/${restaurantId}/menu`);
-    }, 3200);
+    const searchParams = new URLSearchParams(window.location.search);
+    const tableParam = searchParams.get("table");
+    const tableIdParam = searchParams.get("tableId");
+    const querySuffix = tableIdParam
+      ? `?tableId=${encodeURIComponent(tableIdParam)}`
+      : tableParam
+      ? `?table=${encodeURIComponent(tableParam)}`
+      : "";
+
+    const targetMenuUrl = `/${restaurantId}/menu${querySuffix}`;
+    router.prefetch(targetMenuUrl);
+
+    const loadRestaurant = async () => {
+      try {
+        const res = await fetch(
+          `/api/restaurants/${encodeURIComponent(restaurantId)}${querySuffix}`
+        );
+        const data = await res.json();
+
+        if (!isMounted) return;
+
+        if (!res.ok) {
+          setLoadError(data.error || "Restaurant or table not found");
+          return;
+        }
+
+        if (data.restaurant?.name) {
+          setRestaurantName(data.restaurant.name);
+        }
+        if (data.activeTable?.tableNumber != null) {
+          setTableNumber(data.activeTable.tableNumber);
+          try {
+            sessionStorage.setItem(
+              `qmenu_active_table_${restaurantId}`,
+              JSON.stringify(data.activeTable)
+            );
+          } catch {
+            // ignore storage errors
+          }
+        }
+
+        animTimer = setTimeout(() => {
+          if (isMounted) setIsFadingOut(true);
+        }, 2400);
+
+        navTimer = setTimeout(() => {
+          if (isMounted) router.push(targetMenuUrl);
+        }, 2900);
+      } catch {
+        if (isMounted) {
+          setLoadError("Unable to connect to restaurant server.");
+        }
+      }
+    };
+
+    loadRestaurant();
 
     return () => {
-      clearTimeout(animTimer);
-      clearTimeout(navTimer);
+      isMounted = false;
+      if (animTimer) clearTimeout(animTimer);
+      if (navTimer) clearTimeout(navTimer);
     };
   }, [router, restaurantId]);
+
+  const nameParts = restaurantName.trim().split(/\s+/);
+  const primaryName = nameParts[0] || restaurantName;
+  const secondaryName = nameParts.slice(1).join(" ");
+
+  if (loadError) {
+    return (
+      <div className="relative min-h-[100dvh] sm:min-h-full w-full bg-[#111111] flex flex-col items-center justify-center p-8 text-center text-white">
+        <AlertCircle className="w-12 h-12 text-red-400 mb-4" />
+        <h1 className="text-xl font-bold mb-2">Unable to Open Menu</h1>
+        <p className="text-gray-400 text-sm mb-6">{loadError}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="glass-btn-primary px-6 py-2.5 rounded-full font-semibold text-sm"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className={`relative min-h-[100dvh] sm:min-h-full w-full bg-[#111111] flex flex-col justify-between items-center py-10 transition-opacity duration-500 ${isFadingOut ? 'opacity-0' : 'opacity-100'}`}>
@@ -70,11 +142,18 @@ export default function WelcomePage() {
            <Utensils className="w-7 h-7 text-[#eec777]" />
         </div>
         <h1 className="text-3xl font-bold text-white tracking-[0.15em] uppercase mb-1 drop-shadow-md">
-          Colombo
+          {primaryName}
         </h1>
-        <h2 className="text-xl font-light text-[#eec777] tracking-[0.2em] uppercase">
-          Bistro
-        </h2>
+        {secondaryName && (
+          <h2 className="text-xl font-light text-[#eec777] tracking-[0.2em] uppercase">
+            {secondaryName}
+          </h2>
+        )}
+        {tableNumber != null && (
+          <p className="text-xs text-gray-300 tracking-[0.2em] uppercase mt-3">
+            Table {tableNumber}
+          </p>
+        )}
       </div>
 
       {/* Middle Section: Discover */}
