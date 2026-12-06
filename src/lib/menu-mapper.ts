@@ -7,6 +7,8 @@ export interface DbMenuItemWithRelations {
   Description: string | null;
   Price: { toString(): string } | number;
   AvailabilityStatus: "AVAILABLE" | "SOLD_OUT" | "HIDDEN";
+  Category?: string | null;
+  ImageURL?: string | null;
   Tags: {
     Tag: {
       tagID: string;
@@ -41,8 +43,7 @@ export function mapDbMenuItem(
   const numericId = stableNumericId(dbItem.ItemID, index);
   const dbPrice = Number(dbItem.Price);
 
-  // Match visual metadata (image, category, portion variants) from seeded UI catalog
-  // without altering the EER database schema.
+  // Match optional visual/AI metadata from the local catalog if available
   const catalogMatch =
     ALL_ITEMS.find((item) => item.id === numericId) ??
     ALL_ITEMS.find(
@@ -62,7 +63,7 @@ export function mapDbMenuItem(
     criteria: o.Criteria,
   }));
 
-  // Keep the database Price authoritative for the base portion while preserving portion metadata
+  // Keep database Price authoritative for the base portion while preserving portion metadata
   let portions: Portion[];
   if (catalogMatch && catalogMatch.portions.length > 0) {
     const baseCatalogPrice = catalogMatch.portions[0].price || dbPrice;
@@ -78,18 +79,32 @@ export function mapDbMenuItem(
           }
     );
   } else {
-    portions = [{ name: "Standard", price: dbPrice }];
+    portions = [{ name: "Regular", price: dbPrice }];
   }
+
+  // Prefer the real Supabase ImageURL (uploaded via Admin -> Supabase Storage bucket `menu-images`),
+  // then fall back to local catalog image, then restaurant logo.
+  const dbImageUrl = dbItem.ImageURL?.trim() || "";
+  const resolvedImage =
+    dbImageUrl || catalogMatch?.image || "/restaurant-logo.png";
+
+  // Prefer explicit DB Category when set and non-default, otherwise use catalog match or DB Category
+  const dbCategory = dbItem.Category?.trim() || "";
+  const resolvedCategory =
+    dbCategory && dbCategory !== "Main Course"
+      ? dbCategory
+      : catalogMatch?.category ?? (dbCategory || tags[0]?.name || "Specials");
 
   return {
     ...(catalogMatch ?? {}),
     id: numericId,
     itemId: dbItem.ItemID,
+    databaseId: dbItem.ItemID,
     title: dbItem.Name,
     description: dbItem.Description ?? catalogMatch?.description ?? "",
-    category: catalogMatch?.category ?? tags[0]?.name ?? "Specials",
+    category: resolvedCategory,
     portions,
-    image: catalogMatch?.image ?? "/images/meals/rice-and-curry.jpg",
+    image: resolvedImage,
     availabilityStatus: dbItem.AvailabilityStatus,
     tags,
     offers,

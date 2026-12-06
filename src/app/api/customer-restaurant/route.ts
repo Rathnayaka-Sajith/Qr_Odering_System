@@ -1,15 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ restaurantId: string }> }
-) {
+export async function GET(request: NextRequest) {
   try {
-    const { restaurantId } = await params;
     const searchParams = request.nextUrl.searchParams;
+    const restaurantId = searchParams.get("restaurantId")?.trim();
     const tableParam = searchParams.get("table");
     const tableIdParam = searchParams.get("tableId");
+
+    if (!restaurantId) {
+      return NextResponse.json(
+        { error: "restaurantId query parameter is required" },
+        { status: 400 }
+      );
+    }
 
     const restaurant = await prisma.restaurant.findUnique({
       where: { RestaurantID: restaurantId },
@@ -20,6 +24,7 @@ export async function GET(
         AddressRoad: true,
         AddressCity: true,
         SubscriptionStatus: true,
+        logoUrl: true,
         Contacts: {
           select: {
             ContactNum: true,
@@ -89,42 +94,46 @@ export async function GET(
       activeTable = restaurant.Tables[0];
     }
 
-    return NextResponse.json({
-      restaurant: {
-        restaurantId: restaurant.RestaurantID,
-        name: restaurant.Name,
-        address: {
-          number: restaurant.AddressNumber,
-          road: restaurant.AddressRoad,
-          city: restaurant.AddressCity,
-          formatted: [
-            restaurant.AddressNumber,
-            restaurant.AddressRoad,
-            restaurant.AddressCity,
-          ]
-            .map((part) => part?.trim())
-            .filter(Boolean)
-            .join(", "),
+    return NextResponse.json(
+      {
+        restaurant: {
+          restaurantId: restaurant.RestaurantID,
+          name: restaurant.Name,
+          logoUrl: restaurant.logoUrl,
+          address: {
+            number: restaurant.AddressNumber,
+            road: restaurant.AddressRoad,
+            city: restaurant.AddressCity,
+            formatted: [
+              restaurant.AddressNumber,
+              restaurant.AddressRoad,
+              restaurant.AddressCity,
+            ]
+              .map((part) => part?.trim())
+              .filter(Boolean)
+              .join(", "),
+          },
+          subscriptionStatus: restaurant.SubscriptionStatus,
+          contacts: restaurant.Contacts.map((c) => c.ContactNum),
         },
-        subscriptionStatus: restaurant.SubscriptionStatus,
-        contacts: restaurant.Contacts.map((c) => c.ContactNum),
+        activeTable: activeTable
+          ? {
+              tableId: activeTable.TableID,
+              tableNumber: activeTable.TableNumber,
+              qrCodeString: activeTable.QRCodeString,
+              status: activeTable.Status,
+            }
+          : null,
+        tables: restaurant.Tables.map((t) => ({
+          tableId: t.TableID,
+          tableNumber: t.TableNumber,
+          status: t.Status,
+        })),
       },
-      activeTable: activeTable
-        ? {
-            tableId: activeTable.TableID,
-            tableNumber: activeTable.TableNumber,
-            qrCodeString: activeTable.QRCodeString,
-            status: activeTable.Status,
-          }
-        : null,
-      tables: restaurant.Tables.map((t) => ({
-        tableId: t.TableID,
-        tableNumber: t.TableNumber,
-        status: t.Status,
-      })),
-    });
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
-    console.error("GET /api/restaurants/[restaurantId] error:", error);
+    console.error("GET /api/customer-restaurant error:", error);
     return NextResponse.json(
       { error: "Failed to load restaurant details" },
       { status: 500 }

@@ -23,20 +23,24 @@ export default function WelcomePage() {
     const searchParams = new URLSearchParams(window.location.search);
     const tableParam = searchParams.get("table");
     const tableIdParam = searchParams.get("tableId");
-    const querySuffix = tableIdParam
-      ? `?tableId=${encodeURIComponent(tableIdParam)}`
-      : tableParam
-      ? `?table=${encodeURIComponent(tableParam)}`
-      : "";
+    const tokenParam = searchParams.get("t");
+
+    const apiParams = new URLSearchParams({ restaurantId });
+    if (tableIdParam) apiParams.set("tableId", tableIdParam);
+    else if (tableParam) apiParams.set("table", tableParam);
+
+    const menuParams = new URLSearchParams();
+    if (tableParam) menuParams.set("table", tableParam);
+    if (tokenParam) menuParams.set("t", tokenParam);
+    if (!tableParam && tableIdParam) menuParams.set("tableId", tableIdParam);
+    const querySuffix = menuParams.size ? `?${menuParams.toString()}` : "";
 
     const targetMenuUrl = `/${restaurantId}/menu${querySuffix}`;
     router.prefetch(targetMenuUrl);
 
     const loadRestaurant = async () => {
       try {
-        const res = await fetch(
-          `/api/restaurants/${encodeURIComponent(restaurantId)}${querySuffix}`
-        );
+        const res = await fetch(`/api/customer-restaurant?${apiParams.toString()}`);
         const data = await res.json();
 
         if (!isMounted) return;
