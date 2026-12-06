@@ -3,12 +3,20 @@
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 
+interface BannerItem {
+  id: string | number;
+  image: string;
+  tag: string;
+  title: string;
+  action: string;
+}
+
 const SUPABASE_BANNERS_BASE = `${(
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
   "https://lambfeiqtmkkpkzqniub.supabase.co"
 ).replace(/\/$/, "")}/storage/v1/object/public/banners`;
 
-const PROMOS = [
+const DEFAULT_PROMOS: BannerItem[] = [
   {
     id: 1,
     image: `${SUPABASE_BANNERS_BASE}/le-bistro/banner-offer.jpg`,
@@ -32,7 +40,10 @@ const PROMOS = [
   }
 ];
 
-export function PromoCarousel() {
+export function PromoCarousel({ restaurantId = "le-bistro" }: { restaurantId?: string }) {
+  const [promos, setPromos] = useState<BannerItem[]>(
+    restaurantId === "le-bistro" ? DEFAULT_PROMOS : []
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isUserScrolling = useRef(false);
@@ -41,10 +52,33 @@ export function PromoCarousel() {
   const scrollLeft = useRef(0);
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/banners?restaurantId=${encodeURIComponent(restaurantId)}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!controller.signal.aborted && Array.isArray(data?.banners)) {
+          if (data.banners.length > 0) {
+            setPromos(data.banners);
+            setCurrentIndex(0);
+          } else if (restaurantId !== "le-bistro") {
+            setPromos([]);
+          }
+        }
+      })
+      .catch(() => {
+        // keep initial fallback for le-bistro
+      });
+    return () => controller.abort();
+  }, [restaurantId]);
+
+  useEffect(() => {
+    if (promos.length <= 1) return;
     const timer = setInterval(() => {
       if (isUserScrolling.current || isDragging.current) return;
       setCurrentIndex((prev) => {
-        const next = (prev + 1) % PROMOS.length;
+        const next = (prev + 1) % promos.length;
         if (scrollRef.current) {
           scrollRef.current.scrollTo({
             left: next * scrollRef.current.clientWidth,
@@ -55,14 +89,14 @@ export function PromoCarousel() {
       });
     }, 4000);
     return () => clearInterval(timer);
-  }, []);
+  }, [promos.length]);
 
   const handleScroll = () => {
     if (scrollRef.current) {
       const left = scrollRef.current.scrollLeft;
       const width = scrollRef.current.clientWidth;
       const newIndex = Math.round(left / width);
-      if (newIndex !== currentIndex && newIndex >= 0 && newIndex < PROMOS.length) {
+      if (newIndex !== currentIndex && newIndex >= 0 && newIndex < promos.length) {
         setCurrentIndex(newIndex);
       }
     }
@@ -107,6 +141,8 @@ export function PromoCarousel() {
     setTimeout(() => { isUserScrolling.current = false; }, 4000);
   };
 
+  if (promos.length === 0) return null;
+
   return (
     <div className="relative mb-6 group cursor-grab active:cursor-grabbing">
       <div 
@@ -122,7 +158,7 @@ export function PromoCarousel() {
         onMouseUp={handleMouseUpOrLeave}
         onMouseLeave={handleMouseUpOrLeave}
       >
-        {PROMOS.map((promo, idx) => (
+        {promos.map((promo, idx) => (
           <div 
             key={promo.id}
             className="min-w-full relative h-full snap-center shrink-0 pointer-events-none"
@@ -167,7 +203,7 @@ export function PromoCarousel() {
 
       {/* Dots Indicator */}
       <div className="absolute bottom-3 right-5 flex gap-1.5 pointer-events-none">
-        {PROMOS.map((_, idx) => (
+        {promos.map((_, idx) => (
           <div 
             key={idx} 
             className={`h-1.5 rounded-full transition-all duration-300 ${
