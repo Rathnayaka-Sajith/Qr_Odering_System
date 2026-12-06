@@ -59,11 +59,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const qrUrl = new URL(`/${encodeURIComponent(restaurantId)}/menu`, process.env.APP_PUBLIC_URL || request.nextUrl.origin);
+    qrUrl.searchParams.set('table', String(tableNumber));
+    qrUrl.searchParams.set('t', crypto.randomUUID());
     const created = await prisma.restaurantTable.create({
       data: {
         RestaurantID: restaurantId,
         TableNumber: tableNumber,
-        QRCodeString: `https://qmenu.lk/${restaurantId}/menu?table=${tableNumber}&t=${Date.now()}`,
+        QRCodeString: qrUrl.toString(),
         Status: mapUiTableStatus(body.status),
         Seats: Number(body.seats) > 0 ? Number(body.seats) : 4,
         Shape: body.shape || 'Square',

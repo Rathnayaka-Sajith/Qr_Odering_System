@@ -23,6 +23,7 @@ export type AdminOrder = {
   table: number;
   placedAt: string;
   cancelled: boolean;
+  awaitingPayment: boolean;
   items: { id: string; name: string; quantity: number; status: OrderStatus }[];
   bill: { amount: string; method: PaymentMethod; status: PaymentStatus } | null;
 };

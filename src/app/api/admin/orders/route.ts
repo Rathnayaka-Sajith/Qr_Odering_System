@@ -32,6 +32,7 @@ export async function GET() {
         table: session.Table.TableNumber,
         placedAt: first.OrderTime.toISOString(),
         cancelled: session.SessionStatus === 'CANCELLED',
+        awaitingPayment: session.SessionStatus === 'CHECKOUT_LOCKED' && session.Bill?.PaymentMethod === 'PAYHERE',
         items: session.OrderItems.map(item => ({
           id: item.OrderItemID, name: item.MenuItem.Name, quantity: item.Quantity, status: item.OrderStatus,
         })),
@@ -55,6 +56,18 @@ export async function PATCH(request: Request) {
     const admin = await currentAdmin();
     if (!admin) return unauthorized();
     const body = await request.json().catch(() => null);
+    if (body?.action === 'mark-cash-paid' && typeof body.id === 'string') {
+      const result = await prisma.bill.updateMany({
+        where: {
+          OrderSessionID: body.id, PaymentMethod: 'CASH', PaymentStatus: 'PENDING',
+          OrderSession: { Table: { RestaurantID: admin.RestaurantID }, SessionStatus: { not: 'CANCELLED' } },
+        },
+        data: { PaymentStatus: 'PAID' },
+      });
+      return result.count
+        ? NextResponse.json({ status: 'PAID' })
+        : NextResponse.json({ error: 'This cash bill can no longer be marked paid. Refresh to check it.' }, { status: 409 });
+    }
     if (typeof body?.id !== 'string' || typeof body.status !== 'string' ||
         !Object.hasOwn(orderStatusLabels, body.status)) {
       return NextResponse.json({ error: 'A valid item and current status are required.' }, { status: 400 });
@@ -66,7 +79,10 @@ export async function PATCH(request: Request) {
       where: {
         OrderItemID: body.id,
         OrderStatus: current,
-        OrderSession: { Table: { RestaurantID: admin.RestaurantID }, SessionStatus: { not: 'CANCELLED' } },
+        OrderSession: {
+          Table: { RestaurantID: admin.RestaurantID }, SessionStatus: { not: 'CANCELLED' },
+          NOT: { SessionStatus: 'CHECKOUT_LOCKED', Bill: { PaymentMethod: 'PAYHERE' } },
+        },
       },
       data: { OrderStatus: status },
     });
