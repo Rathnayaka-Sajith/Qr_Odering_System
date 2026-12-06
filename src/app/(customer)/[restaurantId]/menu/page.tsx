@@ -12,6 +12,7 @@ import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { MenuItemCard } from "@/components/MenuItemCard";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { ProductModal } from "@/components/ProductModal";
+import { PromoCarousel } from "@/components/PromoCarousel";
 import { AIAssistantModal } from "@/components/AIAssistantModal";
 import { DraggableFAB } from "@/components/DraggableFAB";
 import { useAIAssistant } from "@/context/AIAssistantContext";
@@ -349,6 +350,9 @@ export default function MenuPage() {
       </div>
 
       <div className="px-4 py-2">
+        {/* Auto-Rolling Promotional Banner */}
+        <PromoCarousel restaurantId={restaurantId} />
+
         {/* Categories */}
         <CategoryFilter
           categories={categories}
