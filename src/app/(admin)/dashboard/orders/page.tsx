@@ -69,11 +69,33 @@ export default function OrdersPage() {
     }
   }
 
+  async function markCashPaid(orderId: string) {
+    if (!confirm('Has the restaurant received the cash payment for this order?')) return;
+    setUpdating(orderId);
+    setUpdateError('');
+    try {
+      const response = await fetch('/api/admin/orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'mark-cash-paid', id: orderId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not record the cash payment.');
+      setOrders(current => current?.map(order => order.id === orderId && order.bill
+        ? { ...order, bill: { ...order.bill, status: 'PAID' } }
+        : order) ?? null);
+    } catch (error) {
+      setUpdateError(error instanceof Error ? error.message : 'Could not record the cash payment.');
+    } finally {
+      setUpdating(null);
+    }
+  }
+
   const query = search.trim().toLowerCase();
   const visibleOrders = orders?.filter(order => {
     const matchesStatus = filter === 'ALL' || (order.cancelled
       ? filter === 'CANCELLED'
-      : order.items.some(item => item.status === filter));
+      : !order.awaitingPayment && order.items.some(item => item.status === filter));
     return matchesStatus && (
       order.id.toLowerCase().includes(query) ||
       `table ${order.table}`.includes(query) ||
@@ -143,18 +165,19 @@ export default function OrdersPage() {
                         <details>
                           <summary className="cursor-pointer space-x-2">
                             <span>{order.items.reduce((quantity, item) => quantity + item.quantity, 0)} items</span>
-                            {(order.cancelled ? ['CANCELLED' as const] : [...new Set(order.items.map(item => item.status))]).map(status => (
+                            {order.awaitingPayment && <span className={`${badge} bg-gray-500/10`}>Awaiting card payment</span>}
+                            {!order.awaitingPayment && (order.cancelled ? ['CANCELLED' as const] : [...new Set(order.items.map(item => item.status))]).map(status => (
                               <span key={status} className={`${badge} bg-orange-500/10 text-orange-700 dark:text-orange-300`}>{orderStatusLabels[status]}</span>
                             ))}
                           </summary>
                           <ul className="mt-3 space-y-3">
                             {order.items.map(item => {
-                              const next = order.cancelled ? undefined : nextOrderStatus[item.status];
+                              const next = order.cancelled || order.awaitingPayment ? undefined : nextOrderStatus[item.status];
                               return (
                                 <li key={item.id} className="flex items-center justify-between gap-3">
                                   <div>
                                     <p className="font-medium">{item.quantity} × {item.name}</p>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400">{orderStatusLabels[item.status]}</p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">{order.awaitingPayment ? 'Awaiting card payment' : orderStatusLabels[item.status]}</p>
                                   </div>
                                   {next && <button type="button" disabled={updating !== null}
                                     aria-busy={updating === item.id}
@@ -173,6 +196,13 @@ export default function OrdersPage() {
                           {order.bill ? paymentLabels[order.bill.status] : 'Unpaid · no bill'}
                         </span>
                         {order.bill && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Rs. {order.bill.amount}</p>}
+                        {!order.cancelled && order.bill?.method === 'CASH' && order.bill.status === 'PENDING' && (
+                          <button type="button" disabled={updating !== null} aria-busy={updating === order.id}
+                            onClick={() => void markCashPaid(order.id)}
+                            className="mt-2 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 disabled:opacity-60 dark:text-emerald-300">
+                            {updating === order.id ? <><span className="sr-only">Recording cash payment</span><SkeletonBlock className="h-4 w-20" /></> : 'Mark cash paid'}
+                          </button>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-6 py-4">{order.bill ? paymentMethods[order.bill.method] : '—'}</td>
                     </tr>
