@@ -16,6 +16,8 @@ enum SubscriptionStatus {
   INACTIVE
   SUSPENDED
   TRIAL
+
+  @@map("subscription_status_enum")
 }
 
 enum AdminRole {
@@ -24,6 +26,8 @@ enum AdminRole {
   STAFF
   CASHIER
   KITCHEN
+
+  @@map("admin_role_enum")
 }
 
 enum TableStatus {
@@ -31,17 +35,23 @@ enum TableStatus {
   OCCUPIED
   RESERVED
   INACTIVE
+
+  @@map("table_status_enum")
 }
 
 enum AvailabilityStatus {
   AVAILABLE
   SOLD_OUT
   HIDDEN
+
+  @@map("availability_status_enum")
 }
 
 enum CustomerType {
   GUEST
   REGISTERED
+
+  @@map("customer_type_enum")
 }
 
 enum SessionStatus {
@@ -49,6 +59,8 @@ enum SessionStatus {
   CHECKOUT_LOCKED
   COMPLETED
   CANCELLED
+
+  @@map("session_status_enum")
 }
 
 enum OrderStatus {
@@ -57,6 +69,8 @@ enum OrderStatus {
   PREPARED
   SERVED
   CANCELLED
+
+  @@map("order_status_enum")
 }
 
 enum DiscountType {
@@ -64,6 +78,8 @@ enum DiscountType {
   FIXED_AMOUNT
   BOGO
   LOYALTY
+
+  @@map("discount_type_enum")
 }
 
 enum PaymentMethod {
@@ -71,6 +87,8 @@ enum PaymentMethod {
   CARD
   PAYHERE
   SPLIT
+
+  @@map("payment_method_enum")
 }
 
 enum PaymentStatus {
@@ -79,6 +97,8 @@ enum PaymentStatus {
   FAILED
   CANCELLED
   REFUNDED
+
+  @@map("payment_status_enum")
 }
 
 enum SyncStatus {
@@ -86,6 +106,8 @@ enum SyncStatus {
   SUCCESS
   FAILED
   RETRYING
+
+  @@map("sync_status_enum")
 }
 
 // 1. SuperAdmin

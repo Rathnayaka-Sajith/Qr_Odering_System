@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { UserPlus, Globe, Search, ShoppingBag, Grid2X2, X, Sparkles } from "lucide-react";
+import { useParams } from "next/navigation";
+import { UserPlus, Globe, Search, ShoppingBag, Grid2X2, X, Loader2, AlertCircle } from "lucide-react";
 import { useCart } from "../../CartContext";
 import { useState, useEffect } from "react";
-import { MenuItem, ALL_ITEMS, CATEGORIES } from "@/lib/data";
+import { MenuItem, CATEGORIES } from "@/lib/data";
 import { MenuItemCard } from "@/components/MenuItemCard";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { ProductModal } from "@/components/ProductModal";
@@ -16,9 +17,19 @@ import { AnimatePresence } from "framer-motion";
 import { useAIAssistant } from "@/context/AIAssistantContext";
 
 export default function MenuPage() {
+  const params = useParams();
+  const restaurantId = (params.restaurantId as string) || "le-bistro";
+
   const { addToCart, cart } = useCart();
   const sharedAI = useAIAssistant();
   const cartItemCount = cart.reduce((total, item) => total + item.quantity, 0);
+
+  const [restaurantName, setRestaurantName] = useState("Colombo Bistro");
+  const [tableNumber, setTableNumber] = useState<number | null>(null);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [categories, setCategories] = useState<string[]>(CATEGORIES);
+  const [isMenuLoading, setIsMenuLoading] = useState(true);
+  const [menuError, setMenuError] = useState<string | null>(null);
 
   const [activeCategory, setActiveCategory] = useState("All");
   const [selectedMeal, setSelectedMeal] = useState<MenuItem | null>(null);
@@ -77,7 +88,100 @@ export default function MenuPage() {
   const [modalQuantity, setModalQuantity] = useState(1);
   const [productModalOrigin, setProductModalOrigin] = useState<{ x: number; y: number } | null>(null);
 
-  const filteredItems = ALL_ITEMS.filter(item => {
+  // Load restaurant info, active table, and menu items from backend API
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadRestaurantAndMenu = async () => {
+      setIsMenuLoading(true);
+      setMenuError(null);
+
+      try {
+        const searchParams = new URLSearchParams(window.location.search);
+        const tableParam = searchParams.get("table");
+        const tableIdParam = searchParams.get("tableId");
+        let tableQuery = "";
+
+        if (tableIdParam) {
+          tableQuery = `?tableId=${encodeURIComponent(tableIdParam)}`;
+        } else if (tableParam) {
+          tableQuery = `?table=${encodeURIComponent(tableParam)}`;
+        } else {
+          try {
+            const cached = sessionStorage.getItem(
+              `qmenu_active_table_${restaurantId}`
+            );
+            if (cached) {
+              const parsed = JSON.parse(cached);
+              if (parsed?.tableId) {
+                tableQuery = `?tableId=${encodeURIComponent(parsed.tableId)}`;
+              }
+            }
+          } catch {
+            // ignore storage errors
+          }
+        }
+
+        const [restaurantRes, menuRes] = await Promise.all([
+          fetch(`/api/restaurants/${encodeURIComponent(restaurantId)}${tableQuery}`),
+          fetch(`/api/menu?restaurantId=${encodeURIComponent(restaurantId)}`),
+        ]);
+
+        const [restaurantData, menuData] = await Promise.all([
+          restaurantRes.json(),
+          menuRes.json(),
+        ]);
+
+        if (!isMounted) return;
+
+        if (!restaurantRes.ok) {
+          setMenuError(restaurantData.error || "Failed to load restaurant");
+          setIsMenuLoading(false);
+          return;
+        }
+
+        if (!menuRes.ok) {
+          setMenuError(menuData.error || "Failed to load menu");
+          setIsMenuLoading(false);
+          return;
+        }
+
+        if (restaurantData.restaurant?.name) {
+          setRestaurantName(restaurantData.restaurant.name);
+        }
+        if (restaurantData.activeTable) {
+          setTableNumber(restaurantData.activeTable.tableNumber);
+          try {
+            sessionStorage.setItem(
+              `qmenu_active_table_${restaurantId}`,
+              JSON.stringify(restaurantData.activeTable)
+            );
+          } catch {
+            // ignore storage errors
+          }
+        }
+
+        setMenuItems(menuData.items ?? []);
+        if (Array.isArray(menuData.categories) && menuData.categories.length > 0) {
+          setCategories(menuData.categories);
+        }
+      } catch {
+        if (isMounted) {
+          setMenuError("Unable to reach the server. Please try again.");
+        }
+      } finally {
+        if (isMounted) setIsMenuLoading(false);
+      }
+    };
+
+    loadRestaurantAndMenu();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [restaurantId]);
+
+  const filteredItems = menuItems.filter(item => {
     const matchesCategory = activeCategory === "All" || item.category === activeCategory;
     const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           item.description.toLowerCase().includes(searchQuery.toLowerCase());
@@ -144,7 +248,7 @@ export default function MenuPage() {
           </div>
           <div>
             <p className="text-gray-400 text-xs font-medium">{greeting}</p>
-            <span className="font-bold text-sm tracking-wide">Colombo Bistro</span>
+            <span className="font-bold text-sm tracking-wide">{restaurantName}</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -164,13 +268,15 @@ export default function MenuPage() {
           <div className="flex items-center justify-between">
             <div className="glass-btn-secondary flex items-center gap-2 px-4 py-2 rounded-full cursor-default">
               <Grid2X2 className="w-4 h-4 text-[#eec777]" />
-              <span className="font-semibold text-sm text-gray-300">Table 12</span>
+              <span className="font-semibold text-sm text-gray-300">
+                {tableNumber != null ? `Table ${tableNumber}` : "Dine In"}
+              </span>
             </div>
             <div className="flex items-center gap-3">
               <button onClick={() => setIsSearchActive(true)} className="glass-btn-icon w-11 h-11 rounded-full flex items-center justify-center">
                 <Search className="w-5 h-5 text-gray-300" />
               </button>
-              <Link href="/le-bistro/cart" className="glass-btn-primary w-11 h-11 rounded-full flex items-center justify-center relative">
+              <Link href={`/${restaurantId}/cart`} className="glass-btn-primary w-11 h-11 rounded-full flex items-center justify-center relative">
                 <ShoppingBag className="w-5 h-5 text-current transition-colors" />
                 {cartItemCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full border-2 border-[#111111] flex items-center justify-center animate-in zoom-in duration-300">
@@ -214,7 +320,7 @@ export default function MenuPage() {
 
         {/* Categories */}
         <CategoryFilter 
-          categories={CATEGORIES} 
+          categories={categories} 
           activeCategory={activeCategory} 
           onSelect={setActiveCategory}
         />
@@ -228,7 +334,24 @@ export default function MenuPage() {
         </div>
 
         {/* Menu List */}
-        {filteredItems.length === 0 ? (
+        {isMenuLoading ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <Loader2 className="w-8 h-8 animate-spin text-[#eec777] mb-3" />
+            <p className="text-gray-400 text-sm">Loading menu...</p>
+          </div>
+        ) : menuError ? (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <AlertCircle className="w-10 h-10 text-red-400 mb-3" />
+            <h3 className="text-lg font-bold text-gray-200 mb-1">Could not load menu</h3>
+            <p className="text-gray-400 text-sm max-w-[260px]">{menuError}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="glass-btn-outline-gold mt-5 font-medium px-6 py-2 rounded-full"
+            >
+              Retry
+            </button>
+          </div>
+        ) : filteredItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <div className="w-16 h-16 bg-[#1e1e1e] rounded-full flex items-center justify-center mb-4">
               <Search className="w-8 h-8 text-gray-500" />
