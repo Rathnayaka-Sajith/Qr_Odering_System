@@ -160,9 +160,15 @@ export function getRestaurantData(id: string): RestaurantDetails {
   };
 }
 
-export default function RestaurantDetailsClient({ initialId }: { initialId: string }) {
+export default function RestaurantDetailsClient({
+  initialId,
+  initialData,
+}: {
+  initialId: string;
+  initialData?: RestaurantDetails;
+}) {
   const storageKey = `restaurant_details_${initialId}`;
-  const defaultData = getRestaurantData(initialId);
+  const defaultData = initialData ?? getRestaurantData(initialId);
 
   const [data, setData] = useState<RestaurantDetails>(defaultData);
   const [mounted, setMounted] = useState(false);
@@ -213,9 +219,14 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
     };
   };
 
-  // Load from localStorage on mount
+  // Sync mounted state
   useEffect(() => {
     setMounted(true);
+    if (initialData) {
+      setData(initialData);
+      setEditFormData(initialData);
+      return;
+    }
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem(storageKey);
       if (saved) {
@@ -229,7 +240,7 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
       }
       setEditFormData(defaultData);
     }
-  }, [storageKey]);
+  }, [storageKey, initialData]);
 
   const showNotification = (message: string, type: 'success' | 'error' = 'success') => {
     setNotification({ type, message });
@@ -248,7 +259,8 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
     setIsSettingsModalOpen(true);
   };
 
-  const handleToggleStatus = () => {
+  const handleToggleStatus = async () => {
+    const prevStatus = data.status;
     const nextStatus = data.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
     const updated = {
       ...data,
@@ -260,43 +272,63 @@ export default function RestaurantDetailsClient({ initialId }: { initialId: stri
       }))
     };
     setData(updated);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(storageKey, JSON.stringify(updated));
+    try {
+      const res = await fetch(`/api/restaurants/${initialId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) throw new Error("Failed to update status");
+      showNotification(
+        `${data.name} is now ${nextStatus === "ACTIVE" ? "Activated" : "Deactivated"}!`,
+        nextStatus === "ACTIVE" ? "success" : "error"
+      );
+    } catch {
+      setData({ ...data, status: prevStatus });
+      showNotification(`Failed to update status for ${data.name}`, "error");
     }
-    showNotification(
-      `${data.name} is now ${nextStatus === "ACTIVE" ? "Activated" : "Deactivated"}!`,
-      nextStatus === "ACTIVE" ? "success" : "error"
-    );
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
 
-    setTimeout(() => {
+    try {
+      const res = await fetch(`/api/restaurants/${initialId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editFormData),
+      });
+      if (!res.ok) throw new Error("Failed to update profile");
       setData(editFormData);
-      if (typeof window !== "undefined") {
-        localStorage.setItem(storageKey, JSON.stringify(editFormData));
-      }
-      setIsSaving(false);
       setIsEditModalOpen(false);
       showNotification(`Profile for "${editFormData.name}" updated successfully!`);
-    }, 400);
+    } catch {
+      showNotification(`Failed to update profile for "${editFormData.name}"`, "error");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleSaveSettings = (e: React.FormEvent) => {
+  const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
 
-    setTimeout(() => {
+    try {
+      const res = await fetch(`/api/restaurants/${initialId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editFormData),
+      });
+      if (!res.ok) throw new Error("Failed to update settings");
       setData(editFormData);
-      if (typeof window !== "undefined") {
-        localStorage.setItem(storageKey, JSON.stringify(editFormData));
-      }
-      setIsSaving(false);
       setIsSettingsModalOpen(false);
       showNotification(`Settings for "${editFormData.name}" updated successfully!`);
-    }, 400);
+    } catch {
+      showNotification(`Failed to update settings for "${editFormData.name}"`, "error");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const getStatusBadge = (status: string) => {

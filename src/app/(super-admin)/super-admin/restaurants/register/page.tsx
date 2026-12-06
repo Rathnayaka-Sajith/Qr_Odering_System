@@ -179,6 +179,27 @@ export default function RegisterRestaurantPage() {
 
   const handleNext = () => {
     setError("");
+    if (currentStep === 1 && !formData.restaurant.name.trim()) {
+      setError("Please enter the restaurant name before continuing.");
+      return;
+    }
+    if (currentStep === 2) {
+      if (!formData.admin.email.trim()) {
+        setError("Please enter the admin email address before continuing.");
+        return;
+      }
+      if (!formData.admin.password) {
+        setError("Please enter an initial admin password before continuing.");
+        return;
+      }
+      if (
+        formData.admin.confirmPassword &&
+        formData.admin.password !== formData.admin.confirmPassword
+      ) {
+        setError("Admin passwords do not match.");
+        return;
+      }
+    }
     setCurrentStep(prev => prev + 1);
   };
 
@@ -190,6 +211,28 @@ export default function RegisterRestaurantPage() {
   const handleSubmit = async () => {
     setIsLoading(true);
     setError("");
+
+    if (!formData.restaurant.name.trim()) {
+      setError("Restaurant name is required.");
+      setIsLoading(false);
+      return;
+    }
+
+    if (!formData.admin.email.trim() || !formData.admin.password) {
+      setError("Admin email and password are required.");
+      setIsLoading(false);
+      return;
+    }
+
+    if (
+      formData.admin.confirmPassword &&
+      formData.admin.password !== formData.admin.confirmPassword
+    ) {
+      setError("Admin passwords do not match.");
+      setIsLoading(false);
+      return;
+    }
+
     try {
       if (formData.admin.password !== formData.admin.confirmPassword) {
         setError("The initial passwords do not match.");
@@ -253,6 +296,25 @@ export default function RegisterRestaurantPage() {
       setSuccessData({ restaurantId: result.restaurantId, restaurantCode: result.restaurantId });
     } catch (e: any) {
       setError("Failed to submit form: " + e.message);
+      const res = await fetch("/api/restaurants", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        setError(result.error || "Failed to create restaurant.");
+        return;
+      }
+
+      setSuccessData({
+        restaurantId: result.restaurantId,
+        restaurantCode: result.restaurantCode,
+      });
+      router.refresh();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Unknown error";
+      setError("Failed to submit form: " + msg);
     } finally {
       setIsLoading(false);
     }
@@ -293,19 +355,28 @@ export default function RegisterRestaurantPage() {
           </div>
         </div>
 
-        <div className="flex gap-4 justify-center">
+        <div className="flex flex-wrap gap-4 justify-center">
+          <button 
+            onClick={() => {
+              router.push("/super-admin/restaurants");
+              router.refresh();
+            }}
+            className="px-6 py-2 bg-orange-500 hover:bg-orange-400 text-slate-950 rounded-lg font-bold transition-all shadow-[0_0_15px_rgba(249,115,22,0.4)] hover:shadow-[0_0_25px_rgba(249,115,22,0.8)] border border-orange-400/50 cursor-pointer"
+          >
+            View All Restaurants
+          </button>
           <button 
             onClick={() => router.push(`/super-admin/restaurants/${successData.restaurantId}`)}
-            className="px-6 py-2 bg-orange-500 hover:bg-orange-400 text-slate-950 rounded-lg font-bold transition-all shadow-[0_0_15px_rgba(249,115,22,0.4)] hover:shadow-[0_0_25px_rgba(249,115,22,0.8)] border border-orange-400/50"
+            className="px-6 py-2 bg-slate-800/60 hover:bg-slate-700 text-slate-200 rounded-lg font-medium transition-colors border border-slate-600 shadow-[0_4px_12px_rgba(0,0,0,0.1)] cursor-pointer"
           >
-            View Restaurant
+            View Details
           </button>
           <button 
             onClick={() => {
               setSuccessData(null);
               setCurrentStep(1);
             }}
-            className="px-6 py-2 bg-slate-800/60 hover:bg-slate-700 text-slate-200 rounded-lg font-medium transition-colors border border-slate-600 shadow-[0_4px_12px_rgba(0,0,0,0.1)]"
+            className="px-6 py-2 bg-slate-800/60 hover:bg-slate-700 text-slate-200 rounded-lg font-medium transition-colors border border-slate-600 shadow-[0_4px_12px_rgba(0,0,0,0.1)] cursor-pointer"
           >
             Register Another
           </button>
@@ -954,6 +1025,14 @@ export default function RegisterRestaurantPage() {
           </label>
         </fieldset>
       )}
+      {/* Bottom Error Banner (visible near Submit button) */}
+      {error && (
+        <div className="bg-red-500/10 p-3.5 sm:p-4 rounded-xl border border-red-500/30 shadow-[0_0_15px_rgba(239,68,68,0.1)] backdrop-blur-sm flex items-center gap-2.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-red-500 flex-shrink-0" />
+          <span className="text-red-600 dark:text-slate-200 text-sm font-medium">{error}</span>
+        </div>
+      )}
+
       {/* Navigation Buttons */}
       <div className="flex justify-between items-center pt-4">
         <button 
