@@ -35,40 +35,26 @@ export default function SettingsPage() {
   const [adminList, setAdminList] = useState<SuperAdminUser[]>([]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedName = localStorage.getItem('super_admin_name') || 'Super Admin';
-      const savedEmail = localStorage.getItem('super_admin_email') || 'admin@qmenu.com';
-
-      // Load registered super admins
-      const storedAdmins = localStorage.getItem('super_admin_registered_users');
-      if (storedAdmins) {
-        try {
-          const parsed = JSON.parse(storedAdmins);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setAdminList(parsed);
-            return;
-          }
-        } catch {
-          // fallback below
+    let active = true;
+    async function loadAdmins() {
+      try {
+        const res = await fetch('/api/super-admin/users');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && Array.isArray(data.users)) {
+          setAdminList(data.users);
         }
+      } catch (err) {
+        console.error('Failed to load super admins:', err);
       }
-
-      // Initialize default list with current user
-      const initial: SuperAdminUser[] = [
-        {
-          id: '1',
-          name: savedName,
-          email: savedEmail,
-          role: 'Super Admin',
-          createdAt: 'Primary Admin'
-        }
-      ];
-      setAdminList(initial);
-      localStorage.setItem('super_admin_registered_users', JSON.stringify(initial));
     }
+    loadAdmins();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const handleRegisterSuperAdmin = (e: React.FormEvent) => {
+  const handleRegisterSuperAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegError('');
     setRegSuccess('');
@@ -85,43 +71,33 @@ export default function SettingsPage() {
 
     setIsRegistering(true);
 
-    setTimeout(() => {
-      const emailTrimmed = newAdminEmail.trim().toLowerCase();
-      
-      // Check for duplicate email
-      if (adminList.some(a => a.email.toLowerCase() === emailTrimmed)) {
-        setRegError('A Super Admin with this email is already registered.');
-        setIsRegistering(false);
+    try {
+      const res = await fetch('/api/super-admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newAdminName.trim(),
+          email: newAdminEmail.trim().toLowerCase(),
+          password: newAdminPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setRegError(data.error || 'Failed to register Super Admin.');
         return;
       }
 
-      const newAdmin: SuperAdminUser = {
-        id: Date.now().toString(),
-        name: newAdminName.trim(),
-        email: emailTrimmed,
-        role: newAdminRole,
-        createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-      };
-
-      const updatedList = [...adminList, newAdmin];
-      setAdminList(updatedList);
-
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('super_admin_registered_users', JSON.stringify(updatedList));
-        
-        // Save credential so they can log in directly
-        const existingCreds = JSON.parse(localStorage.getItem('super_admin_credentials') || '{}');
-        existingCreds[emailTrimmed] = newAdminPassword;
-        localStorage.setItem('super_admin_credentials', JSON.stringify(existingCreds));
-      }
-
-      setRegSuccess(`Super Admin "${newAdmin.name}" (${newAdmin.email}) registered successfully!`);
+      setAdminList((prev) => [...prev, data.user]);
+      setRegSuccess(`Super Admin "${data.user.name}" (${data.user.email}) registered successfully!`);
       setNewAdminName('');
       setNewAdminEmail('');
       setNewAdminPassword('');
       setNewAdminConfirmPassword('');
+    } catch {
+      setRegError('Network error while registering Super Admin.');
+    } finally {
       setIsRegistering(false);
-    }, 400);
+    }
   };
 
   return (
