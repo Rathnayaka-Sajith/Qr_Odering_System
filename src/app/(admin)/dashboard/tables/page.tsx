@@ -1,7 +1,9 @@
 'use client';
 
+import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
+
 import { useState, useEffect } from 'react';
-import { mockTables, RestaurantTable } from '@/lib/admin-mock-data';
+import type { RestaurantTable } from '@/lib/admin-data';
 import TableCard from '@/components/admin/TableCard';
 import TableFormModal from '@/components/admin/TableFormModal';
 import { useNav } from '@/context/NavContext';
@@ -10,13 +12,31 @@ import { Plus, Search, Filter, ChevronDown, ChevronUp } from 'lucide-react';
 type StatusFilter = 'all' | 'available' | 'occupied' | 'reserved';
 
 export default function TablesPage() {
-  const [tables, setTables] = useState<RestaurantTable[]>(mockTables);
+  const [tables, setTables] = useState<RestaurantTable[]>([]);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [zoneFilter, setZoneFilter] = useState<string>('All Zones');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTable, setEditingTable] = useState<RestaurantTable | null>(null);
   const { collapseNav, restoreNav } = useNav();
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/tables')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!Array.isArray(data?.tables)) throw new Error('Invalid response');
+        if (active) {
+          setLoadState('ready');
+          setTables(data.tables);
+        }
+      })
+      .catch(() => { if (active) setLoadState('error'); });
+    return () => {
+      active = false;
+    };
+  }, []);
   
   // New state for viewing QR code
   const [viewingQR, setViewingQR] = useState<RestaurantTable | null>(null);
@@ -50,11 +70,31 @@ export default function TablesPage() {
     setIsModalOpen(true);
   };
 
-  const handleSave = (updatedTable: any) => {
-    if (editingTable) {
-      setTables(tables.map(t => t.id === editingTable.id ? { ...t, ...updatedTable } : t));
-    } else {
-      setTables([...tables, { ...updatedTable, id: Date.now().toString(), status: 'available' }]);
+  const handleSave = async (updatedTable: Partial<RestaurantTable>) => {
+    try {
+      if (editingTable) {
+        const res = await fetch(`/api/admin/tables/${editingTable.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedTable),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setTables((prev) => prev.map((t) => (t.id === editingTable.id ? data.table : t)));
+        }
+      } else {
+        const res = await fetch('/api/admin/tables', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedTable),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setTables((prev) => [...prev, data.table]);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to save table:', err);
     }
     setIsModalOpen(false);
   };
@@ -78,6 +118,7 @@ export default function TablesPage() {
         </div>
         <button
           onClick={handleAddNew}
+          disabled={loadState !== 'ready'}
           className="bg-orange-500 hover:bg-orange-600 text-white rounded-2xl px-5 py-2.5 font-medium flex items-center justify-center gap-2 transition-all duration-300 shadow-lg shadow-orange-500/25 hover:scale-[1.02] active:scale-[0.98]"
         >
           <Plus className="w-5 h-5" />
@@ -85,131 +126,137 @@ export default function TablesPage() {
         </button>
       </div>
 
-      <div className="mt-6 mb-6">
-        <div className="flex flex-col sm:flex-row gap-3 mb-4 max-w-2xl">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search by table name..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full glass-input border border-white/20 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
-            />
-          </div>
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl font-medium transition-all duration-300 border ${
-              showFilters 
-                ? 'bg-orange-500 text-white border-orange-500 shadow-lg shadow-orange-500/25 hover:bg-orange-600' 
-                : 'glass-card border-white/20 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-white/40 dark:hover:bg-white/10'
-            }`}
-          >
-            <Filter className="w-5 h-5" />
-            <span>Filters</span>
-            {showFilters ? <ChevronUp className="w-4 h-4 ml-1 opacity-70" /> : <ChevronDown className="w-4 h-4 ml-1 opacity-70" />}
-          </button>
-        </div>
-
-        <div className={`transition-all duration-300 overflow-hidden ${
-          showFilters ? 'opacity-100 max-h-[500px]' : 'opacity-0 max-h-0'
-        }`}>
-          <div className="glass-card rounded-2xl border border-white/20 dark:border-white/10 p-4 flex flex-col gap-3 transition-all duration-300">
-          {/* Top Row: Zones */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/20 dark:border-white/10 pb-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {['All Zones', 'Main Dining', 'Outdoor Patio', 'Cocktail Lounge', 'Private Dining'].map(zone => {
-                const count = zone === 'All Zones' 
-                  ? tables.length 
-                  : tables.filter(t => t.location === zone).length;
-                
-                const isActive = zoneFilter === zone;
-                
-                return (
-                  <button
-                    key={zone}
-                    onClick={() => setZoneFilter(zone)}
-                    className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
-                      isActive 
-                        ? 'bg-orange-500 text-white shadow-md shadow-orange-500/25 hover:scale-[1.02]' 
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {zone} ({count})
-                  </button>
-                );
-              })}
+      {loadState === 'loading' && <AdminSkeleton view="tables" />}
+      {loadState === 'error' && <p role="alert">Could not load tables. Refresh to try again.</p>}
+      {loadState === 'ready' && (
+        <>
+          <div className="mt-6 mb-6">
+            <div className="flex flex-col sm:flex-row gap-3 mb-4 max-w-2xl">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search by table name..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full glass-input border border-white/20 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
+                />
+              </div>
+              <button
+                onClick={() => setShowFilters(!showFilters)}
+                className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl font-medium transition-all duration-300 border ${
+                  showFilters
+                    ? 'bg-orange-500 text-white border-orange-500 shadow-lg shadow-orange-500/25 hover:bg-orange-600'
+                    : 'glass-card border-white/20 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-white/40 dark:hover:bg-white/10'
+                }`}
+              >
+                <Filter className="w-5 h-5" />
+                <span>Filters</span>
+                {showFilters ? <ChevronUp className="w-4 h-4 ml-1 opacity-70" /> : <ChevronDown className="w-4 h-4 ml-1 opacity-70" />}
+              </button>
             </div>
-            
-            <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 font-medium px-2">
-              <input type="checkbox" className="rounded border-white/20 dark:border-white/10 text-orange-500 focus:ring-orange-500" />
-              <span>Select All Filtered</span>
-              <span className="bg-white/40 dark:bg-white/10 backdrop-blur-sm border border-white/20 dark:border-white/10 px-2 py-0.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 ml-1">
-                0 selected
-              </span>
-            </div>
-          </div>
 
-          {/* Bottom Row: Status */}
-          <div className="flex flex-wrap items-center gap-4 px-1">
-            <span className="text-[11px] font-bold text-slate-400 tracking-wider">STATUS:</span>
-            
-            <button
-              onClick={() => setStatusFilter('all')}
-              className={`px-3 py-1.5 rounded-xl text-sm font-bold transition-all duration-200 ${
-                statusFilter === 'all'
-                  ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
-              }`}
-            >
-              All ({tables.filter(t => zoneFilter === 'All Zones' || t.location === zoneFilter).length})
-            </button>
+            <div className={`transition-all duration-300 overflow-hidden ${
+              showFilters ? 'opacity-100 max-h-[500px]' : 'opacity-0 max-h-0'
+            }`}>
+              <div className="glass-card rounded-2xl border border-white/20 dark:border-white/10 p-4 flex flex-col gap-3 transition-all duration-300">
+              {/* Top Row: Zones */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/20 dark:border-white/10 pb-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {['All Zones', ...new Set(tables.map(table => table.location).filter(location => location !== 'All Zones'))].map(zone => {
+                    const count = zone === 'All Zones'
+                      ? tables.length
+                      : tables.filter(t => t.location === zone).length;
 
-            {(['available', 'occupied', 'reserved'] as const).map(status => {
-              const zoneFiltered = tables.filter(t => zoneFilter === 'All Zones' || t.location === zoneFilter);
-              const count = zoneFiltered.filter(t => t.status === status).length;
-              const isActive = statusFilter === status;
-              
-              const dotColor = status === 'available' ? 'bg-emerald-500' : status === 'occupied' ? 'bg-orange-500' : 'bg-slate-400';
-              
-              return (
+                    const isActive = zoneFilter === zone;
+
+                    return (
+                      <button
+                        key={zone}
+                        onClick={() => setZoneFilter(zone)}
+                        className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
+                          isActive
+                            ? 'bg-orange-500 text-white shadow-md shadow-orange-500/25 hover:scale-[1.02]'
+                            : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {zone} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 font-medium px-2">
+                  <input type="checkbox" className="rounded border-white/20 dark:border-white/10 text-orange-500 focus:ring-orange-500" />
+                  <span>Select All Filtered</span>
+                  <span className="bg-white/40 dark:bg-white/10 backdrop-blur-sm border border-white/20 dark:border-white/10 px-2 py-0.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 ml-1">
+                    0 selected
+                  </span>
+                </div>
+              </div>
+
+              {/* Bottom Row: Status */}
+              <div className="flex flex-wrap items-center gap-4 px-1">
+                <span className="text-[11px] font-bold text-slate-400 tracking-wider">STATUS:</span>
+
                 <button
-                  key={status}
-                  onClick={() => setStatusFilter(status)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition-all duration-200 ${
-                    isActive 
-                      ? 'font-bold text-slate-900 dark:text-white bg-white/60 dark:bg-white/10 shadow-sm border border-white/20 dark:border-white/10' 
-                      : 'text-slate-600 dark:text-slate-400 font-medium hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
+                  onClick={() => setStatusFilter('all')}
+                  className={`px-3 py-1.5 rounded-xl text-sm font-bold transition-all duration-200 ${
+                    statusFilter === 'all'
+                      ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
-                  <span className={`w-2 h-2 rounded-full ${dotColor}`}></span>
-                  <span className="capitalize">{status}</span> ({count})
+                  All ({tables.filter(t => zoneFilter === 'All Zones' || t.location === zoneFilter).length})
                 </button>
-              );
-            })}
+
+                {(['available', 'occupied', 'reserved'] as const).map(status => {
+                  const zoneFiltered = tables.filter(t => zoneFilter === 'All Zones' || t.location === zoneFilter);
+                  const count = zoneFiltered.filter(t => t.status === status).length;
+                  const isActive = statusFilter === status;
+
+                  const dotColor = status === 'available' ? 'bg-emerald-500' : status === 'occupied' ? 'bg-orange-500' : 'bg-slate-400';
+
+                  return (
+                    <button
+                      key={status}
+                      onClick={() => setStatusFilter(status)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition-all duration-200 ${
+                        isActive
+                          ? 'font-bold text-slate-900 dark:text-white bg-white/60 dark:bg-white/10 shadow-sm border border-white/20 dark:border-white/10'
+                          : 'text-slate-600 dark:text-slate-400 font-medium hover:bg-white/40 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full ${dotColor}`}></span>
+                      <span className="capitalize">{status}</span> ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            </div>
           </div>
-        </div>
-        </div>
-      </div>
 
-      {/* Grid with exactly 3 columns on large screens */}
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {displayTables.map(table => (
-          <TableCard
-            key={table.id}
-            table={table}
-            onEdit={() => handleEdit(table)}
-            onDownloadQR={() => handleDownloadQR(table.id)}
-            onPrintQR={() => handlePrintQR(table.id)}
-            onViewQR={() => setViewingQR(table)}
-          />
-        ))}
-      </div>
+          {/* Grid with exactly 3 columns on large screens */}
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            {displayTables.map(table => (
+              <TableCard
+                key={table.id}
+                table={table}
+                onEdit={() => handleEdit(table)}
+                onDownloadQR={() => handleDownloadQR(table.id)}
+                onPrintQR={() => handlePrintQR(table.id)}
+                onViewQR={() => setViewingQR(table)}
+              />
+            ))}
+          </div>
 
-      {filteredTables.length === 0 && (
-        <div className="mt-12 text-center py-12 glass-card rounded-2xl border border-white/20 dark:border-white/10">
-          <p className="text-gray-500 dark:text-gray-400">No tables found matching your criteria.</p>
-        </div>
+          {filteredTables.length === 0 && (
+            <div className="mt-12 text-center py-12 glass-card rounded-2xl border border-white/20 dark:border-white/10">
+              <p className="text-gray-500 dark:text-gray-400">{tables.length === 0 ? 'No tables yet.' : 'No tables match your filters.'}</p>
+            </div>
+          )}
+        </>
       )}
 
       {isModalOpen && (
@@ -232,7 +279,7 @@ export default function TablesPage() {
             <div className="bg-white p-4 rounded-2xl shadow-inner border border-white/20 inline-block">
               {/* Actual QR image */}
               <img 
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(viewingQR.name)}`} 
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(viewingQR.qrCodeUrl)}`}
                 alt={`QR Code for ${viewingQR.name}`}
                 className="w-48 h-48 mx-auto"
               />

@@ -7,6 +7,104 @@ datasource db {
   provider = "postgresql"
 }
 
+enum SubscriptionStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  TRIAL
+
+  @@map("subscription_status_enum")
+}
+
+enum AdminRole {
+  OWNER
+  MANAGER
+  STAFF
+  CASHIER
+  KITCHEN
+
+  @@map("admin_role_enum")
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  INACTIVE
+
+  @@map("table_status_enum")
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  SOLD_OUT
+  HIDDEN
+
+  @@map("availability_status_enum")
+}
+
+enum CustomerType {
+  GUEST
+  REGISTERED
+
+  @@map("customer_type_enum")
+}
+
+enum SessionStatus {
+  ACTIVE
+  CHECKOUT_LOCKED
+  COMPLETED
+  CANCELLED
+
+  @@map("session_status_enum")
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PREPARING
+  PREPARED
+  SERVED
+  CANCELLED
+
+  @@map("order_status_enum")
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  BOGO
+  LOYALTY
+
+  @@map("discount_type_enum")
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  PAYHERE
+  SPLIT
+
+  @@map("payment_method_enum")
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+
+  @@map("payment_status_enum")
+}
+
+enum SyncStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  RETRYING
+
+  @@map("sync_status_enum")
 model Restaurant {
   RestaurantID               String                   @id @db.VarChar(64)
   SuperAdminID               String                   @db.VarChar(64)
@@ -215,6 +313,70 @@ model RestaurantContact {
   @@unique([RestaurantID, ContactNum], map: "uq_restaurant_contact")
 }
 
+// 3. RestaurantAdmin (Handle 1:N relationship from Restaurant)
+model AdminSession {
+  TokenHash String @id @db.VarChar(64)
+  AdminID String @db.VarChar(64)
+  ExpiresAt DateTime @db.Timestamptz(6)
+  Admin RestaurantAdmin @relation(fields: [AdminID], references: [AdminID], onDelete: Cascade)
+
+  @@index([AdminID])
+}
+
+model RestaurantAdmin {
+  Username String? @unique @db.VarChar(64)
+  MustChangePassword Boolean @default(true)
+  Sessions AdminSession[]
+  AdminID      String     @id @default(cuid()) @db.VarChar(64)
+  RestaurantID String     @db.VarChar(64)
+  Name         String     @db.VarChar(150)
+  Email        String     @unique @db.VarChar(255)
+  Password     String
+  Role         AdminRole  @default(MANAGER)
+
+  Restaurant   Restaurant @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade)
+
+  @@index([RestaurantID], map: "idx_restaurantadmin_restaurant")
+  @@map("RestaurantAdmin")
+}
+
+// 4. Table (Has 1:N relationship from Restaurant)
+model RestaurantTable {
+  TableID       String         @id @default(cuid()) @db.VarChar(64)
+  RestaurantID  String         @db.VarChar(64)
+  TableNumber   Int
+  QRCodeString  String         @unique
+  Status        TableStatus    @default(AVAILABLE)
+  Seats         Int            @default(4)
+  Shape         String         @default("Square") @db.VarChar(50)
+  Location      String         @default("Main Hall") @db.VarChar(100)
+
+  Restaurant    Restaurant     @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade)
+  OrderSessions OrderSession[]
+
+  @@unique([RestaurantID, TableNumber], map: "uq_restaurant_tablenumber")
+  @@index([RestaurantID], map: "idx_table_restaurant")
+  @@map("Table")
+}
+
+// 5. MenuItem (Has 1:N relationship from Restaurant)
+model MenuItem {
+  ItemID             String             @id @default(cuid()) @db.VarChar(64)
+  RestaurantID       String             @db.VarChar(64)
+  Name               String             @db.VarChar(200)
+  Description        String?
+  Price              Decimal            @db.Decimal(10, 2)
+  AvailabilityStatus AvailabilityStatus @default(AVAILABLE)
+  Category           String             @default("Main Course") @db.VarChar(100)
+  ImageURL           String?
+
+  Restaurant         Restaurant         @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade)
+  Tags               MenuItemTag[]
+  OrderItems         OrderItem[]
+  Offers             Offer[]
+
+  @@index([RestaurantID], map: "idx_menuitem_restaurant")
+  @@map("MenuItem")
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model SuperAdmin {
   SuperAdminID String       @id @db.VarChar(64)
@@ -361,6 +523,27 @@ enum payment_method_enum {
   SPLIT
 }
 
+// 11. Bill (Includes 1:1 with OrderSession, Receives with Customer, Places N:1 with Offer)
+model Bill {
+  PaidAt         DateTime?     @db.Timestamptz(6)
+  BillID         String        @id @default(cuid()) @db.VarChar(64)
+  OrderSessionID String        @unique @db.VarChar(64)
+  CustomerID     String        @db.VarChar(64)
+  OfferID        String?       @db.VarChar(64)
+  TotalAmount    Decimal       @db.Decimal(10, 2)
+  FinalAmount    Decimal       @db.Decimal(10, 2)
+  PaymentMethod  PaymentMethod
+  PaymentStatus  PaymentStatus @default(PENDING)
+
+  OrderSession   OrderSession  @relation(fields: [OrderSessionID], references: [OrderSessionID], onDelete: Restrict)
+  Customer       Customer      @relation(fields: [CustomerID], references: [CustomerID], onDelete: Restrict)
+  Offer          Offer?        @relation(fields: [OfferID], references: [OfferID], onDelete: SetNull)
+  POS_Syncs      POS_Sync[]
+
+  @@index([CustomerID], map: "idx_bill_customer")
+  @@index([OfferID], map: "idx_bill_offer")
+  @@index([PaidAt], map: "idx_bill_paid_at")
+  @@map("Bill")
 enum payment_status_enum {
   PENDING
   PAID

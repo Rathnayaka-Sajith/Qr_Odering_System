@@ -2,7 +2,7 @@ import { ALL_ITEMS, MenuItem } from "@/lib/data";
 import { callConfiguredLLM, LLMJsonOutput } from "./provider";
 
 export interface AssistantCartItem {
-  id: number;
+  id: number | string;
   title: string;
   price: number;
   quantity: number;
@@ -51,31 +51,9 @@ export interface AssistantResponsePayload {
 }
 
 // ── 1. Deterministic Bill & Group Math Calculator ──
-export function computeVerifiedBill(cart: AssistantCartItem[] = [], tipPercent = 7) {
-  const userSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const mohamedTotal = 950.0; // 1x Devilled Chicken
-  const johnTotal = 800.0;    // 2x String Hoppers Set
-  const groupOthersSubtotal = mohamedTotal + johnTotal; // 1750.00
-  const combinedSubtotal = userSubtotal + groupOthersSubtotal;
-  const tipAmount = combinedSubtotal * (tipPercent / 100);
-  const promotion = 500.0;
-  const taxes = combinedSubtotal * 0.1; // 10% tax
-  const totalBill = combinedSubtotal + tipAmount - promotion + taxes;
-  const splitThreeWays = totalBill / 3;
-
-  return {
-    userSubtotal,
-    mohamedTotal,
-    johnTotal,
-    groupOthersSubtotal,
-    combinedSubtotal,
-    tipPercent,
-    tipAmount,
-    promotion,
-    taxes,
-    totalBill,
-    splitThreeWays,
-  };
+export function computeVerifiedBill(cart: AssistantCartItem[] = []) {
+  const totalBill = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  return { totalBill };
 }
 
 // ── 2. Layer 1 Guardrail: Prompt Injection & Out-of-System Blocker ──
@@ -333,15 +311,7 @@ LIVE CUSTOMER CONTEXT:
 - Current Screen: ${context.currentRoute || "menu"}
 - Active Category Filter: ${context.activeCategory || "All"}
 - User's Cart Items: ${cartSummary}
-- Verified Group Bill Math (Table 12 - Atheeb's Group):
-  * Atheeb (You): Rs. ${bill.userSubtotal.toFixed(2)}
-  * Mohamed: 1x Devilled Chicken (Rs. 950.00)
-  * John: 2x String Hoppers Set (Rs. 800.00)
-  * Combined Subtotal: Rs. ${bill.combinedSubtotal.toFixed(2)}
-  * Tip (${bill.tipPercent}%): Rs. ${bill.tipAmount.toFixed(2)}
-  * Promotion Applied: -Rs. ${bill.promotion.toFixed(2)}
-  * Taxes (10%): Rs. ${bill.taxes.toFixed(2)}
-  * Final Total Bill: Rs. ${bill.totalBill.toFixed(2)} (3-Way Equal Split: Rs. ${bill.splitThreeWays.toFixed(2)} per person)
+- Current cart estimate: Rs. ${bill.totalBill.toFixed(2)}. Checkout confirms current menu prices. Do not invent fees, discounts or shared orders.
 - Payment Methods Available: "Pay at Table" (cash when finished) or "Pay with Card" (online via PayHere LKR gateway).
 ${context.paymentError ? `- Current Payment Error on Screen: "${context.paymentError}"` : ""}
 
@@ -550,45 +520,14 @@ export function runDeterministicEngine(
       q
     )
   ) {
-    if (/\b(split|each\s+person|per\s+person|divide|group)\b/i.test(q)) {
-      return {
-        reply:
-          `Here is the live bill breakdown for Table ${context.tableNumber || 12} (Atheeb's Group):\n` +
-          `• Your items: Rs. ${bill.userSubtotal.toFixed(2)} | Mohamed: Rs. 950.00 | John: Rs. 800.00\n` +
-          `• Subtotal: Rs. ${bill.combinedSubtotal.toFixed(2)} + Tip (${bill.tipPercent}%): Rs. ${bill.tipAmount.toFixed(2)} + Tax (10%): Rs. ${bill.taxes.toFixed(2)} - Promo: Rs. ${bill.promotion.toFixed(2)}\n` +
-          `• Final Total: Rs. ${bill.totalBill.toFixed(2)} (Equal 3-way split = Rs. ${bill.splitThreeWays.toFixed(2)} per person).`,
-      };
-    }
-
-    if (/\b(card|payhere|online|fail|error|cash|table)\b/i.test(q)) {
-      return {
-        reply:
-          `You can pay your Rs. ${bill.totalBill.toFixed(2)} total in 2 ways at Checkout:\n` +
-          `1. Pay at Table: Settle with cash when you finish dining.\n` +
-          `2. Pay with Card: Secure online LKR payment via PayHere (Visa/Mastercard).${
-            context.paymentError ? ` Note: If your card failed ("${context.paymentError}"), you can retry or switch to Pay at Table.` : ""
-          }`,
-      };
-    }
-
     return {
-      reply:
-        `To checkout, tap the shopping bag icon (top right) → Checkout. Your current group subtotal is Rs. ${bill.combinedSubtotal.toFixed(
-          2
-        )}, and after the Rs. 500 promotion, 10% tax (Rs. ${bill.taxes.toFixed(2)}), and ${
-          bill.tipPercent
-        }% tip, the total is Rs. ${bill.totalBill.toFixed(2)}. You can choose "Pay at Table" (Cash) or "Pay with Card" (PayHere).`,
+      reply: `Your current cart estimate is Rs. ${bill.totalBill.toFixed(2)}. Open the cart and choose Checkout to pay at the table or by card when available. Checkout confirms current prices.`,
     };
   }
 
   // F. Order Status / Tracking Questions
   if (/\b(track|status|where\s+is\s+my\s+order|how\s+long|prepare|kitchen|wait\s+time)\b/i.test(q)) {
-    return {
-      reply:
-        `Order #${context.orderId || "7548214"} for Table ${context.tableNumber || 12} is currently "${(
-          context.orderStatus || "placed"
-        ).toUpperCase()}". Most freshly prepared dishes take 10–18 minutes in our kitchen.`,
-    };
+    return { reply: "Open the order status page after placing your order to see the kitchen and payment updates." };
   }
 
   // G. Allergen / Dietary / Budget Specific Filtering
@@ -698,7 +637,7 @@ export async function generateVerifiedAssistantResponse(
   }
 
   // Step 2: Deterministic Math, Dish Resolution, and Constraint Extraction
-  const bill = computeVerifiedBill(context.cart || [], context.tipPercent || 7);
+  const bill = computeVerifiedBill(context.cart || []);
   const { explicitDishes, focusedDish } = resolveFocusedDishes(message, context);
   const constraints = extractSafetyAndBudgetConstraints(message);
 
