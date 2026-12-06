@@ -63,24 +63,15 @@ export function mapDbMenuItem(
     criteria: o.Criteria,
   }));
 
-  // Keep database Price authoritative for the base portion while preserving portion metadata
-  let portions: Portion[];
-  if (catalogMatch && catalogMatch.portions.length > 0) {
-    const baseCatalogPrice = catalogMatch.portions[0].price || dbPrice;
-    portions = catalogMatch.portions.map((p, idx) =>
-      idx === 0
-        ? { ...p, price: dbPrice }
-        : {
-            ...p,
-            price:
-              baseCatalogPrice > 0
-                ? Math.round((p.price / baseCatalogPrice) * dbPrice)
-                : p.price,
-          }
-    );
-  } else {
-    portions = [{ name: "Regular", price: dbPrice }];
-  }
+  // Use the single authoritative database Price so cart & checkout totals always match POST /api/orders
+  const basePortion = catalogMatch?.portions?.[0];
+  const portions: Portion[] = [
+    {
+      ...(basePortion ?? {}),
+      name: basePortion?.name || "Regular",
+      price: dbPrice,
+    },
+  ];
 
   // Prefer the real Supabase ImageURL (uploaded via Admin -> Supabase Storage bucket `menu-images`),
   // then fall back to local catalog image, then restaurant logo.

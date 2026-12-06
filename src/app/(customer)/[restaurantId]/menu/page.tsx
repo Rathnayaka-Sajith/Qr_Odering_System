@@ -34,6 +34,9 @@ export default function MenuPage() {
       ? parseInt(tableFromUrl, 10)
       : null
   );
+  const [tableQrToken, setTableQrToken] = useState<string | null>(
+    searchParams.get("t")
+  );
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<string[]>(["All"]);
   const [menuState, setMenuState] = useState<"loading" | "ready" | "error">("loading");
@@ -159,6 +162,17 @@ export default function MenuPage() {
         }
         if (restaurantData.activeTable) {
           setTableNumber(restaurantData.activeTable.tableNumber);
+          if (!searchParams.get("t") && restaurantData.activeTable.qrCodeString) {
+            try {
+              const qrToken = new URL(
+                restaurantData.activeTable.qrCodeString,
+                "https://qmenu.lk"
+              ).searchParams.get("t");
+              setTableQrToken(qrToken);
+            } catch {
+              // ignore malformed qr url
+            }
+          }
           try {
             sessionStorage.setItem(
               `qmenu_active_table_${restaurantId}`,
@@ -249,6 +263,14 @@ export default function MenuPage() {
     closeModal();
   };
 
+  const cartQuery = (() => {
+    if (query) return query;
+    if (tableNumber == null) return "";
+    const qs = new URLSearchParams({ table: String(tableNumber) });
+    if (tableQrToken) qs.set("t", tableQrToken);
+    return `?${qs.toString()}`;
+  })();
+
   return (
     <div className="min-h-full bg-[#111111] pb-24 font-sans text-white relative">
       {/* Top Navigation */}
@@ -303,7 +325,7 @@ export default function MenuPage() {
                 <Search className="w-5 h-5 text-gray-300" />
               </button>
               <Link
-                href={`/${restaurantId}/cart${query}`}
+                href={`/${restaurantId}/cart${cartQuery}`}
                 className="glass-btn-primary w-11 h-11 rounded-full flex items-center justify-center relative"
               >
                 <ShoppingBag className="w-5 h-5 text-current transition-colors" />
