@@ -3,24 +3,29 @@
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 
+const SUPABASE_BANNERS_BASE = `${(
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  "https://lambfeiqtmkkpkzqniub.supabase.co"
+).replace(/\/$/, "")}/storage/v1/object/public/banners`;
+
 const PROMOS = [
   {
     id: 1,
-    image: "/images/banners/banner-offer.jpg?v=2",
+    image: `${SUPABASE_BANNERS_BASE}/le-bistro/banner-offer.jpg`,
     tag: "Special Offer",
     title: "Spend Rs. 3000\nsave Rs. 500",
     action: "Browse offer"
   },
   {
     id: 2,
-    image: "/images/banners/banner-ribs.jpg?v=2",
+    image: `${SUPABASE_BANNERS_BASE}/le-bistro/banner-ribs.jpg`,
     tag: "New Arrival",
     title: "Try Our New\nSignature Sawan",
     action: "Order Now"
   },
   {
     id: 3,
-    image: "/images/banners/banner-pizza.jpg?v=2",
+    image: `${SUPABASE_BANNERS_BASE}/le-bistro/banner-pizza.jpg`,
     tag: "Happy Hour",
     title: "20% Off All\nMeals Till 5 P.M",
     action: "Claim Deal"
