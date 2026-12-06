@@ -25,6 +25,7 @@ export interface MenuOffer {
 export interface MenuItem {
   id: number;
   itemId?: string;
+  databaseId?: string;
   title: string;
   description: string;
   category: string;

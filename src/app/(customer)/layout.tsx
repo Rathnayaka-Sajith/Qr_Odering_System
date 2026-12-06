@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { AdminRouteSkeleton } from "@/components/admin/AdminSkeleton";
 import { CartProvider } from "./CartContext";
 import { AIAssistantProvider } from "@/context/AIAssistantContext";
 import { GlobalCustomerAssistant } from "@/components/GlobalCustomerAssistant";
@@ -8,6 +10,7 @@ export default function CustomerLayout({
   children: React.ReactNode;
 }) {
   return (
+    <Suspense fallback={<div className="mx-auto max-w-md p-6"><AdminRouteSkeleton /></div>}>
     <CartProvider>
       <AIAssistantProvider>
         <div className="min-h-screen bg-[#111111] sm:bg-[#0a0a0a] flex items-start sm:items-center justify-center sm:py-8">
@@ -20,5 +23,6 @@ export default function CustomerLayout({
         </div>
       </AIAssistantProvider>
     </CartProvider>
+    </Suspense>
   );
 }

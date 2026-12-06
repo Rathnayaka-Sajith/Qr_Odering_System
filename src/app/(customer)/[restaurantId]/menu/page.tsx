@@ -7,10 +7,13 @@ import { UserPlus, Globe, Search, ShoppingBag, Grid2X2, X, Loader2, AlertCircle 
 import { useCart } from "../../CartContext";
 import { useState, useEffect } from "react";
 import { MenuItem, CATEGORIES } from "@/lib/data";
+import type { MenuItem } from "@/lib/data";
+import { useParams, useSearchParams } from "next/navigation";
+import { tableSearch, type CustomerMenuItem } from "@/lib/customer-checkout";
+import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { MenuItemCard } from "@/components/MenuItemCard";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { ProductModal } from "@/components/ProductModal";
-import { PromoCarousel } from "@/components/PromoCarousel";
 import { AIAssistantModal } from "@/components/AIAssistantModal";
 import { DraggableFAB } from "@/components/DraggableFAB";
 import { AnimatePresence } from "framer-motion";
@@ -21,6 +24,32 @@ export default function MenuPage() {
   const restaurantId = (params.restaurantId as string) || "le-bistro";
 
   const { addToCart, cart } = useCart();
+  const { restaurantId } = useParams<{ restaurantId: string }>();
+  const params = useSearchParams();
+  const query = tableSearch(params);
+  const table = params.get('table');
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [restaurantName, setRestaurantName] = useState('');
+  const [menuState, setMenuState] = useState<'loading' | 'ready' | 'error'>('loading');
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/customer-menu?restaurantId=${encodeURIComponent(restaurantId)}`, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('Menu unavailable');
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        setRestaurantName(data.name);
+        setMenu(data.items.map((item: CustomerMenuItem, index: number) => ({
+          ...item, id: index, databaseId: item.id,
+          image: item.image || '/restaurant-logo.png',
+          portions: [{ name: 'Regular', price: item.price }],
+        })));
+        setMenuState('ready');
+      })
+      .catch(() => { if (!controller.signal.aborted) setMenuState('error'); });
+    return () => controller.abort();
+  }, [restaurantId]);
+  const categories = ['All', ...new Set(menu.map(item => item.category).filter(category => category !== 'All'))];
   const sharedAI = useAIAssistant();
   const cartItemCount = cart.reduce((total, item) => total + item.quantity, 0);
 
@@ -182,6 +211,7 @@ export default function MenuPage() {
   }, [restaurantId]);
 
   const filteredItems = menuItems.filter(item => {
+  const filteredItems = menu.filter(item => {
     const matchesCategory = activeCategory === "All" || item.category === activeCategory;
     const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           item.description.toLowerCase().includes(searchQuery.toLowerCase());
@@ -205,10 +235,11 @@ export default function MenuPage() {
 
   useEffect(() => {
     if (sharedAI?.pendingMealToOpen) {
-      openModal(sharedAI.pendingMealToOpen);
+      const match = menu.find(item => item.title.toLowerCase() === sharedAI.pendingMealToOpen?.title.toLowerCase());
+      if (match) openModal(match);
       sharedAI.setPendingMealToOpen(null);
     }
-  }, [sharedAI?.pendingMealToOpen]);
+  }, [sharedAI?.pendingMealToOpen, menu]);
 
   const closeModal = () => {
     setSelectedMeal(null);
@@ -216,14 +247,15 @@ export default function MenuPage() {
   };
 
   const handleAddToCart = (portionIdx: number, quantity: number) => {
-    if (!selectedMeal) return;
+    if (!selectedMeal?.databaseId) return;
     const portion = selectedMeal.portions[portionIdx];
     
     // Add to cart with specific portion logic
     for (let i = 0; i < quantity; i++) {
       addToCart({
-        id: parseInt(`${selectedMeal.id}${portionIdx}`), // unique id for portion
-        title: `${selectedMeal.title} (${portion.name})`,
+        id: selectedMeal.databaseId,
+        restaurantId,
+        title: selectedMeal.title,
         price: portion.price,
         image: selectedMeal.image
       });
@@ -249,6 +281,7 @@ export default function MenuPage() {
           <div>
             <p className="text-gray-400 text-xs font-medium">{greeting}</p>
             <span className="font-bold text-sm tracking-wide">{restaurantName}</span>
+            <span className="font-bold text-sm tracking-wide">{restaurantName || 'Menu'}</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -271,12 +304,14 @@ export default function MenuPage() {
               <span className="font-semibold text-sm text-gray-300">
                 {tableNumber != null ? `Table ${tableNumber}` : "Dine In"}
               </span>
+              <span className="font-semibold text-sm text-gray-300">{table ? `Table ${table}` : 'Table menu'}</span>
             </div>
             <div className="flex items-center gap-3">
               <button onClick={() => setIsSearchActive(true)} className="glass-btn-icon w-11 h-11 rounded-full flex items-center justify-center">
                 <Search className="w-5 h-5 text-gray-300" />
               </button>
               <Link href={`/${restaurantId}/cart`} className="glass-btn-primary w-11 h-11 rounded-full flex items-center justify-center relative">
+              <Link href={`/${restaurantId}/cart${query}`} className="glass-btn-primary w-11 h-11 rounded-full flex items-center justify-center relative">
                 <ShoppingBag className="w-5 h-5 text-current transition-colors" />
                 {cartItemCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full border-2 border-[#111111] flex items-center justify-center animate-in zoom-in duration-300">
@@ -315,12 +350,11 @@ export default function MenuPage() {
       </div>
 
       <div className="px-4 py-2">
-        {/* Auto-Rolling Promotional Banner */}
-        <PromoCarousel />
 
         {/* Categories */}
         <CategoryFilter 
           categories={categories} 
+          categories={categories}
           activeCategory={activeCategory} 
           onSelect={setActiveCategory}
         />
@@ -351,6 +385,10 @@ export default function MenuPage() {
               Retry
             </button>
           </div>
+        {menuState === "loading" ? <AdminSkeleton view="menu" /> : menuState === "error" ? (
+          <p role="alert" className="py-8 text-center text-gray-400">Could not load the menu. Refresh to try again.</p>
+        ) : menu.length === 0 ? (
+          <p className="py-8 text-center text-gray-400">No items are available right now.</p>
         ) : filteredItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <div className="w-16 h-16 bg-[#1e1e1e] rounded-full flex items-center justify-center mb-4">
