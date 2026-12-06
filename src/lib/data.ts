@@ -57,6 +57,11 @@ export const CATEGORIES = [
   "Desserts"
 ];
 
+const SUPABASE_MEAL_IMAGES_BASE = `${(
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  "https://lambfeiqtmkkpkzqniub.supabase.co"
+).replace(/\/$/, "")}/storage/v1/object/public/menu-images/items/le-bistro`;
+
 export const ALL_ITEMS: MenuItem[] = [
   {
     id: 1,
@@ -81,7 +86,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "Great for sharing between 2 people (especially with a starter/side) or for 1 person with a big appetite."
       }
     ],
-    image: "/images/meals/kottu-roti.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/kottu-roti.jpg`,
     spiceLevel: "spicy",
     dietary: ["halal", "dairy-free"],
     allergens: ["gluten", "eggs"],
@@ -117,7 +122,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "Most guests order 1 Egg Hopper + 2 Plain Hoppers per person, paired with Pol Sambol and Chicken or Dhal Curry."
       }
     ],
-    image: "/images/meals/hoppers.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/hoppers.jpg`,
     spiceLevel: "mild",
     dietary: ["halal", "gluten-free", "dairy-free", "vegetarian"],
     allergens: ["eggs"], // Note: Plain is vegan/egg-free; Egg Hopper has egg
@@ -145,7 +150,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "Enough for 1 person, or can be shared by 2 as a traditional side. Best enjoyed with fiery Pol Sambol or Chicken Curry."
       }
     ],
-    image: "/images/meals/kiribath.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/kiribath.jpg`,
     spiceLevel: "mild",
     dietary: ["vegetarian", "vegan", "halal", "gluten-free", "dairy-free"],
     allergens: [],
@@ -172,7 +177,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "A rich, self-contained feast for 1 hungry diner (no extra sides needed, though Watalappam is a classic dessert pairing)."
       }
     ],
-    image: "/images/meals/lamprais.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/lamprais.jpg`,
     spiceLevel: "medium",
     dietary: ["halal", "dairy-free"],
     allergens: ["eggs", "seafood", "gluten"],
@@ -200,7 +205,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "10 pieces is the standard serving for 1 person. Because String Hoppers are plain steamed rice noodles, always order 1–2 curries (like Dhal Curry or Chicken Curry) and Pol Sambol to eat with them!"
       }
     ],
-    image: "/images/meals/string-hoppers.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/string-hoppers.jpg`,
     spiceLevel: "mild",
     dietary: ["vegetarian", "vegan", "halal", "gluten-free", "dairy-free"],
     allergens: [],
@@ -227,7 +232,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "Ideal single-serving dessert, or 2 people can share a spoonful after a heavy meal."
       }
     ],
-    image: "/images/meals/watalappam.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/watalappam.jpg`,
     spiceLevel: "mild",
     dietary: ["vegetarian", "halal", "gluten-free", "dairy-free"],
     allergens: ["eggs", "nuts"],
@@ -255,7 +260,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "A side condiment rather than a main meal. 1 bowl is plenty for 2–3 people to share alongside Hoppers, String Hoppers, or Kiribath."
       }
     ],
-    image: "/images/meals/pol-sambol.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/pol-sambol.jpg`,
     spiceLevel: "fiery",
     dietary: ["vegetarian", "vegan", "halal", "gluten-free", "dairy-free"],
     allergens: [],
@@ -282,7 +287,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "Served as a curry bowl (no rice/bread included). Order with Hoppers, String Hoppers, Kiribath, or Kottu Roti—1 bowl easily shares between 2 people."
       }
     ],
-    image: "/images/meals/chicken-curry.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/chicken-curry.jpg`,
     spiceLevel: "spicy",
     dietary: ["halal", "gluten-free", "dairy-free"],
     allergens: [],
@@ -310,7 +315,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "A creamy lentil side dish (no rice/bread included). 1 Regular bowl is ideal for 1–2 people to dip Hoppers or pour over String Hoppers."
       }
     ],
-    image: "/images/meals/dhal-curry.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/dhal-curry.jpg`,
     spiceLevel: "mild",
     dietary: ["vegetarian", "vegan", "halal", "gluten-free", "dairy-free"],
     allergens: [],
@@ -337,7 +342,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "Comes with 3 pieces—perfect as a starter for a table of 2–3 people or a crunchy side snack for 1."
       }
     ],
-    image: "/images/meals/parippu-vada.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/parippu-vada.jpg`,
     spiceLevel: "medium",
     dietary: ["vegetarian", "vegan", "halal", "gluten-free", "dairy-free"],
     allergens: [],
@@ -364,7 +369,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "Served as a curry side dish (no rice/roti included). Best paired with String Hoppers, Kiribath, or Plain Hoppers."
       }
     ],
-    image: "/images/meals/fish-curry.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/fish-curry.jpg`,
     spiceLevel: "spicy",
     dietary: ["pescatarian", "halal", "gluten-free", "dairy-free"],
     allergens: ["seafood"],
@@ -399,7 +404,7 @@ export const ALL_ITEMS: MenuItem[] = [
         portionTip: "Our most balanced 1-person meal—includes rice, your choice of Chicken or Fish curry, vegetable sides, dhal, sambol, and papadam."
       }
     ],
-    image: "/images/meals/rice-and-curry.jpg",
+    image: `${SUPABASE_MEAL_IMAGES_BASE}/rice-and-curry.jpg`,
     spiceLevel: "medium",
     dietary: ["halal", "dairy-free"], // Note: Vegetable portion is vegetarian & vegan
     allergens: ["gluten"], // Papadam may contain trace gluten/lentil flour; Chicken/Fish portion has seafood if fish chosen
