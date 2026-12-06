@@ -14,6 +14,7 @@ export function SkeletonStatus({ label, children }: { label: string; children: R
 }
 
 export function AdminSkeleton({ view }: { view: 'dashboard' | 'tables' | 'menu' | 'profile' | 'orders' }) {
+export function AdminSkeleton({ view }: { view: 'dashboard' | 'tables' | 'menu' | 'profile' }) {
   if (view === 'profile') {
     return (
       <SkeletonStatus label="Loading profile">
@@ -34,6 +35,9 @@ export function AdminSkeleton({ view }: { view: 'dashboard' | 'tables' | 'menu' 
   if (view === 'menu' || view === 'orders') {
     return (
       <SkeletonStatus label={view === 'orders' ? 'Loading orders' : 'Loading menu items'}>
+  if (view === 'menu') {
+    return (
+      <SkeletonStatus label="Loading menu items">
         <div className="space-y-4">
           <SkeletonBlock className="h-11 w-full" />
           <div className="glass-card divide-y divide-gray-200 rounded-2xl dark:divide-white/10">

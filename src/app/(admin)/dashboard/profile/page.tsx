@@ -1,40 +1,88 @@
 'use client';
 
-import { useState } from 'react';
+import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { User, Lock, Mail, Save, AlertCircle } from 'lucide-react';
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'info' | 'password'>('info');
   
-  // Mock state for user info
-  const [name, setName] = useState('Admin User');
-  const [email, setEmail] = useState('admin@qroder.com');
+  // User info state loaded from Supabase RestaurantAdmin
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   
-  // Mock state for password change
+  // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [isSaved, setIsSaved] = useState(false);
 
-  const handleUpdateInfo = (e: React.FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/profile')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data?.profile) throw new Error('Profile unavailable');
+        if (active) {
+          setLoadState('ready');
+          setName(data.profile.name || '');
+          setEmail(data.profile.email || '');
+        }
+      })
+      .catch(() => { if (active) setLoadState('error'); });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleUpdateInfo = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
+    try {
+      const res = await fetch('/api/admin/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email }),
+      });
+      if (res.ok) {
+        router.refresh();
+        setIsSaved(true);
+        setTimeout(() => setIsSaved(false), 3000);
+      }
+    } catch (err) {
+      console.error('Failed to update profile:', err);
+    }
   };
 
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
       alert("Passwords don't match!");
       return;
     }
-    // Implement actual password change logic here
-    setIsSaved(true);
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setTimeout(() => setIsSaved(false), 3000);
+    try {
+      const res = await fetch('/api/admin/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Failed to update password');
+        return;
+      }
+      setIsSaved(true);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setTimeout(() => setIsSaved(false), 3000);
+    } catch (err) {
+      console.error('Failed to change password:', err);
+    }
   };
 
   return (
@@ -75,7 +123,9 @@ export default function ProfilePage() {
 
         {/* Content Area */}
         <div className="flex-1 p-8">
-          {activeTab === 'info' && (
+          {activeTab === 'info' && loadState === 'loading' && <AdminSkeleton view="profile" />}
+          {activeTab === 'info' && loadState === 'error' && <p role="alert">Could not load your profile. Refresh to try again.</p>}
+          {activeTab === 'info' && loadState === 'ready' && (
             <div className="animate-slideUp">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Profile Information</h2>
               <form onSubmit={handleUpdateInfo} className="space-y-6 max-w-md">

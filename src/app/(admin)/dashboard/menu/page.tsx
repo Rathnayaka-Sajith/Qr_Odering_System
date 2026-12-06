@@ -1,19 +1,39 @@
 'use client';
 
+import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
+
 import { useState, useEffect } from 'react';
 import { Plus, Search } from 'lucide-react';
-import { mockMenuItems, mockCategories, AdminMenuItem } from '@/lib/admin-mock-data';
+import type { AdminMenuItem } from '@/lib/admin-data';
 import MenuTable from '@/components/admin/MenuTable';
 import MenuItemFormModal from '@/components/admin/MenuItemFormModal';
 import { useNav } from '@/context/NavContext';
 
 export default function MenuManagementPage() {
-  const [items, setItems] = useState<AdminMenuItem[]>(mockMenuItems);
+  const [items, setItems] = useState<AdminMenuItem[]>([]);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<AdminMenuItem | null>(null);
   const { collapseNav, restoreNav } = useNav();
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/menu')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!Array.isArray(data?.items)) throw new Error('Invalid response');
+        if (active) {
+          setLoadState('ready');
+          setItems(data.items);
+        }
+      })
+      .catch(() => { if (active) setLoadState('error'); });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (isModalOpen) {
@@ -24,13 +44,16 @@ export default function MenuManagementPage() {
     }
   }, [isModalOpen, collapseNav, restoreNav]);
 
+  const categories = [...new Set(items.map(item => item.category))].sort();
+  const categoryFilter = categories.includes(activeCategory) ? activeCategory : 'All';
+
   // Filter items based on search and category
   const filteredItems = items.filter((item) => {
     const matchesSearch =
       item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.description.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory =
-      activeCategory === 'All' || item.category === activeCategory;
+      categoryFilter === 'All' || item.category === categoryFilter;
     return matchesSearch && matchesCategory;
   });
 
@@ -39,42 +62,60 @@ export default function MenuManagementPage() {
     setIsModalOpen(true);
   };
 
-  const handleDelete = (item: AdminMenuItem) => {
+  const handleDelete = async (item: AdminMenuItem) => {
     if (confirm(`Are you sure you want to delete "${item.name}"?`)) {
-      setItems((prev) => prev.filter((i) => i.id !== item.id));
+      try {
+        const res = await fetch(`/api/admin/menu/${item.id}`, { method: 'DELETE' });
+        if (res.ok) {
+          setItems((prev) => prev.filter((i) => i.id !== item.id));
+        }
+      } catch (err) {
+        console.error('Failed to delete menu item:', err);
+      }
     }
   };
 
-  const handleToggleSoldOut = (item: AdminMenuItem) => {
+  const handleToggleSoldOut = async (item: AdminMenuItem) => {
+    const nextSoldOut = !item.soldOut;
     setItems((prev) =>
-      prev.map((i) =>
-        i.id === item.id ? { ...i, soldOut: !i.soldOut } : i
-      )
+      prev.map((i) => (i.id === item.id ? { ...i, soldOut: nextSoldOut } : i))
     );
+    try {
+      await fetch(`/api/admin/menu/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ soldOut: nextSoldOut }),
+      });
+    } catch (err) {
+      console.error('Failed to toggle soldOut:', err);
+    }
   };
 
-  const handleSave = (data: Partial<AdminMenuItem>) => {
-    if (editingItem) {
-      // Update existing item
-      setItems((prev) =>
-        prev.map((i) =>
-          i.id === editingItem.id ? { ...i, ...data } : i
-        )
-      );
-    } else {
-      // Add new item
-      const newItem: AdminMenuItem = {
-        id: `m${Date.now()}`,
-        name: data.name || 'New Item',
-        description: data.description || '',
-        category: data.category || 'Appetizers',
-        price: data.price || 0,
-        image: data.image || '',
-        soldOut: data.soldOut || false,
-        variants: data.variants,
-        modifiers: data.modifiers,
-      };
-      setItems((prev) => [...prev, newItem]);
+  const handleSave = async (data: Partial<AdminMenuItem>) => {
+    try {
+      if (editingItem) {
+        const res = await fetch(`/api/admin/menu/${editingItem.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        if (res.ok) {
+          const result = await res.json();
+          setItems((prev) => prev.map((i) => (i.id === editingItem.id ? result.item : i)));
+        }
+      } else {
+        const res = await fetch('/api/admin/menu', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        if (res.ok) {
+          const result = await res.json();
+          setItems((prev) => [...prev, result.item]);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to save menu item:', err);
     }
     setIsModalOpen(false);
     setEditingItem(null);
@@ -96,6 +137,7 @@ export default function MenuManagementPage() {
         </div>
         <button
           onClick={handleAddNew}
+          disabled={loadState !== 'ready'}
           className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-5 py-2.5 rounded-2xl font-medium transition-all duration-300 shadow-lg shadow-orange-500/25 hover:scale-[1.02] active:scale-[0.98]"
         >
           <Plus className="w-5 h-5" />
@@ -103,63 +145,69 @@ export default function MenuManagementPage() {
         </button>
       </div>
 
-      {/* Search & Category Filters */}
-      <div className="mt-6 space-y-4">
-        {/* Search Bar */}
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search menu items..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-12 pr-4 py-2.5 glass-input border border-white/20 dark:border-white/10 rounded-2xl text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
-          />
-        </div>
+      {loadState === 'loading' && <AdminSkeleton view="menu" />}
+      {loadState === 'error' && <p role="alert">Could not load menu items. Refresh to try again.</p>}
+      {loadState === 'ready' && (
+        <>
+          {/* Search & Category Filters */}
+          <div className="mt-6 space-y-4">
+            {/* Search Bar */}
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search menu items..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-12 pr-4 py-2.5 glass-input border border-white/20 dark:border-white/10 rounded-2xl text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-all duration-300"
+              />
+            </div>
 
-        {/* Category Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-          {mockCategories.map((category) => (
-            <button
-              key={category}
-              onClick={() => setActiveCategory(category)}
-              className={`whitespace-nowrap px-4 py-2 rounded-2xl text-sm font-medium transition-all duration-300 ${
-                activeCategory === category
-                  ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25 hover:scale-[1.02]'
-                  : 'glass-card border border-white/20 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:scale-[1.02]'
-              }`}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-      </div>
+            {/* Category Tabs */}
+            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+              {['All', ...categories.filter(category => category !== 'All')].map((category) => (
+                <button
+                  key={category}
+                  onClick={() => setActiveCategory(category)}
+                  className={`whitespace-nowrap px-4 py-2 rounded-2xl text-sm font-medium transition-all duration-300 ${
+                    categoryFilter === category
+                      ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25 hover:scale-[1.02]'
+                      : 'glass-card border border-white/20 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:scale-[1.02]'
+                  }`}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      {/* Results Summary */}
-      <div className="mt-4 mb-2">
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Showing {filteredItems.length} of {items.length} items
-          {activeCategory !== 'All' && ` in ${activeCategory}`}
-        </p>
-      </div>
+          {/* Results Summary */}
+          <div className="mt-4 mb-2">
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Showing {filteredItems.length} of {items.length} items
+              {categoryFilter !== 'All' && ` in ${categoryFilter}`}
+            </p>
+          </div>
 
-      {/* Menu Table */}
-      {filteredItems.length > 0 ? (
-        <MenuTable
-          items={filteredItems}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-          onToggleSoldOut={handleToggleSoldOut}
-        />
-      ) : (
-        <div className="mt-6 glass-card rounded-2xl border border-white/20 dark:border-white/10 p-12 text-center">
-          <p className="text-gray-500 dark:text-gray-400 text-lg">
-            No menu items found.
-          </p>
-          <p className="text-gray-400 dark:text-gray-500 text-sm mt-1">
-            Try adjusting your search or category filter.
-          </p>
-        </div>
+          {/* Menu Table */}
+          {filteredItems.length > 0 ? (
+            <MenuTable
+              items={filteredItems}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onToggleSoldOut={handleToggleSoldOut}
+            />
+          ) : (
+            <div className="mt-6 glass-card rounded-2xl border border-white/20 dark:border-white/10 p-12 text-center">
+              <p className="text-gray-500 dark:text-gray-400 text-lg">
+                {items.length === 0 ? 'No menu items yet.' : 'No menu items match your filters.'}
+              </p>
+              <p className="text-gray-400 dark:text-gray-500 text-sm mt-1">
+                {items.length === 0 ? 'Add a menu item to get started.' : 'Try adjusting your search or category filter.'}
+              </p>
+            </div>
+          )}
+        </>
       )}
 
       {/* Add/Edit Modal */}
