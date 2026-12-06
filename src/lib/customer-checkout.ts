@@ -14,8 +14,24 @@ export type CustomerOrder = {
   id: string;
   restaurantId: string;
   table: number;
-  bill: { amount: string; method: PaymentMethod; status: PaymentStatus } | null;
-  items: { id: string; name: string; quantity: number; status: OrderStatus; subtotal: string }[];
+  bill: {
+    subtotal: string;
+    tipPercent: number;
+    tipAmount: string;
+    taxAmount: string;
+    discountAmount: string;
+    amount: string;
+    method: PaymentMethod;
+    status: PaymentStatus;
+  } | null;
+  items: {
+    id: string;
+    name: string;
+    quantity: number;
+    status: OrderStatus;
+    subtotal: string;
+    addedByName?: string | null;
+  }[];
 };
 
 export function tableSearch(params: { get(name: string): string | null }) {

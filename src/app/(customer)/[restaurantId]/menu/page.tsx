@@ -8,6 +8,7 @@ import { useCart } from "../../CartContext";
 import { useState, useEffect } from "react";
 import type { MenuItem } from "@/lib/data";
 import { tableSearch } from "@/lib/customer-checkout";
+import { getOrCreateGuestIdentity } from "@/lib/guest-identity";
 import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { MenuItemCard } from "@/components/MenuItemCard";
 import { CategoryFilter } from "@/components/CategoryFilter";
@@ -26,7 +27,9 @@ export default function MenuPage() {
 
   const { addToCart, cart } = useCart();
   const sharedAI = useAIAssistant();
-  const cartItemCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const localCartCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const [sharedCartCount, setSharedCartCount] = useState<number | null>(null);
+  const cartItemCount = sharedCartCount !== null ? sharedCartCount : localCartCount;
 
   const [restaurantName, setRestaurantName] = useState("");
   const [tableNumber, setTableNumber] = useState<number | null>(
@@ -246,6 +249,34 @@ export default function MenuPage() {
     setProductModalOrigin(null);
   };
 
+  // Sync badge count with live shared table cart
+  useEffect(() => {
+    if (!restaurantId || tableNumber == null) return;
+    const controller = new AbortController();
+    const { guestToken } = getOrCreateGuestIdentity();
+
+    const syncCount = () => {
+      fetch(
+        `/api/table-cart?restaurantId=${encodeURIComponent(restaurantId)}&table=${tableNumber}&guestToken=${encodeURIComponent(guestToken)}`,
+        { signal: controller.signal }
+      )
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!controller.signal.aborted && typeof data?.totalItems === "number") {
+            setSharedCartCount(data.totalItems);
+          }
+        })
+        .catch(() => {});
+    };
+
+    syncCount();
+    const timer = setInterval(syncCount, 8000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [restaurantId, tableNumber]);
+
   const handleAddToCart = (portionIdx: number, quantity: number) => {
     const itemId = selectedMeal?.databaseId || selectedMeal?.itemId;
     if (!selectedMeal || !itemId) return;
@@ -260,6 +291,31 @@ export default function MenuPage() {
         image: selectedMeal.image,
       });
     }
+
+    // Sync addition to live shared table cart in Supabase
+    if (tableNumber != null) {
+      const { guestToken, guestName } = getOrCreateGuestIdentity();
+      fetch("/api/table-cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantId,
+          table: tableNumber,
+          guestToken,
+          guestName,
+          itemId,
+          deltaQuantity: quantity,
+        }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (typeof data?.totalItems === "number") {
+            setSharedCartCount(data.totalItems);
+          }
+        })
+        .catch(() => {});
+    }
+
     closeModal();
   };
 

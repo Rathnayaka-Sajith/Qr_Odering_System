@@ -1,13 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CreditCard, Utensils, X, Loader2, Grid2X2 } from "lucide-react";
+import {
+  ArrowLeft,
+  CreditCard,
+  Utensils,
+  X,
+  Loader2,
+  Grid2X2,
+  Info,
+  Sparkles,
+} from "lucide-react";
 import { useCart } from "../../CartContext";
 import { tableSearch, type CustomerOrder } from "@/lib/customer-checkout";
+import { computeBillBreakdown } from "@/lib/billing";
+import {
+  getOrCreateGuestIdentity,
+  type TableCartResponse,
+} from "@/lib/guest-identity";
 import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
+
+const TIP_OPTIONS = [0, 5, 7, 10, 15] as const;
 
 export default function CheckoutPage() {
   const { restaurantId } = useParams<{ restaurantId: string }>();
@@ -26,14 +41,26 @@ export default function CheckoutPage() {
   );
   const [resolvedToken, setResolvedToken] = useState<string | null>(urlToken);
   const [restaurantName, setRestaurantName] = useState("");
+  const [guestToken, setGuestToken] = useState("");
+  const [guestName, setGuestName] = useState("Guest");
 
+  const [tableCart, setTableCart] = useState<TableCartResponse | null>(null);
+  const [loadingShared, setLoadingShared] = useState(true);
+
+  const [tipPercent, setTipPercent] = useState<number>(7);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isClosingModal, setIsClosingModal] = useState(false);
   const [pending, setPending] = useState<"CASH" | "PAYHERE" | null>(null);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
 
-  // Resolve restaurant name + active table if ?table= was not explicitly in URL
+  useEffect(() => {
+    const id = getOrCreateGuestIdentity();
+    setGuestToken(id.guestToken);
+    setGuestName(id.guestName);
+  }, []);
+
+  // Resolve restaurant name + active table
   useEffect(() => {
     const controller = new AbortController();
     const restParams = new URLSearchParams({ restaurantId });
@@ -67,6 +94,47 @@ export default function CheckoutPage() {
     return () => controller.abort();
   }, [restaurantId, urlTable]);
 
+  const loadTableCart = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!restaurantId || resolvedTable === null || !guestToken) return;
+      try {
+        const res = await fetch(
+          `/api/table-cart?restaurantId=${encodeURIComponent(restaurantId)}&table=${resolvedTable}&guestToken=${encodeURIComponent(guestToken)}`,
+          { signal }
+        );
+        if (res.ok) {
+          const data: TableCartResponse = await res.json();
+          if (!signal?.aborted) {
+            setTableCart(data);
+            if (data.currentGuestName && data.currentGuestName !== "Guest") {
+              setGuestName(data.currentGuestName);
+            }
+          }
+        }
+      } catch {
+        // ignore transient error
+      } finally {
+        if (!signal?.aborted) setLoadingShared(false);
+      }
+    },
+    [restaurantId, resolvedTable, guestToken]
+  );
+
+  useEffect(() => {
+    if (resolvedTable === null || !guestToken) return;
+    const controller = new AbortController();
+    void loadTableCart(controller.signal);
+    const interval = setInterval(() => {
+      if (!inFlight.current) {
+        void loadTableCart(controller.signal);
+      }
+    }, 5000);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [resolvedTable, guestToken, loadTableCart]);
+
   const effectiveQuery = (() => {
     if (urlQuery) return urlQuery;
     if (!resolvedTable) return "";
@@ -75,11 +143,51 @@ export default function CheckoutPage() {
     return `?${qs.toString()}`;
   })();
 
-  const validTable = resolvedTable !== null && Number.isInteger(resolvedTable) && resolvedTable > 0;
-  const subtotal = getCartTotal();
+  const validTable =
+    resolvedTable !== null && Number.isInteger(resolvedTable) && resolvedTable > 0;
+
+  const hasSharedItems = (tableCart?.totalItems ?? 0) > 0;
+  const displayGroups = hasSharedItems
+    ? tableCart!.groups
+    : cart.length > 0
+    ? [
+        {
+          customerId: "local",
+          guestName,
+          isCurrentUser: true,
+          items: cart.map((c) => ({
+            cartItemId: c.id,
+            itemId: c.id,
+            title: c.title,
+            price: c.price,
+            image: c.image,
+            quantity: c.quantity,
+            subtotal: c.price * c.quantity,
+            availabilityStatus: "AVAILABLE",
+          })),
+          guestSubtotal: getCartTotal(),
+        },
+      ]
+    : [];
+
+  const subtotal = hasSharedItems ? tableCart!.groupSubtotal : getCartTotal();
+  const eligibleOffer = tableCart?.eligibleOffer ?? null;
+  const bill = computeBillBreakdown({
+    subtotal,
+    tipPercent,
+    applyTax: true,
+    discountAmount: eligibleOffer?.discountAmount ?? 0,
+  });
+
+  const groupTitle =
+    tableCart?.groupName ||
+    (guestName !== "Guest" ? `${guestName}'s Group` : `Table ${resolvedTable ?? ""} Group`.trim());
+
+  const hasAnyItems = displayGroups.some((g) => g.items.length > 0);
+  const isLoading = !ready || (validTable && loadingShared && !tableCart);
 
   const openPaymentModal = () => {
-    if (!validTable || !cart.length || pending !== null) return;
+    if (!validTable || !hasAnyItems || pending !== null) return;
     setError("");
     setIsPaymentModalOpen(true);
     setIsClosingModal(false);
@@ -94,22 +202,31 @@ export default function CheckoutPage() {
   };
 
   async function checkout(method: "CASH" | "PAYHERE") {
-    if (inFlight.current || !validTable || !cart.length || resolvedTable === null) return;
+    if (inFlight.current || !validTable || !hasAnyItems || resolvedTable === null) return;
     inFlight.current = true;
     setPending(method);
     setError("");
 
     try {
-      const payload = JSON.stringify({
+      const payloadObj = {
         restaurantId,
         table: resolvedTable,
         qr: resolvedToken,
         method,
-        expectedAmount: subtotal.toFixed(2),
-        items: cart
-          .map(({ id, quantity }) => ({ id, quantity }))
-          .sort((a, b) => a.id.localeCompare(b.id)),
-      });
+        includeTableCart: hasSharedItems,
+        guestToken: guestToken || null,
+        guestName,
+        tipPercent: bill.tipPercent,
+        applyTax: true,
+        offerId: eligibleOffer?.offerId ?? null,
+        expectedAmount: bill.finalAmount.toFixed(2),
+        items: hasSharedItems
+          ? undefined
+          : cart
+              .map(({ id, quantity }) => ({ id, quantity }))
+              .sort((a, b) => a.id.localeCompare(b.id)),
+      };
+      const payload = JSON.stringify(payloadObj);
 
       const storageKey = "qmenu-pending-checkout";
       const previous = JSON.parse(sessionStorage.getItem(storageKey) || "null");
@@ -128,6 +245,9 @@ export default function CheckoutPage() {
 
       const data = await response.json();
       if (!response.ok) {
+        if (response.status === 409) {
+          void loadTableCart();
+        }
         throw new Error(data.error || "Could not place the order.");
       }
 
@@ -166,14 +286,16 @@ export default function CheckoutPage() {
       <div className="px-4 py-5 flex-grow">
         {/* Restaurant & Table Info */}
         <div className="flex justify-between items-center mb-6 border border-[#333] p-4 rounded-xl bg-[#1a1a1a]">
-          <span className="text-gray-200 font-semibold text-[15px]">
-            {restaurantName || "Order Summary"}
+          <span className="text-gray-300 font-medium text-[15px]">
+            {restaurantName || "Table Session"}
           </span>
           <span className="text-[#eec777] font-semibold text-[15px] flex items-center gap-1.5">
             <Grid2X2 className="w-4 h-4" />
             {validTable ? `Table ${resolvedTable}` : "No Table"}
           </span>
         </div>
+
+        <h2 className="text-2xl font-bold mb-6">{groupTitle}</h2>
 
         {!validTable && (
           <div
@@ -193,11 +315,11 @@ export default function CheckoutPage() {
           </div>
         )}
 
-        {!ready ? (
+        {isLoading ? (
           <AdminSkeleton view="menu" />
-        ) : cart.length === 0 ? (
+        ) : !hasAnyItems ? (
           <div className="rounded-2xl border border-[#333] bg-[#1a1a1a] p-6 text-center">
-            <p className="text-gray-400 text-sm mb-4">Your cart is empty.</p>
+            <p className="text-gray-400 text-sm mb-4">Your table cart is empty.</p>
             <Link
               href={`/${restaurantId}/menu${effectiveQuery}`}
               className="glass-btn-outline-gold px-5 py-2.5 rounded-full text-sm font-semibold inline-block"
@@ -207,56 +329,115 @@ export default function CheckoutPage() {
           </div>
         ) : (
           <>
-            {/* Order Items */}
-            <div className="mb-6 bg-[#1a1a1a] border border-[#333] rounded-2xl p-4">
-              <h3 className="font-bold mb-4 text-[15px] text-gray-300">Your Items</h3>
-              <div className="divide-y divide-[#2a2a2a]">
-                {cart.map((item) => (
+            {/* Grouped Diner Orders */}
+            {displayGroups.map((group) => (
+              <div key={group.customerId} className="mb-4">
+                <h3 className="font-bold mb-3 text-[15px] text-gray-300">
+                  {group.guestName}{" "}
+                  {group.isCurrentUser && (
+                    <span className="text-[#eec777] font-normal">(you)</span>
+                  )}
+                </h3>
+                {group.items.map((item, idx) => (
                   <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    key={item.cartItemId}
+                    className={`flex justify-between items-center mb-3 py-1 ${
+                      idx === group.items.length - 1
+                        ? "border-b border-[#333] pb-4"
+                        : ""
+                    }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-[#111] border border-[#333] shrink-0">
-                        <Image
-                          src={item.image || "/restaurant-logo.png"}
-                          alt={item.title}
-                          fill
-                          sizes="44px"
-                          className="object-cover"
-                          unoptimized
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-gray-100 text-sm font-medium truncate">
-                          <span className="text-[#eec777] font-bold mr-1.5">
-                            {item.quantity}x
-                          </span>
-                          {item.title}
-                        </p>
-                        <p className="text-xs text-gray-400">
-                          Rs. {item.price.toFixed(2)} each
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-[#eec777] font-semibold text-sm shrink-0">
-                      Rs. {(item.price * item.quantity).toFixed(2)}
+                    <span className="text-gray-400 text-[15px]">
+                      {item.quantity}x{" "}
+                      <span className="ml-2 text-gray-100">{item.title}</span>
+                    </span>
+                    <span className="text-[#eec777] font-medium text-[15px] shrink-0 ml-3">
+                      Rs. {item.subtotal.toFixed(2)}
                     </span>
                   </div>
                 ))}
               </div>
+            ))}
+
+            {/* Food Total Line */}
+            <div className="flex justify-between items-center mb-8 bg-[#1e1e1e] p-4 rounded-xl border border-[#333]">
+              <span className="font-bold text-gray-100">Total Bill</span>
+              <span className="font-bold text-[#eec777]">
+                Rs. {bill.subtotal.toFixed(2)}
+              </span>
             </div>
 
-            {/* Bill Summary */}
-            <div className="space-y-3 bg-[#1e1e1e] p-4 rounded-2xl border border-[#333]">
+            {/* Your Tip Section */}
+            <div className="mb-8">
+              <h3 className="font-bold mb-4 text-[15px] text-gray-300">Your Tip</h3>
+              <div className="flex flex-wrap gap-2.5">
+                {TIP_OPTIONS.map((percent) => (
+                  <button
+                    key={percent}
+                    type="button"
+                    onClick={() => setTipPercent(percent)}
+                    className={`px-4 py-2 rounded-full text-sm cursor-pointer touch-manipulation ${
+                      tipPercent === percent
+                        ? "glass-btn-primary is-active font-bold"
+                        : "glass-btn-primary font-medium"
+                    }`}
+                  >
+                    {percent === 0 ? "No Tip" : `${percent}%`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Promotion Unlock Hint */}
+            {!eligibleOffer && tableCart?.nextOffer && (
+              <div className="mb-4 rounded-xl border border-[#eec777]/25 bg-[#eec777]/5 p-3 flex items-center gap-2 text-xs text-[#eec777]">
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>
+                  Add <strong>Rs. {tableCart.nextOffer.remaining.toFixed(2)}</strong> more to
+                  unlock Rs. {tableCart.nextOffer.value.toFixed(0)} off!
+                </span>
+              </div>
+            )}
+
+            {/* Final Calculation Details */}
+            <div className="space-y-3 bg-[#1e1e1e] p-4 rounded-xl border border-[#333]">
               <div className="flex justify-between items-center text-[15px]">
                 <span className="text-gray-400">Subtotal</span>
-                <span className="font-medium">Rs. {subtotal.toFixed(2)}</span>
+                <span className="font-medium">Rs. {bill.subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between items-center text-[15px]">
+                <span className="text-gray-400">
+                  Tip Amount {bill.tipPercent > 0 ? `(${bill.tipPercent}%)` : ""}
+                </span>
+                <span className="font-medium text-[#eec777]">
+                  Rs. {bill.tipAmount.toFixed(2)}
+                </span>
+              </div>
+              {bill.discountAmount > 0 && (
+                <div className="flex justify-between items-center text-[15px]">
+                  <span className="text-gray-400">
+                    Promotion
+                    {eligibleOffer?.criteria ? (
+                      <span className="block text-[11px] text-emerald-400/80">
+                        {eligibleOffer.criteria}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="font-medium text-emerald-400">
+                    -Rs. {bill.discountAmount.toFixed(2)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between items-center text-[15px]">
+                <span className="text-gray-400 flex items-center gap-1">
+                  Taxes (10%) <Info className="w-3.5 h-3.5 text-gray-500" />
+                </span>
+                <span className="font-medium">Rs. {bill.taxAmount.toFixed(2)}</span>
               </div>
               <div className="border-t border-[#333] pt-3 flex justify-between items-center">
-                <span className="font-bold text-gray-100">Total Bill</span>
+                <span className="font-bold text-white">Final Total</span>
                 <span className="font-bold text-[#eec777] text-lg">
-                  Rs. {subtotal.toFixed(2)}
+                  Rs. {bill.finalAmount.toFixed(2)}
                 </span>
               </div>
             </div>
@@ -265,15 +446,15 @@ export default function CheckoutPage() {
       </div>
 
       {/* Sticky Bottom Action */}
-      {ready && cart.length > 0 && (
-        <div className="sticky bottom-0 left-0 right-0 bg-[#1e1e1e]/80 backdrop-blur-xl border-t border-white/10 px-4 py-4 shadow-[0_-8px_30px_rgba(0,0,0,0.5)] z-40">
+      {!isLoading && hasAnyItems && (
+        <div className="sticky bottom-0 left-0 right-0 bg-[#1e1e1e]/85 backdrop-blur-xl border-t border-white/10 px-4 py-4 shadow-[0_-8px_30px_rgba(0,0,0,0.5)] z-40">
           <button
             type="button"
             disabled={!validTable || pending !== null}
             onClick={openPaymentModal}
             className="glass-btn-primary w-full font-bold py-3.5 rounded-full flex items-center justify-center gap-2 touch-manipulation disabled:opacity-50"
           >
-            Pay Rs. {subtotal.toFixed(2)}
+            Pay Rs. {bill.finalAmount.toFixed(2)}
           </button>
         </div>
       )}
