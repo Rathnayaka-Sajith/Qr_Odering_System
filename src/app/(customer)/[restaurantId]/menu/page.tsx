@@ -8,6 +8,7 @@ import { useCart } from "../../CartContext";
 import { useState, useEffect } from "react";
 import type { MenuItem } from "@/lib/data";
 import { tableSearch } from "@/lib/customer-checkout";
+import { getOrCreateGuestIdentity } from "@/lib/guest-identity";
 import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { MenuItemCard } from "@/components/MenuItemCard";
 import { CategoryFilter } from "@/components/CategoryFilter";
@@ -26,13 +27,18 @@ export default function MenuPage() {
 
   const { addToCart, cart } = useCart();
   const sharedAI = useAIAssistant();
-  const cartItemCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const localCartCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const [sharedCartCount, setSharedCartCount] = useState<number | null>(null);
+  const cartItemCount = sharedCartCount !== null ? sharedCartCount : localCartCount;
 
   const [restaurantName, setRestaurantName] = useState("");
   const [tableNumber, setTableNumber] = useState<number | null>(
     tableFromUrl && !Number.isNaN(parseInt(tableFromUrl, 10))
       ? parseInt(tableFromUrl, 10)
       : null
+  );
+  const [tableQrToken, setTableQrToken] = useState<string | null>(
+    searchParams.get("t")
   );
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<string[]>(["All"]);
@@ -159,6 +165,17 @@ export default function MenuPage() {
         }
         if (restaurantData.activeTable) {
           setTableNumber(restaurantData.activeTable.tableNumber);
+          if (!searchParams.get("t") && restaurantData.activeTable.qrCodeString) {
+            try {
+              const qrToken = new URL(
+                restaurantData.activeTable.qrCodeString,
+                "https://qmenu.lk"
+              ).searchParams.get("t");
+              setTableQrToken(qrToken);
+            } catch {
+              // ignore malformed qr url
+            }
+          }
           try {
             sessionStorage.setItem(
               `qmenu_active_table_${restaurantId}`,
@@ -232,6 +249,34 @@ export default function MenuPage() {
     setProductModalOrigin(null);
   };
 
+  // Sync badge count with live shared table cart
+  useEffect(() => {
+    if (!restaurantId || tableNumber == null) return;
+    const controller = new AbortController();
+    const { guestToken } = getOrCreateGuestIdentity();
+
+    const syncCount = () => {
+      fetch(
+        `/api/table-cart?restaurantId=${encodeURIComponent(restaurantId)}&table=${tableNumber}&guestToken=${encodeURIComponent(guestToken)}`,
+        { signal: controller.signal }
+      )
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!controller.signal.aborted && typeof data?.totalItems === "number") {
+            setSharedCartCount(data.totalItems);
+          }
+        })
+        .catch(() => {});
+    };
+
+    syncCount();
+    const timer = setInterval(syncCount, 8000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [restaurantId, tableNumber]);
+
   const handleAddToCart = (portionIdx: number, quantity: number) => {
     const itemId = selectedMeal?.databaseId || selectedMeal?.itemId;
     if (!selectedMeal || !itemId) return;
@@ -246,8 +291,41 @@ export default function MenuPage() {
         image: selectedMeal.image,
       });
     }
+
+    // Sync addition to live shared table cart in Supabase
+    if (tableNumber != null) {
+      const { guestToken, guestName } = getOrCreateGuestIdentity();
+      fetch("/api/table-cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantId,
+          table: tableNumber,
+          guestToken,
+          guestName,
+          itemId,
+          deltaQuantity: quantity,
+        }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (typeof data?.totalItems === "number") {
+            setSharedCartCount(data.totalItems);
+          }
+        })
+        .catch(() => {});
+    }
+
     closeModal();
   };
+
+  const cartQuery = (() => {
+    if (query) return query;
+    if (tableNumber == null) return "";
+    const qs = new URLSearchParams({ table: String(tableNumber) });
+    if (tableQrToken) qs.set("t", tableQrToken);
+    return `?${qs.toString()}`;
+  })();
 
   return (
     <div className="min-h-full bg-[#111111] pb-24 font-sans text-white relative">
@@ -303,7 +381,7 @@ export default function MenuPage() {
                 <Search className="w-5 h-5 text-gray-300" />
               </button>
               <Link
-                href={`/${restaurantId}/cart${query}`}
+                href={`/${restaurantId}/cart${cartQuery}`}
                 className="glass-btn-primary w-11 h-11 rounded-full flex items-center justify-center relative"
               >
                 <ShoppingBag className="w-5 h-5 text-current transition-colors" />

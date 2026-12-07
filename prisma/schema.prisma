@@ -149,6 +149,7 @@ model Restaurant {
   RestaurantAdmin            RestaurantAdmin[]
   Tables                     RestaurantTable[]
   MenuItems                  MenuItem[]
+  TableCartItems             TableCartItem[]
   User                       User[]
   Branch                     Branch[]
   POSConnection              POSConnection[]
@@ -210,8 +211,9 @@ model RestaurantTable {
   Shape         String         @default("Square") @db.VarChar(50)
   Location      String         @default("Main Hall") @db.VarChar(100)
 
-  Restaurant    Restaurant     @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_table_restaurant")
-  OrderSessions OrderSession[]
+  Restaurant     Restaurant      @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_table_restaurant")
+  OrderSessions  OrderSession[]
+  TableCartItems TableCartItem[]
 
   @@unique([RestaurantID, TableNumber], map: "uq_restaurant_tablenumber")
   @@index([RestaurantID], map: "idx_table_restaurant")
@@ -233,6 +235,7 @@ model MenuItem {
   Tags               MenuItemTag[]
   OrderItems         OrderItem[]
   Offers             Offer[]
+  TableCartItems     TableCartItem[]
 
   @@index([RestaurantID], map: "idx_menuitem_restaurant")
   @@map("MenuItem")
@@ -270,16 +273,18 @@ model Customer {
   RegisteredCustomer RegisteredCustomer?
   OrderSessions      OrderSession[]
   Bills              Bill[]
+  TableCartItems     TableCartItem[]
 
   @@map("Customer")
 }
 
 model GuestCustomer {
-  CustomerID String   @id @db.VarChar(64)
-  GuestToken String   @unique @db.VarChar(255)
-  DeviceInfo String?
+  CustomerID  String   @id @db.VarChar(64)
+  GuestToken  String   @unique @db.VarChar(255)
+  DisplayName String   @default("Guest") @db.VarChar(100)
+  DeviceInfo  String?
 
-  Customer   Customer @relation(fields: [CustomerID], references: [CustomerID], onDelete: Cascade, map: "fk_guest_customer")
+  Customer    Customer @relation(fields: [CustomerID], references: [CustomerID], onDelete: Cascade, map: "fk_guest_customer")
 
   @@map("GuestCustomer")
 }
@@ -327,6 +332,7 @@ model OrderItem {
   OrderTime      DateTime     @default(now()) @db.Timestamptz(6)
   Subtotal       Decimal      @db.Decimal(10, 2)
   OrderStatus    OrderStatus  @default(PLACED)
+  AddedByName    String?      @db.VarChar(100)
 
   OrderSession   OrderSession @relation(fields: [OrderSessionID], references: [OrderSessionID], onDelete: Cascade, map: "fk_orderitem_session")
   MenuItem       MenuItem     @relation(fields: [ItemID], references: [ItemID], onDelete: Restrict, map: "fk_orderitem_menuitem")
@@ -334,6 +340,28 @@ model OrderItem {
   @@index([OrderSessionID], map: "idx_orderitem_session")
   @@index([ItemID], map: "idx_orderitem_menuitem")
   @@map("OrderItem")
+}
+
+model TableCartItem {
+  CartItemID   String          @id @default(cuid()) @db.VarChar(64)
+  RestaurantID String          @db.VarChar(64)
+  TableID      String          @db.VarChar(64)
+  CustomerID   String          @db.VarChar(64)
+  GuestName    String          @default("Guest") @db.VarChar(100)
+  ItemID       String          @db.VarChar(64)
+  Quantity     Int             @default(1)
+  CreatedAt    DateTime        @default(now()) @db.Timestamptz(6)
+  UpdatedAt    DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
+
+  Restaurant   Restaurant      @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_tablecart_restaurant")
+  Table        RestaurantTable @relation(fields: [TableID], references: [TableID], onDelete: Cascade, map: "fk_tablecart_table")
+  Customer     Customer        @relation(fields: [CustomerID], references: [CustomerID], onDelete: Cascade, map: "fk_tablecart_customer")
+  MenuItem     MenuItem        @relation(fields: [ItemID], references: [ItemID], onDelete: Cascade, map: "fk_tablecart_menuitem")
+
+  @@unique([TableID, CustomerID, ItemID], map: "uq_table_cart_customer_item")
+  @@index([TableID], map: "idx_tablecart_table")
+  @@index([TableID, CustomerID], map: "idx_tablecart_table_customer")
+  @@map("TableCartItem")
 }
 
 // 10. Offer & RegisteredCustomerOffer
@@ -369,6 +397,10 @@ model Bill {
   CustomerID     String        @db.VarChar(64)
   OfferID        String?       @db.VarChar(64)
   TotalAmount    Decimal       @db.Decimal(10, 2)
+  TipPercent     Int           @default(0)
+  TipAmount      Decimal       @default(0) @db.Decimal(10, 2)
+  TaxAmount      Decimal       @default(0) @db.Decimal(10, 2)
+  DiscountAmount Decimal       @default(0) @db.Decimal(10, 2)
   FinalAmount    Decimal       @db.Decimal(10, 2)
   PaymentMethod  PaymentMethod
   PaymentStatus  PaymentStatus @default(PENDING)
