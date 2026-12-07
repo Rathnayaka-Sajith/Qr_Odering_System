@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { tableQrImageUrl } from '@/lib/table-qr';
 import { RestaurantTable } from '@/lib/admin-data';
 import { 
   SlidersHorizontal, QrCode, Printer, MoreHorizontal, X,
@@ -12,11 +13,12 @@ interface TableCardProps {
   table: RestaurantTable;
   onEdit: (table: RestaurantTable) => void;
   onDownloadQR: (table: RestaurantTable) => void;
+  downloadingQR: boolean;
   onPrintQR: (table: RestaurantTable) => void;
   onViewQR: () => void;
 }
 
-export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onViewQR }: TableCardProps) {
+export default function TableCard({ table, onEdit, onDownloadQR, downloadingQR, onPrintQR, onViewQR }: TableCardProps) {
   const [showOptions, setShowOptions] = useState(false);
   // Map typeIcon to Lucide component
   const getIcon = () => {
@@ -139,7 +141,7 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
         >
           <div className="w-10 h-10 mb-1 opacity-90 group-hover:opacity-100 transition-opacity bg-white rounded-sm overflow-hidden flex items-center justify-center">
             <img 
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(table.name)}`} 
+              src={tableQrImageUrl(table.qrCodeUrl, 150)}
               alt="QR Code" 
               className="w-[90%] h-[90%] object-contain mix-blend-multiply dark:mix-blend-normal"
               loading="lazy"
@@ -163,7 +165,7 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
               Edit Config
             </button>
             <div className="flex items-center gap-3 text-slate-400">
-              <button onClick={() => onDownloadQR(table)} className="hover:text-slate-700 dark:hover:text-white transition-colors" title="Download QR">
+              <button type="button" onClick={() => onDownloadQR(table)} disabled={downloadingQR} className="hover:text-slate-700 dark:hover:text-white transition-colors disabled:opacity-50" title="Download QR" aria-label="Download QR">
                 <QrCode size={16} />
               </button>
               <button onClick={() => onPrintQR(table)} className="hover:text-slate-700 dark:hover:text-white transition-colors" title="Print QR">

@@ -10,6 +10,7 @@ import {
   UtensilsCrossed, 
   Upload, 
   BarChart3,
+  Receipt,
   ChevronsLeft, 
   ChevronsRight, 
   LogOut,
@@ -21,6 +22,7 @@ const navItems = [
   { href: '/dashboard/orders', label: 'Orders', icon: ClipboardList },
   { href: '/dashboard/menu', label: 'Menu', icon: UtensilsCrossed },
   { href: '/dashboard/import', label: 'Import', icon: Upload },
+  { href: '/dashboard/tax-charges', label: 'Tax & Charges', icon: Receipt },
   { href: '/dashboard/analysis', label: 'Analysis & Reports', icon: BarChart3 },
 ];
 
