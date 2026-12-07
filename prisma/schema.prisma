@@ -255,15 +255,33 @@ model OrderSession {
   SessionStatus  SessionStatus   @default(ACTIVE)
   StartedType    String          @default("QR_SCAN") @db.VarChar(50)
   CheckoutToken  String?         @unique @db.VarChar(255)
+  aiMemory       Json?           @default("{\"guests\":[],\"sharedPrefs\":[],\"budgetLimit\":null,\"orderedItems\":[],\"lastSuggestedIds\":[]}")
 
   Table          RestaurantTable @relation(fields: [TableID], references: [TableID], onDelete: Restrict)
   Customer       Customer        @relation(fields: [CustomerID], references: [CustomerID], onDelete: Restrict)
   OrderItems     OrderItem[]
+  AIMessages     AIMessage[]
   Bill           Bill?
 
   @@index([TableID], map: "idx_ordersession_table")
   @@index([CustomerID], map: "idx_ordersession_customer")
   @@map("OrderSession")
+}
+
+// 8b. AIMessage (Persistent per-session AI conversation log linked to OrderSession)
+model AIMessage {
+  MessageID       String       @id @default(cuid()) @db.VarChar(64)
+  OrderSessionID  String       @db.VarChar(64)
+  GuestID         String?      @db.VarChar(64)
+  Role            String       @db.VarChar(16)
+  Content         String
+  SuggestionsJson Json?
+  CreatedAt       DateTime     @default(now()) @db.Timestamptz(6)
+
+  OrderSession    OrderSession @relation(fields: [OrderSessionID], references: [OrderSessionID], onDelete: Cascade)
+
+  @@index([OrderSessionID, CreatedAt], map: "idx_aimessage_session_created")
+  @@map("AIMessage")
 }
 
 // 9. OrderItem (`OderItem` in EER diagram)

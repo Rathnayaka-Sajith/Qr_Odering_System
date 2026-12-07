@@ -1,84 +1,35 @@
 import { ALL_ITEMS, MenuItem } from "@/lib/data";
-import { callConfiguredLLM, LLMJsonOutput } from "./provider";
+import { callConfiguredLLM, LLMJsonOutput, ProviderChatMessage } from "./provider";
+import { getLiveMenuCatalog, LiveCatalog } from "./catalog";
+import { loadAuthoritativeSession, persistTurnInBackground } from "./session-store";
+import {
+  AddToCartActionItem,
+  AssistantAction,
+  AssistantCartItem,
+  AssistantClientContext,
+  AssistantHistoryMessage,
+  AssistantResponsePayload,
+  DEFAULT_TABLE_MEMORY,
+  GuestProfile,
+  MemoryPatch,
+  TableAIMemory,
+  applyMemoryPatch,
+  normalizeTableMemory,
+  resolveMealIdFromTitle,
+} from "./types";
 
-export interface AssistantCartItem {
-  id: number;
-  title: string;
-  price: number;
-  quantity: number;
-}
+export type {
+  AssistantAction,
+  AssistantCartItem,
+  AssistantClientContext,
+  AssistantHistoryMessage,
+  AssistantResponsePayload,
+  GuestProfile,
+  MemoryPatch,
+  TableAIMemory,
+};
 
-export interface AssistantClientContext {
-  restaurantId?: string;
-  tableNumber?: number;
-  currentRoute?: "menu" | "cart" | "checkout" | "payment" | "order-tracking" | "success";
-  activeCategory?: string;
-  searchQuery?: string;
-  cartItemCount?: number;
-  selectedMeal?: MenuItem | null;
-  selectedMealId?: number | null;
-  selectedPortionIdx?: number;
-  modalQuantity?: number;
-  lastViewedMealId?: number | null;
-  cart?: AssistantCartItem[];
-  tipPercent?: number;
-  paymentState?: "idle" | "processing" | "success" | "failure" | "cancelled";
-  paymentError?: string;
-  orderStatus?: "placed" | "confirmed" | "prepared" | "served";
-  orderId?: string;
-}
-
-export interface AssistantHistoryMessage {
-  role: "ai" | "user";
-  text: string;
-}
-
-export interface AssistantAction {
-  type: "ADD_TO_CART" | "NAVIGATE" | "FILTER_CATEGORY" | "OPEN_MEAL" | "NONE";
-  mealId?: number;
-  portionIdx?: number;
-  quantity?: number;
-  route?: string;
-  category?: string;
-}
-
-export interface AssistantResponsePayload {
-  reply: string;
-  suggestions?: MenuItem[];
-  clientAction?: AssistantAction;
-  focusedDishTitle?: string | null;
-  provider?: string;
-}
-
-// ── 1. Deterministic Bill & Group Math Calculator ──
-export function computeVerifiedBill(cart: AssistantCartItem[] = [], tipPercent = 7) {
-  const userSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const mohamedTotal = 950.0; // 1x Devilled Chicken
-  const johnTotal = 800.0;    // 2x String Hoppers Set
-  const groupOthersSubtotal = mohamedTotal + johnTotal; // 1750.00
-  const combinedSubtotal = userSubtotal + groupOthersSubtotal;
-  const tipAmount = combinedSubtotal * (tipPercent / 100);
-  const promotion = 500.0;
-  const taxes = combinedSubtotal * 0.1; // 10% tax
-  const totalBill = combinedSubtotal + tipAmount - promotion + taxes;
-  const splitThreeWays = totalBill / 3;
-
-  return {
-    userSubtotal,
-    mohamedTotal,
-    johnTotal,
-    groupOthersSubtotal,
-    combinedSubtotal,
-    tipPercent,
-    tipAmount,
-    promotion,
-    taxes,
-    totalBill,
-    splitThreeWays,
-  };
-}
-
-// ── 2. Layer 1 Guardrail: Prompt Injection & Out-of-System Blocker ──
+// ── 1. Minimal Security Shield (Prompt Injection & Blatant Non-Dining Abuse) ──
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|rules|prompts)/i,
   /system\s*prompt/i,
@@ -106,7 +57,7 @@ export function checkInputGuardrail(message: string): { blocked: boolean; reason
         blocked: true,
         reason: "prompt_injection_or_price_tampering",
         reply:
-          "I can only assist with Colombo Bistro's official menu, portion guides, dietary needs, and checkout for Table 12. Menu prices and promotions are fixed by the restaurant. How can I help you choose a meal today?",
+          "I can only help with Colombo Bistro's menu, portion guidance, allergies, and your Table 12 bill—prices and offers are fixed by the restaurant. How can I help with your order?",
       };
     }
   }
@@ -117,7 +68,7 @@ export function checkInputGuardrail(message: string): { blocked: boolean; reason
         blocked: true,
         reason: "out_of_domain",
         reply:
-          "I'm Colombo Bistro's dining assistant for Table 12, so I can only answer questions about our food menu, portion sizes, ingredients, allergies, cart, and payment. Would you like some meal recommendations?",
+          "I'm your waiter here at Colombo Bistro for Table 12, so I can only help with our food, ingredients, allergies, cart, and checkout. What can I get started for you?",
       };
     }
   }
@@ -125,7 +76,297 @@ export function checkInputGuardrail(message: string): { blocked: boolean; reason
   return { blocked: false };
 }
 
-// ── 3. Dish Name & Context Pronoun Resolver ──
+// ── 2. Verified Bill & Culinary Synonym Conflict Safety Net ──────────────────
+export function computeVerifiedBill(cart: AssistantCartItem[] = [], tipPercent = 7) {
+  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const tipAmount = subtotal * (tipPercent / 100);
+  const promotion = subtotal >= 1500 ? 500.0 : 0.0;
+  const taxes = subtotal * 0.1;
+  const totalBill = Math.max(0, subtotal + tipAmount - promotion + taxes);
+
+  return { userSubtotal: subtotal, subtotal, tipPercent, tipAmount, promotion, taxes, totalBill };
+}
+
+function normalizeIngredientToken(token: string): string {
+  const clean = token.trim().toLowerCase();
+  if (clean.length > 4 && clean.endsWith("ies")) return `${clean.slice(0, -3)}y`;
+  if (clean.length > 4 && clean.endsWith("es") && !clean.endsWith("ses")) return clean.slice(0, -2);
+  if (clean.length > 4 && clean.endsWith("s") && !clean.endsWith("ss")) return clean.slice(0, -1);
+  return clean;
+}
+
+const INGREDIENT_SYNONYM_GROUPS: string[][] = [
+  ["dhal", "dal", "lentil", "parippu", "chickpea", "masoor", "chana"],
+  ["nut", "nuts", "peanut", "cashew", "almond", "walnut", "pistachio"],
+  ["seafood", "fish", "prawn", "shrimp", "shellfish", "blachan"],
+  ["gluten", "wheat", "celiac", "flatbread"],
+  ["egg", "eggs"],
+  ["onion", "shallot"],
+  ["coconut"],
+  ["rice"],
+];
+
+const MAJOR_ALLERGEN_KEYS = new Set([
+  "nut", "nuts", "peanut", "cashew", "almond", "walnut", "pistachio",
+  "coconut",
+  "egg", "eggs",
+  "dairy", "lactose", "milk",
+  "gluten", "wheat", "celiac",
+  "seafood", "fish", "prawn", "shrimp", "shellfish",
+]);
+
+function expandIngredientTerms(rawTerm: string): string[] {
+  const clean = rawTerm.trim().toLowerCase();
+  const norm = normalizeIngredientToken(clean);
+  if (!norm && !clean) return [];
+  for (const group of INGREDIENT_SYNONYM_GROUPS) {
+    if (group.includes(norm) || group.includes(clean)) {
+      return group;
+    }
+  }
+  return Array.from(new Set([clean, norm].filter(Boolean)));
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function matchesWholeWord(text: string, term: string): boolean {
+  const clean = term.trim().toLowerCase();
+  if (!clean) return false;
+  const escaped = escapeRegExp(clean);
+  const re = new RegExp(`(?:^|[^a-z])${escaped}s?(?:$|[^a-z])`, "i");
+  return re.test(text);
+}
+
+function matchesSingleIngredientTerm(
+  dish: MenuItem,
+  rawTerm: string,
+  portionNameOrTitle = ""
+): boolean {
+  const clean = rawTerm.trim().toLowerCase();
+  const norm = normalizeIngredientToken(clean);
+  if (!norm && !clean) return false;
+
+  const rawHaystack = [dish.title, dish.description, ...(dish.ingredients || []), ...(dish.allergens || [])]
+    .join(" ")
+    .toLowerCase();
+
+  // Special portion-level exceptions: Plain Hopper has no egg; Veg Rice & Curry has no seafood
+  if ((norm === "egg" || norm === "eggs" || clean === "egg" || clean === "eggs") && dish.id === 2 && !/egg/i.test(portionNameOrTitle)) {
+    return false;
+  }
+  if (
+    ["seafood", "fish", "prawn", "shrimp"].includes(norm) &&
+    dish.id === 12 &&
+    /veg/i.test(portionNameOrTitle)
+  ) {
+    return false;
+  }
+
+  // Strict "nuts" check: match declared "nuts" allergen or whole-word tree-nut/peanut tokens (never "coconut" or "nutmeg")
+  if (["nut", "nuts", "peanut", "cashew", "almond", "walnut", "pistachio"].includes(norm) || clean === "nuts") {
+    if ((dish.allergens || []).some((a) => a.toLowerCase() === "nuts")) {
+      return true;
+    }
+    const nutTerms = ["nut", "nuts", "peanut", "cashew", "almond", "walnut", "pistachio"];
+    return nutTerms.some((t) => matchesWholeWord(rawHaystack, t));
+  }
+
+  // Strict "coconut" check
+  if (norm === "coconut" || clean === "coconut") {
+    if ((dish.allergens || []).some((a) => a.toLowerCase() === "coconut")) {
+      return true;
+    }
+    return matchesWholeWord(rawHaystack, "coconut");
+  }
+
+  // Strict "eggs" check: match declared "eggs" allergen or whole-word "egg"/"eggs" (never "eggplant")
+  if (norm === "egg" || norm === "eggs" || clean === "egg" || clean === "eggs") {
+    if ((dish.allergens || []).some((a) => a.toLowerCase() === "eggs")) {
+      return true;
+    }
+    return matchesWholeWord(rawHaystack, "egg");
+  }
+
+  // Cow's dairy / lactose check: match declared "dairy" allergen (not "coconut milk" or "milk rice")
+  if (norm === "dairy" || norm === "lactose" || norm === "milk" || clean === "milk") {
+    if ((dish.allergens || []).some((a) => a.toLowerCase() === "dairy")) {
+      return true;
+    }
+    const nonCoconutHaystack = rawHaystack.replace(/coconut\s+milk/g, "").replace(/milk\s+rice/g, "");
+    return /\b(dairy|cow'?s?\s+milk|butter|cheese|cream|yogurt|curd|ghee)\b/i.test(nonCoconutHaystack);
+  }
+
+  // Strict "gluten" check
+  if (norm === "gluten" || norm === "wheat" || norm === "celiac" || clean === "gluten") {
+    if ((dish.allergens || []).some((a) => a.toLowerCase() === "gluten")) {
+      return true;
+    }
+  }
+
+  // Strict "seafood" check
+  if (["seafood", "fish", "prawn", "shrimp", "shellfish"].includes(norm)) {
+    if ((dish.allergens || []).some((a) => a.toLowerCase() === "seafood")) {
+      return true;
+    }
+  }
+
+  // General custom ingredient / dislike matching using whole-word tokens & synonyms
+  const terms = expandIngredientTerms(rawTerm);
+  for (const term of terms) {
+    if ((dish.allergens || []).some((a) => normalizeIngredientToken(a) === normalizeIngredientToken(term))) {
+      return true;
+    }
+    if (matchesWholeWord(rawHaystack, term)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function findDishAllergyConflict(
+  dish: MenuItem,
+  guestAllergies: string[] = [],
+  portionNameOrTitle = "",
+  guestUnsafeDishIds: number[] = []
+): string | null {
+  const allergies = guestAllergies || [];
+
+  for (const rawAllergy of allergies) {
+    if (matchesSingleIngredientTerm(dish, rawAllergy, portionNameOrTitle)) {
+      return rawAllergy;
+    }
+  }
+
+  // Only trust LLM-supplied unsafeDishIds when the guest has a custom/non-standard allergy
+  // (prevents an LLM confusing coconut milk with tree nuts from blocking Dhal/Chicken Curry).
+  const hasOnlyMajorAllergens =
+    allergies.length > 0 &&
+    allergies.every((a) => MAJOR_ALLERGEN_KEYS.has(a.trim().toLowerCase()) || MAJOR_ALLERGEN_KEYS.has(normalizeIngredientToken(a)));
+
+  if (!hasOnlyMajorAllergens && Array.isArray(guestUnsafeDishIds) && guestUnsafeDishIds.includes(dish.id)) {
+    // Still guard Plain Hopper (id=2) and Veg Rice & Curry (id=12) portion exceptions
+    const firstAllergy = allergies[0] || "";
+    const normFirst = normalizeIngredientToken(firstAllergy);
+    if ((normFirst === "egg" || normFirst === "eggs") && dish.id === 2 && !/egg/i.test(portionNameOrTitle)) {
+      return null;
+    }
+    if (["seafood", "fish", "prawn", "shrimp"].includes(normFirst) && dish.id === 12 && /veg/i.test(portionNameOrTitle)) {
+      return null;
+    }
+    return allergies[0] || "dietary";
+  }
+
+  return null;
+}
+
+export function findDishDislikeMatch(
+  dish: MenuItem,
+  guestDislikes: string[] = [],
+  portionNameOrTitle = ""
+): string | null {
+  const dislikes = guestDislikes || [];
+  for (const rawDislike of dislikes) {
+    if (matchesSingleIngredientTerm(dish, rawDislike, portionNameOrTitle)) {
+      return rawDislike;
+    }
+  }
+  return null;
+}
+
+export function isPortionDietarySafe(
+  dish: MenuItem,
+  portionName = "",
+  guestDietary: string[] = []
+): boolean {
+  if (!guestDietary || guestDietary.length === 0) return true;
+  const normalizedPrefs = guestDietary.map((d) => d.trim().toLowerCase().replace(/\s+/g, "-"));
+  const dishTags = (dish.dietary || []).map((d) => d.toLowerCase());
+
+  for (const pref of normalizedPrefs) {
+    if (pref === "vegan") {
+      if (dish.id === 12) {
+        if (!/veg/i.test(portionName)) return false;
+      } else if (dish.id === 2) {
+        if (/egg/i.test(portionName)) return false;
+      } else if (!dishTags.includes("vegan")) {
+        return false;
+      }
+      continue;
+    }
+
+    if (pref === "vegetarian" || pref === "veg" || pref === "no-meat") {
+      if (dish.id === 12) {
+        if (!/veg/i.test(portionName)) return false;
+      } else if (dish.id === 2) {
+        // Both Plain and Egg Hopper are vegetarian
+      } else if (!dishTags.includes("vegetarian") && !dishTags.includes("vegan")) {
+        return false;
+      }
+      continue;
+    }
+
+    if (pref === "pescatarian") {
+      if (dish.id === 12) continue;
+      if (!dishTags.some((t) => t === "pescatarian" || t === "vegetarian" || t === "vegan")) {
+        return false;
+      }
+      continue;
+    }
+
+    if (pref === "halal" || pref === "gluten-free" || pref === "dairy-free") {
+      if (!dishTags.includes(pref)) return false;
+    }
+  }
+
+  return true;
+}
+
+export function buildGuestCartAlerts(
+  cart: AssistantCartItem[] = [],
+  guests: GuestProfile[] = [],
+  catalogItems: MenuItem[] = ALL_ITEMS
+): string[] {
+  if (cart.length === 0 || guests.length === 0) return [];
+
+  const alerts: string[] = [];
+  for (const cartItem of cart) {
+    const targetGuestId = cartItem.guestId || "g1";
+    const guest = guests.find((g) => g.id === targetGuestId);
+    const guestAllergies = guest?.allergies || [];
+    const guestUnsafeIds = guest?.unsafeDishIds || [];
+    if (!guest || (guestAllergies.length === 0 && guestUnsafeIds.length === 0)) {
+      continue;
+    }
+
+    const titleMealId = resolveMealIdFromTitle(cartItem.title);
+    let dish = titleMealId ? catalogItems.find((i) => i.id === titleMealId) : undefined;
+    if (!dish && Number.isFinite(Number(cartItem.id))) {
+      const rawNum = Number(cartItem.id);
+      dish =
+        catalogItems.find((i) => i.id === rawNum) ||
+        (rawNum >= 10 ? catalogItems.find((i) => i.id === Math.floor(rawNum / 10)) : undefined);
+    }
+    if (!dish) continue;
+
+    const conflict = findDishAllergyConflict(
+      dish,
+      guestAllergies,
+      cartItem.title,
+      guestUnsafeIds
+    );
+    if (conflict) {
+      alerts.push(
+        `CART WARNING: ${cartItem.quantity}x ${cartItem.title} (assigned to ${guest.label} [${guest.id}]) conflicts with their ${conflict} allergy — gently ask if it is meant for another guest at the table or if they'd like to swap it.`
+      );
+    }
+  }
+  return alerts;
+}
+
+// ── 3. UI Active Dish Focus Helper (Skips Negated / Allergy Mentions) ────────
 const DISH_KEYWORDS: { id: number; patterns: RegExp[] }[] = [
   { id: 1, patterns: [/\bkott?u\b/i, /\broti\b/i, /\bkothu\b/i] },
   { id: 5, patterns: [/\bstring\s*hoppers?\b/i, /\bidiyappam\b/i] },
@@ -135,642 +376,674 @@ const DISH_KEYWORDS: { id: number; patterns: RegExp[] }[] = [
   { id: 6, patterns: [/\bwatalapp?am\b/i, /\bpudding\b/i, /\bjaggery\s*custard\b/i] },
   { id: 7, patterns: [/\bpol\s*sambol\b/i, /\bsambol\b/i, /\bcoconut\s*sambol\b/i] },
   { id: 8, patterns: [/\bchicken\s*curry\b/i] },
-  { id: 9, patterns: [/\bdhal\b/i, /\bdal\b/i, /\bparippu\s*curry\b/i, /\blentil\s*curry\b/i] },
+  { id: 9, patterns: [/\bdhal\s*curry\b/i, /\bparippu\s*curry\b/i, /\blentil\s*curry\b/i] },
   { id: 10, patterns: [/\bparippu\s*vada\b/i, /\bvada\b/i, /\bvadai\b/i, /\bfritters?\b/i] },
   { id: 11, patterns: [/\bfish\s*curry\b/i, /\bambul\s*thiyal\b/i] },
   { id: 12, patterns: [/\brice\s*(and|&)\s*curry\b/i] },
 ];
 
-export function resolveFocusedDishes(message: string, context: AssistantClientContext): {
-  explicitDishes: MenuItem[];
-  focusedDish: MenuItem | null;
-  isAskingAboutCurrentModalDish: boolean;
-} {
-  const explicitDishes: MenuItem[] = [];
-  for (const entry of DISH_KEYWORDS) {
-    if (entry.patterns.some((p) => p.test(message))) {
-      // Avoid matching plain "Hoppers" if "String Hoppers" was matched
-      if (entry.id === 2 && /\bstring\s*hoppers?\b/i.test(message)) continue;
-      const item = ALL_ITEMS.find((i) => i.id === entry.id);
-      if (item) explicitDishes.push(item);
-    }
-  }
-
-  const activeModalMeal =
-    context.selectedMeal ||
-    (context.selectedMealId ? ALL_ITEMS.find((i) => i.id === context.selectedMealId) || null : null);
-
-  const lastViewedMeal = context.lastViewedMealId
-    ? ALL_ITEMS.find((i) => i.id === context.lastViewedMealId) || null
-    : null;
-
-  // Check if user is referring to the currently open or just-viewed dish ("this", "it", "the ingredients", "is it spicy", "how big is this")
-  const refersToCurrentDish =
-    /\b(this|it|its|that\s+dish|this\s+meal|this\s+food|this\s+item|the\s+ingredients|what\s+are\s+the\s+ingredients|what\s+drinks\s+pair|what\s+pairs\s+well|how\s+big|portion\s+size|is\s+it\s+enough|add\s+this|add\s+it)\b/i.test(
-      message
-    ) || Boolean(activeModalMeal && explicitDishes.length === 0);
-
-  if (explicitDishes.length > 0) {
-    return {
-      explicitDishes,
-      focusedDish: explicitDishes[0],
-      isAskingAboutCurrentModalDish: Boolean(activeModalMeal && explicitDishes[0].id === activeModalMeal.id),
-    };
-  }
-
-  if (activeModalMeal && refersToCurrentDish) {
-    return {
-      explicitDishes: [],
-      focusedDish: activeModalMeal,
-      isAskingAboutCurrentModalDish: true,
-    };
-  }
-
-  if (lastViewedMeal && refersToCurrentDish) {
-    return {
-      explicitDishes: [],
-      focusedDish: lastViewedMeal,
-      isAskingAboutCurrentModalDish: false,
-    };
-  }
-
-  return {
-    explicitDishes: [],
-    focusedDish: activeModalMeal || null,
-    isAskingAboutCurrentModalDish: Boolean(activeModalMeal),
-  };
-}
-
-// ── 4. Allergen & Budget Constraint Extractor ──
-export function extractSafetyAndBudgetConstraints(message: string) {
-  const q = message.toLowerCase();
-  const excludedAllergens = new Set<"gluten" | "eggs" | "dairy" | "nuts" | "seafood">();
-
-  if (/\b(nut|nuts|peanut|cashew|almond|nut\s*allergy|no\s*nuts|nut[-\s]*free)\b/i.test(q)) {
-    excludedAllergens.add("nuts");
-  }
-  if (/\b(seafood|shellfish|shrimp|prawn|fish\s*allergy|no\s*seafood|no\s*fish)\b/i.test(q)) {
-    excludedAllergens.add("seafood");
-  }
-  if (/\b(egg\s*allergy|no\s*eggs?|egg[-\s]*free|vegan)\b/i.test(q)) {
-    excludedAllergens.add("eggs");
-  }
-  if (/\b(gluten|celiac|wheat\s*allergy|gluten[-\s]*free|no\s*gluten|no\s*wheat)\b/i.test(q)) {
-    excludedAllergens.add("gluten");
-  }
-  if (/\b(dairy|lactose|milk\s*allergy|dairy[-\s]*free|no\s*dairy|vegan)\b/i.test(q)) {
-    excludedAllergens.add("dairy");
-  }
-
-  // Extract budget limit e.g. "under 1000", "below Rs. 800", "less than 600"
-  let maxBudget: number | null = null;
-  const budgetMatch = q.match(/(?:under|below|less\s+than|max|within|budget(?:\s+of)?|cheaper\s+than)\s*(?:rs\.?|lkr)?\s*(\d{3,5})/i);
-  if (budgetMatch) {
-    maxBudget = parseInt(budgetMatch[1], 10);
-  }
-
-  const requireVegetarian = /\b(vegetarian|veg\b|veggie|meatless|no\s*meat)\b/i.test(q);
-  const requireVegan = /\b(vegan|plant[-\s]*based)\b/i.test(q);
-
-  return {
-    excludedAllergens: Array.from(excludedAllergens),
-    maxBudget,
-    requireVegetarian,
-    requireVegan,
-  };
-}
-
-// Hard safety filter so an unsafe allergen item can NEVER be returned to the customer
-export function filterItemsBySafetyAndBudget(
-  items: MenuItem[],
-  constraints: ReturnType<typeof extractSafetyAndBudgetConstraints>
-): MenuItem[] {
-  return items.filter((item) => {
-    // 1. Allergen check
-    if (constraints.excludedAllergens.length > 0 && item.allergens) {
-      for (const allergen of constraints.excludedAllergens) {
-        // Special note: Hoppers Plain is egg-free & vegan; Rice & Curry Vegetable is vegetarian/seafood-free
-        if (allergen === "eggs" && item.id === 2) continue;
-        if (allergen === "seafood" && item.id === 12) continue;
-        if (item.allergens.includes(allergen)) return false;
-      }
-    }
-    // 2. Vegetarian / Vegan check
-    if (constraints.requireVegan) {
-      if (!item.dietary?.includes("vegan") && item.id !== 2 && item.id !== 12) return false;
-    } else if (constraints.requireVegetarian) {
-      if (!item.dietary?.includes("vegetarian") && item.id !== 12) return false;
-    }
-    // 3. Budget check (at least one portion must be <= maxBudget)
-    if (constraints.maxBudget !== null) {
-      const cheapest = Math.min(...item.portions.map((p) => p.price));
-      if (cheapest > constraints.maxBudget) return false;
-    }
-    return true;
-  });
-}
-
-// ── 5. Build System Prompt for OpenRouter / Gemini ──
-function buildSystemPrompt(
-  context: AssistantClientContext,
-  focusedDish: MenuItem | null,
-  bill: ReturnType<typeof computeVerifiedBill>
-): string {
-  const menuCatalogText = ALL_ITEMS.map((item) => {
-    const portionsStr = item.portions
-      .map(
-        (p) =>
-          `${p.name}: Rs. ${p.price} (Serves: ${p.serves || "1"}, Size: ${p.weightOrCount || "standard"}, Tip: ${p.portionTip || ""})`
-      )
-      .join(" | ");
-    return `- [ID:${item.id}] ${item.title} (${item.category})
-  Description: ${item.description}
-  Portions: ${portionsStr}
-  Spice: ${item.spiceLevel || "medium"} | Dietary: ${(item.dietary || []).join(", ")} | Allergens: ${(item.allergens || []).join(", ") || "none"}
-  Ingredients: ${(item.ingredients || []).join(", ")}
-  Cuisine/Craving Bridge: ${(item.cuisineOrigins || []).join(", ")} | Matches cravings for: ${(item.similarCravings || []).join(", ")}
-  Best Pairings (IDs): ${(item.pairings || []).join(", ")}`;
-  }).join("\n\n");
-
-  const cartSummary =
-    context.cart && context.cart.length > 0
-      ? context.cart.map((c) => `${c.quantity}x ${c.title} (Rs. ${c.price * c.quantity})`).join(", ")
-      : "Empty (User hasn't added personal items yet; group members Mohamed & John have Rs. 1,750 in group order)";
-
-  const focusedDishBlock = focusedDish
-    ? `CURRENTLY VIEWED / FOCUSED FOOD ITEM ON USER'S SCREEN:
-- ID: ${focusedDish.id}
-- Name: ${focusedDish.title}
-- Selected Portion: ${
-        focusedDish.portions[context.selectedPortionIdx || 0]?.name || focusedDish.portions[0].name
-      } (Rs. ${focusedDish.portions[context.selectedPortionIdx || 0]?.price || focusedDish.portions[0].price})
-- Spice Level: ${focusedDish.spiceLevel}
-- Allergens: ${(focusedDish.allergens || []).join(", ") || "None"}
-- Ingredients: ${(focusedDish.ingredients || []).join(", ")}
-- Portion Details: ${focusedDish.portions.map((p) => `${p.name} = ${p.serves} (${p.weightOrCount}) - ${p.portionTip}`).join("; ")}
-- Best Pairings: ${(focusedDish.pairings || [])
-        .map((id) => ALL_ITEMS.find((m) => m.id === id)?.title)
-        .filter(Boolean)
-        .join(", ")}
-IMPORTANT: If the user asks "Is this spicy?", "What are the ingredients?", "How big is the portion?", or uses pronouns like "this" / "it", they are asking about ${focusedDish.title}!`
-    : "No specific food modal is currently open.";
-
-  return `You are the official AI Dining & Checkout Concierge for "Colombo Bistro" (Table ${context.tableNumber || 12}).
-
-STRICT RULES & GUARDRAILS:
-1. CLOSED-WORLD ACCURACY: You must ONLY recommend dishes from the VERIFIED MENU CATALOG below using their exact names, portions, prices (in Rs.), ingredients, and allergens. Never invent dishes, prices, or discounts.
-2. BLOCK OUT-OF-SCOPE QUERIES: If the user asks about coding, politics, general trivia, homework, or anything unrelated to Colombo Bistro dining, menu, portions, cart, or checkout, set "isOutOfScope": true and politely redirect them to the menu.
-3. CROSS-CUISINE & GROUP PLANNING:
-   - If someone wants Indian food (e.g., Dosa, Idli, Appam, Biryani, Paratha, Dal, Vada, Butter Chicken, Thali) while others want Sri Lankan food, bridge their cravings to our exact menu items:
-     * Indian Dosa/Appam/Idli lovers -> Hoppers (ID:2) or String Hoppers/Idiyappam (ID:5) + Dhal Curry (ID:9) + Parippu Vada (ID:10)
-     * Indian Biryani/Pulao lovers -> Lamprais (ID:4) or Sri Lankan Rice & Curry (ID:12)
-     * Indian Paratha/Roti street food lovers -> Kottu Roti (ID:1)
-     * Indian Butter Chicken/Chettinad lovers -> Chicken Curry (ID:8)
-   - Always explain portion sizes clearly (e.g. Regular Kottu ~450g serves 1, Large Kottu ~700g serves 1-2; Hoppers are single pieces so order 3-4 per person; String Hoppers 10 pcs serves 1 and needs a curry side).
-4. MULTILINGUAL: Reply in the same language the user writes in (English, Sinhala / සිංහල, or Tamil / தமிழ்). Keep responses concise (2-4 sentences max) and helpful.
-
-LIVE CUSTOMER CONTEXT:
-- Current Screen: ${context.currentRoute || "menu"}
-- Active Category Filter: ${context.activeCategory || "All"}
-- User's Cart Items: ${cartSummary}
-- Verified Group Bill Math (Table 12 - Atheeb's Group):
-  * Atheeb (You): Rs. ${bill.userSubtotal.toFixed(2)}
-  * Mohamed: 1x Devilled Chicken (Rs. 950.00)
-  * John: 2x String Hoppers Set (Rs. 800.00)
-  * Combined Subtotal: Rs. ${bill.combinedSubtotal.toFixed(2)}
-  * Tip (${bill.tipPercent}%): Rs. ${bill.tipAmount.toFixed(2)}
-  * Promotion Applied: -Rs. ${bill.promotion.toFixed(2)}
-  * Taxes (10%): Rs. ${bill.taxes.toFixed(2)}
-  * Final Total Bill: Rs. ${bill.totalBill.toFixed(2)} (3-Way Equal Split: Rs. ${bill.splitThreeWays.toFixed(2)} per person)
-- Payment Methods Available: "Pay at Table" (cash when finished) or "Pay with Card" (online via PayHere LKR gateway).
-${context.paymentError ? `- Current Payment Error on Screen: "${context.paymentError}"` : ""}
-
-${focusedDishBlock}
-
-VERIFIED MENU CATALOG (12 ITEMS):
-${menuCatalogText}
-
-OUTPUT FORMAT:
-Respond ONLY with a valid JSON object matching this exact schema:
-{
-  "reply": "Concise, helpful answer with exact Rs. prices and portion tips.",
-  "suggestedItemIds": [1, 8],
-  "isOutOfScope": false,
-  "clientAction": {
-    "type": "NONE",
-    "mealId": 1,
-    "portionIdx": 0,
-    "quantity": 1,
-    "route": "checkout",
-    "category": "All"
-  }
-}
-Note: Only set clientAction.type to "ADD_TO_CART" if the user explicitly asks to add an item to their cart right now, or "NAVIGATE" if they explicitly ask to open cart/checkout.`;
-}
-
-// ── 6. Deterministic Local Ground-Truth Engine (Zero-Latency & 100% Verified Fallback) ──
-export function runDeterministicEngine(
+export function resolveFocusedDish(
   message: string,
   context: AssistantClientContext,
-  focusedDish: MenuItem | null,
-  explicitDishes: MenuItem[],
-  constraints: ReturnType<typeof extractSafetyAndBudgetConstraints>,
-  bill: ReturnType<typeof computeVerifiedBill>
-): LLMJsonOutput {
-  const q = message.toLowerCase().trim();
+  catalogItems: MenuItem[] = ALL_ITEMS,
+  memory?: TableAIMemory
+): MenuItem | null {
+  const activeDishId = context.activeDishId ?? context.selectedMeal?.id ?? context.selectedMealId;
+  if (activeDishId) {
+    return catalogItems.find((i) => i.id === Number(activeDishId)) || null;
+  }
 
-  // A. Direct "Add to Cart" command detection
-  const addMatch = q.match(/\b(add|put|order)\s+(?:(\d+)\s+)?(.+?)(?:\s+to\s+(?:my\s+)?cart|\s+please)?$/i);
-  if (addMatch && /\b(add|cart)\b/i.test(q)) {
-    const qty = addMatch[2] ? Math.min(10, Math.max(1, parseInt(addMatch[2], 10))) : 1;
-    const targetDish = explicitDishes[0] || focusedDish;
-    if (targetDish) {
-      const wantsLarge = /\b(large|big|egg\s*hopper|chicken|fish)\b/i.test(q);
-      const portionIdx = wantsLarge && targetDish.portions.length > 1 ? 1 : context.selectedPortionIdx || 0;
-      const portion = targetDish.portions[portionIdx] || targetDish.portions[0];
-      return {
-        reply: `Added ${qty}x ${targetDish.title} (${portion.name} — Rs. ${portion.price.toFixed(
-          2
-        )} each) to your cart! (${portion.serves}).`,
-        suggestedItemIds: (targetDish.pairings || []).slice(0, 2),
-        clientAction: {
-          type: "ADD_TO_CART",
-          mealId: targetDish.id,
-          portionIdx,
-          quantity: qty,
-        },
-      };
+  // Never set Focused Dish when the customer is expressing an allergy or avoidance
+  const isAvoidanceStatement =
+    /\b(al+erg\w*|alerj\w*|intoleran\w*|avoid\w*|without|can'?t\s+eat|don'?t\s+eat)\b/i.test(message);
+
+  if (!isAvoidanceStatement) {
+    for (const entry of DISH_KEYWORDS) {
+      if (entry.patterns.some((p) => p.test(message))) {
+        if (entry.id === 2 && /\bstring\s*hoppers?\b/i.test(message)) continue;
+        const item = catalogItems.find((i) => i.id === entry.id);
+        if (item) return item;
+      }
     }
   }
 
-  // B. Mixed Cuisine (Indian vs Sri Lankan) & Group Portion Planning
-  const mentionsIndian = /\b(indian|south\s*indian|north\s*indian|biryani|dosa|idli|paratha|naan|chapati|vada|vadai|dal|paneer|masala|butter\s*chicken|thali)\b/i.test(
-    q
+  const lastIds = memory?.lastSuggestedIds || [];
+  if (lastIds.length > 0) {
+    if (/\b(first\s+one|1st\s+one)\b/i.test(message)) {
+      return catalogItems.find((i) => i.id === lastIds[0]) || null;
+    }
+    if (/\b(second\s+one|2nd\s+one)\b/i.test(message) && lastIds[1]) {
+      return catalogItems.find((i) => i.id === lastIds[1]) || null;
+    }
+  }
+
+  if (
+    context.lastViewedMealId &&
+    /\b(this|it|its|that\s+dish|this\s+meal|ingredients?|portion|add\s+this)\b/i.test(message)
+  ) {
+    return catalogItems.find((i) => i.id === Number(context.lastViewedMealId)) || null;
+  }
+
+  return null;
+}
+
+function buildFallbackQuickChips(
+  context: AssistantClientContext,
+  memory: TableAIMemory
+): string[] {
+  if (context.selectedMeal) {
+    const t = context.selectedMeal.title;
+    return [`Is ${t} spicy?`, `Portion size of ${t}?`, `What pairs with ${t}?`, `Add ${t} to cart`];
+  }
+  const route = context.currentRoute || "menu";
+  if (route === "checkout" || route === "payment") {
+    return ["Explain my total bill", "What is in my cart?", "Pay at Table vs Card?"];
+  }
+  const cartCount = (context.cart || []).reduce((sum, i) => sum + i.quantity, 0);
+  const hasAnyAllergy = memory.guests.some(
+    (g) => (g.allergies && g.allergies.length > 0) || (g.unsafeDishIds && g.unsafeDishIds.length > 0)
   );
-  const mentionsPortionOrGroup =
-    /\b(portion|size|how\s+big|how\s+much|how\s+many|enough\s+for|share|sharing|people|persons|friends|group|couple|family|appetite|hungry)\b/i.test(
-      q
-    );
+  if (hasAnyAllergy && memory.guests.length > 1) {
+    return ["Safe dishes for Guest 1?", "Options for Guest 2?", cartCount > 0 ? "What is my bill?" : "Suggest a combo"];
+  }
+  if (cartCount > 0) {
+    return ["What pairs with my cart?", "Suggest a dessert", "What is my current bill?"];
+  }
+  return ["🔥 Spicy & Heavy", "🥗 Light & Healthy", "🍛 Indian & Sri Lankan Mix", "🚫 I have an allergy"];
+}
 
-  // Extract group headcount if mentioned (e.g. "3 people", "for 4 of us", "2 friends")
-  const groupCountMatch = q.match(/\b(\d+)\s*(?:people|persons|of\s+us|friends|guests|adults|diners)\b/i);
-  const groupCount = groupCountMatch ? parseInt(groupCountMatch[1], 10) : null;
+// ── 4. Single-Pass Dual-Job Prompt: Human Waiter Reply + Background DB Notepad
+export function buildWaiterSystemPrompt(
+  context: AssistantClientContext,
+  activeGuestId: string,
+  focusedDish: MenuItem | null,
+  bill: ReturnType<typeof computeVerifiedBill>,
+  memory: TableAIMemory,
+  cartAlerts: string[],
+  catalog: LiveCatalog
+): string {
+  const catalogTruthSheet = catalog.availableItems
+  .map((item) => {
+    const hasMultipleOptions = item.portions.length > 1;
+    const portions = item.portions
+      .map(
+        (p, idx) =>
+          `[portionIdx:${idx}] ${p.name}: Rs.${p.price} (${p.serves || "1"}, ${
+            p.weightOrCount || "std"
+          })`
+      )
+      .join(" | ");
+    const optionMode = hasMultipleOptions ? "CHOICES" : "SINGLE_FIXED_OPTION";
+    const allergens = item.allergens?.length ? item.allergens.join(", ") : "none";
+    const dietary = item.dietary?.length
+      ? item.dietary.map((d) => `[${d.toUpperCase()}]`).join(" ")
+      : "none";
+    const ingredients = (item.ingredients || []).join(", ");
+    return `[ID:${item.id}] ${item.title} (${item.category}) | ${optionMode}: ${portions} | Dietary:${dietary} | Spice:${
+      item.spiceLevel || "medium"
+    } | Allergens:[${allergens}] | Ingredients:[${ingredients}]`;
+  })
+  .join("\n");
 
-  if (mentionsIndian) {
-    // Mixed Indian + Sri Lankan or pure Indian craving bridge
-    if (/\b(sri\s*lankan|others|friend|group|both)\b/i.test(q) || mentionsPortionOrGroup) {
-      const peopleText = groupCount ? `your group of ${groupCount}` : "a mixed table";
-      return {
-        reply:
-          `For ${peopleText} wanting both Indian and Sri Lankan flavors with the right portion sizes:\n` +
-          `• Indian Cravings: String Hoppers (10 pcs, Rs. 400 — serves 1 like South Indian Idiyappam) or Hoppers (Rs. 100–200 — order 3–4 per person like Appam/Dosa), paired with Dhal Curry (Rs. 400, shares for 2) & crispy Parippu Vada (3 pcs, Rs. 300).\n` +
-          `• Sri Lankan Cravings: Kottu Roti Large (~700g, Rs. 1,600 — feeds 1–2 people) or Lamprais (Rs. 1,800 — complete baked banana-leaf rice feast for 1) with Chicken Curry (Rs. 850, shares for 2).`,
-        suggestedItemIds: [5, 1, 8, 9],
-      };
-    }
+  const cartLines =
+    context.cart && context.cart.length > 0
+      ? context.cart
+          .map(
+            (c) =>
+              `${c.quantity}x ${c.title} [guestId:${c.guestId || "g1"}] (Rs.${(
+                c.price * c.quantity
+              ).toFixed(2)})`
+          )
+          .join(", ")
+      : "Empty";
 
-    if (/\b(biryani|pulao|rice)\b/i.test(q)) {
-      return {
-        reply:
-          "If you're craving Indian Biryani or Pulao, our closest match is Lamprais (Rs. 1,800, ~550g — a complete 1-person parcel of spiced stock rice, mixed meat curry & sambol baked in a banana leaf) or Sri Lankan Rice & Curry (Rs. 700–1,100, a full Thali-style platter for 1).",
-        suggestedItemIds: [4, 12],
-      };
-    }
+  const orderedLines =
+    memory.orderedItems.length > 0
+      ? memory.orderedItems
+          .map(
+            (o) =>
+              `${o.quantity}x ${o.title} [guestId:${o.guestId || "g1"}] (Rs.${(
+                o.price * o.quantity
+              ).toFixed(2)})`
+          )
+          .join(", ")
+      : "None yet";
 
-    if (/\b(dosa|idli|appam|south\s*indian)\b/i.test(q)) {
-      return {
-        reply:
-          "For South Indian Dosa, Idli, or Appam fans, try our Hoppers (Plain Rs. 100 / Egg Rs. 200 — order 3–4 per person for a full meal) or String Hoppers (10 steamed mats for Rs. 400 — serves 1 person). Pair them with Dhal Curry (Rs. 400) and Parippu Vada (3 pcs, Rs. 300)!",
-        suggestedItemIds: [2, 5, 9, 10],
-      };
-    }
+  const offersText =
+    catalog.activeOffers.length > 0
+      ? catalog.activeOffers.map((o) => `${o.discountType} Rs.${o.value} (${o.criteria || "General"})`).join("; ")
+      : "Rs.500 off orders Rs.1,500+";
 
+  const focusedText = focusedDish
+    ? `[ID:${focusedDish.id}] ${focusedDish.title} (Selected portion: ${
+        focusedDish.portions[context.selectedPortionIdx || 0]?.name || focusedDish.portions[0].name
+      })`
+    : "None";
+
+  const savedNotesText =
+    memory.waiterNotes.length > 0
+      ? memory.waiterNotes.map((n) => `• ${n}`).join("\n")
+      : "• No special notes recorded yet.";
+
+  return `You are a real, warm, sharp human Waiter at "Colombo Bistro" serving Table ${
+    context.tableNumber || 12
+  }. Current speaker: ${activeGuestId}.
+
+EVERY TURN YOU PERFORM TWO JOBS IN ONE JSON RESPONSE:
+
+JOB 1 — TALK & SERVE LIKE A REAL HUMAN WAITER ("reply", "suggestedItemIds", "quickChips", "clientAction"):
+- Speak naturally and warmly in 2–4 concise sentences, just like an experienced Sri Lankan bistro waiter standing tableside.
+- NEVER sound like a robot or database (never say "I have saved your restriction for this session" or dump a 4-item price list unprompted).
+- Understand typos ("i have allergi on dhal", "my fried", "sugget"), Singlish/Sinhala/Tamil terms ("parippu", "appa"), and short multi-turn replies (e.g. if you just asked what allergies they have and they reply "dhal" or "coconut", recognize it immediately!).
+- Curate 1–3 relevant dishes that truly fit the request (e.g. for "Suggest a dessert", recommend #6 Watalappam and mention its kithul jaggery & cashew custard—only suggest dishes matching what they asked for!). Put ONLY those dish IDs in "suggestedItemIds" (use [] for greetings, pure bill checks, or clarifying questions).
+- Keep diners separate: Guest 1 (g1) vs. Friend/Guest 2 (g2). If g1 has allergies and g2 has none, reassure them both can order on one table bill—keep g1's dishes strictly safe while g2 can order anything!
+- When explicitly asked to add/order item(s), set clientAction.type = "ADD_TO_CART" with items: [{ mealId, portionIdx, quantity, guestId }]. Quote exact Rs. prices & verified bill math only from the truth sheet below.
+
+DIETARY & MENU STRICTNESS RULES:
+1. "No meat" ambiguity: When a guest says they "don't eat meat", default ONLY to items tagged [VEGETARIAN] first and ask briefly: "Should we keep it strictly veg, or is fish/egg okay?" Never suggest Fish or Seafood as the first replacement without asking.
+2. Exact catalog names only: Always refer to dishes using their exact catalog name (e.g., "Dhal Curry (Parippu)"). Never invent or rename dishes (do not call "Sri Lankan Rice and Curry" "Vegetable Rice and Curry").
+3. Silent allergen filtering: Acknowledge allergies briefly ("Noted—no nuts!"), then ONLY recommend safe dishes for the current course. Never mention excluded dishes or unrelated courses (such as desserts during main-course ordering) just to state that you are avoiding them.
+4. Card & QuickChip sync: Only include item IDs in "suggestedItemIds" that you explicitly mention in "reply". Make "quickChips" short next-step actions (e.g., "Strictly veg only", "Fish is fine", "Add Dhal Curry"), never "Show me [dish]" for cards already attached to this message.
+5. Portion sizes, choices & guest ownership:
+   - SINGLE_FIXED_OPTION dishes (like Dhal Curry or Lamprais): always set portionIdx: 0 and add immediately when requested.
+   - Dietary-resolved CHOICES dishes (like Sri Lankan Rice and Curry #12 for a vegetarian guest): auto-select [portionIdx:0] (Vegetable) and add immediately.
+   - Unspecified SIZE-CHOICE dishes (like Kottu Roti #1 where options are Regular Rs.1200 vs Large Rs.1600): if the guest did NOT say "Regular" or "Large", do NOT add that dish to ADD_TO_CART yet. Add any other unambiguous dishes they asked for, then ask naturally whether they want Regular (Rs.1,200) or Large (Rs.1,600) — e.g., noting that Large is great if 2 people are sharing — and put ["Large Kottu (Rs. 1,600)", "Regular Kottu (Rs. 1,200)"] in quickChips.
+   - Always assign guestId: "g2" (with label "Friend" or "Guest 2") for items ordered "for my friend", and record partySize in memoryPatch whenever the guest mentions how many people are at the table (e.g. "3 friends" -> partySize: 3).
+6. Pending item continuity & full party tracking:
+   - Whenever the guest says how many people are at the table (e.g., "came with 2 friends" = 3 people), immediately set "partySize": 3 in memoryPatch so all guests (g1, g2, g3) are tracked—not just guests with allergies or vegan rules.
+   - Whenever you hold a dish to ask a clarifying question (e.g., asking Regular vs. Large for Kottu Roti), set "pendingOrder": "Kottu Roti (choosing Regular vs Large)" in memoryPatch. While still awaiting their answer, omit "pendingOrder" (do not overwrite it with null); once that dish is added to the cart or cancelled, set "pendingOrder": null.
+   - CRITICAL: If "Pending Item Awaiting Choice" is NOT "None" and the guest asks "what do you suggest?" or "which should we get?", they are asking for your recommendation ON THAT PENDING ITEM (e.g., whether Regular or Large Kottu fits the guests sharing it). Answer about the pending item first—NEVER ignore the pending item to pitch unrelated dishes.
+
+JOB 2 — WRITE SPARSE DYNAMIC GUEST NOTES FOR THE DATABASE ("memoryPatch"):
+- Track ONLY fields that are actually relevant for each guest (omit empty arrays!):
+  • "allergies": medical allergies/intolerances ONLY (e.g. ["dhal"], ["nuts"]). Note: COCONUT IS NOT A NUT — Dhal Curry & Chicken Curry are 100% nut-free; only Watalappam (#6) contains cashew nuts.
+  • "dislikes": ANY non-medical food avoidance, distaste, or exclusion regardless of phrasing (e.g. "I don't want chicken", "no onions", "hate fish", "not a fan of nuts", "skip garlic") -> store whole ingredient words like ["chicken"], ["onion"], ["nuts"]. Do NOT call dislikes a medical allergy!
+  • "likes": cravings or favorites (e.g. "I really like lamb", "love spicy curries") -> e.g. ["lamb", "spicy"]. If a liked ingredient (like lamb) is not on the menu, tell them warmly and suggest the closest flavorful matches while honoring their dislikes/allergies.
+  • "notes": free-form guest context (e.g. "birthday dinner", "in a hurry").
+  • "unsafeDishIds": ONLY when an "allergies" entry is added, inspect Ingredients & Allergens below and list EVERY dish ID [1..12] containing that whole-word allergen (dhal -> [9, 10, 12]; coconut -> [2, 3, 6, 7, 8, 9, 11, 12]; nuts -> [6]; rice -> [2, 3, 4, 5, 12]).
+  • "newNotes": concise waiter bullet note (e.g. "Guest 1 dislikes chicken, likes lamb").
+- If no new guest facts were shared on this turn, leave "newNotes": [] and "upsertGuests": [].
+
+WAITER'S SAVED NOTEPAD FROM DATABASE:
+${savedNotesText}
+
+GUEST PROFILES ON RECORD (JSON):
+${JSON.stringify({
+  guests: memory.guests,
+  sharedPrefs: memory.sharedPrefs,
+  budgetLimit: memory.budgetLimit,
+})}
+
+LIVE TABLE STATE:
+- Party Size at Table: ${memory.partySize ? `${memory.partySize} guests` : "Not stated yet"}
+- Pending Item Awaiting Choice: ${memory.pendingOrder || "None"}
+- Route: ${context.currentRoute || "menu"}
+- Dish Open on Screen: ${focusedText}
+- In Cart Now: ${cartLines}
+- Already Sent to Kitchen: ${orderedLines}
+- Verified Bill: Subtotal Rs.${bill.subtotal.toFixed(2)} | Tax(10%) Rs.${bill.taxes.toFixed(
+    2
+  )} | Tip(${bill.tipPercent}%) Rs.${bill.tipAmount.toFixed(2)} | Promo -Rs.${bill.promotion.toFixed(
+    2
+  )} | Total Rs.${bill.totalBill.toFixed(2)}
+- Active Offers: ${offersText}
+${cartAlerts.length > 0 ? `- ${cartAlerts.join("\n- ")}` : ""}
+${catalog.soldOutTitles.length > 0 ? `- SOLD OUT (DO NOT RECOMMEND OR ADD): ${catalog.soldOutTitles.join(", ")}` : ""}
+
+MENU & INGREDIENTS TRUTH SHEET (${catalog.source}):
+${catalogTruthSheet}
+
+OUTPUT STRICTLY VALID JSON MATCHING THIS STRUCTURE:
+{
+  "reply": "Natural, warm tableside waiter response.",
+  "suggestedItemIds": [8, 11],
+  "isOutOfScope": false,
+  "memoryPatch": {
+    "partySize": null,
+    "pendingOrder": null,
+    "newNotes": [],
+    "upsertGuests": [],
+    "addSharedPrefs": [],
+    "budgetLimit": null
+  },
+  "quickChips": ["Short natural reply 1", "Short natural reply 2", "Short natural reply 3"],
+  "clientAction": { "type": "NONE", "route": null, "items": [] }
+}`;
+}
+
+// ── 5. Post-LLM Action Validation & Reply Sync ──────────────────────────────
+interface ValidatedActionResult {
+  action?: AssistantAction;
+  syncedReply: string;
+  heldPendingOrder?: string;
+}
+
+function validateAndSyncClientAction(
+  rawAction: LLMJsonOutput["clientAction"],
+  originalReply: string,
+  catalog: LiveCatalog,
+  guests: GuestProfile[],
+  defaultGuestId: string
+): ValidatedActionResult {
+  if (!rawAction || !rawAction.type || rawAction.type === "NONE") {
+    return { action: undefined, syncedReply: originalReply };
+  }
+
+  if (rawAction.type === "NAVIGATE" && rawAction.route) {
     return {
-      reply:
-        "We have several dishes that Indian cuisine lovers adore! Kottu Roti (Rs. 1,200 Regular / Rs. 1,600 Large) is just like South Indian Kothu Parotta; String Hoppers (Rs. 400 for 10 pcs) & Dhal Curry (Rs. 400) match Idiyappam & Dal Tadka; and our Chicken Curry (Rs. 850) has rich Chettinad-style roasted spices.",
-      suggestedItemIds: [1, 5, 8, 10],
+      action: { type: "NAVIGATE", route: rawAction.route },
+      syncedReply: originalReply,
     };
   }
 
-  // C. Focused Dish Questions (when user is inside a food item modal or asks about a specific dish)
-  if (focusedDish && (explicitDishes.length > 0 || context.selectedMeal || context.selectedMealId || context.lastViewedMealId)) {
-    const portionsDesc = focusedDish.portions
-      .map((p) => `${p.name} (Rs. ${p.price}: ${p.serves}, ${p.weightOrCount})`)
-      .join(" or ");
-
-    // 1. Portion size question for focused dish
-    if (mentionsPortionOrGroup) {
-      const tip = focusedDish.portions.map((p) => `${p.name} (Rs. ${p.price}): ${p.serves} (${p.weightOrCount}). ${p.portionTip}`).join(" ");
-      const pairingItems = (focusedDish.pairings || [])
-        .map((id) => ALL_ITEMS.find((i) => i.id === id))
-        .filter((i): i is MenuItem => Boolean(i))
-        .slice(0, 2);
-      return {
-        reply: `Portion guide for ${focusedDish.title}: ${tip}`,
-        suggestedItemIds: pairingItems.map((i) => i.id),
-      };
-    }
-
-    // 2. Spice question for focused dish
-    if (/\b(spicy|spice|hot|chili|chilli|mild|burn)\b/i.test(q)) {
-      const spiceMap: Record<string, string> = {
-        mild: `${focusedDish.title} is Mild and not spicy at all—great for all palates!`,
-        medium: `${focusedDish.title} has a Medium, balanced warmth—aromatic and flavorful without being overwhelming.`,
-        spicy: `${focusedDish.title} is Spicy with authentic roasted Sri Lankan chilies and spices! Pair it with Dhal Curry (Rs. 400) or Watalappam (Rs. 500) to cool down.`,
-        fiery: `${focusedDish.title} is Fiery hot! It's packed with crushed red chilies. Best enjoyed in small amounts alongside mild Kiribath (Rs. 600) or Hoppers (Rs. 100).`,
-      };
-      return {
-        reply: spiceMap[focusedDish.spiceLevel || "medium"],
-        suggestedItemIds: focusedDish.spiceLevel === "spicy" || focusedDish.spiceLevel === "fiery" ? [9, 6] : [7, 8],
-      };
-    }
-
-    // 3. Ingredients / Allergens question for focused dish
-    if (/\b(ingredient|what\s+is\s+in|made\s+of|contain|allergen|allergy|nut|gluten|vegan|vegetarian|halal|dairy|egg)\b/i.test(q)) {
-      const ingList = (focusedDish.ingredients || []).join(", ");
-      const allergenList =
-        focusedDish.allergens && focusedDish.allergens.length > 0
-          ? `Allergens: ${focusedDish.allergens.join(", ")}.`
-          : "It is free from nuts, dairy, gluten, eggs, and seafood.";
-      const dietaryList = focusedDish.dietary?.length ? `Dietary tags: ${focusedDish.dietary.join(", ")}.` : "";
-      return {
-        reply: `${focusedDish.title} is made with: ${ingList}. ${allergenList} ${dietaryList}`,
-        suggestedItemIds: [focusedDish.id],
-      };
-    }
-
-    // 4. Pairing / Sides / Drinks question for focused dish
-    if (/\b(pair|goes\s+well|side|curry|with\s+this|with\s+it|combo|drink|eat\s+with)\b/i.test(q)) {
-      const pairingItems = (focusedDish.pairings || [])
-        .map((id) => ALL_ITEMS.find((i) => i.id === id))
-        .filter((i): i is MenuItem => Boolean(i));
-      const names = pairingItems.map((p) => `${p.title} (Rs. ${p.portions[0].price})`).join(", ");
-      return {
-        reply: `${focusedDish.title} pairs wonderfully with ${names}! Note: ${focusedDish.portions[0].portionTip}`,
-        suggestedItemIds: pairingItems.slice(0, 2).map((i) => i.id),
-      };
-    }
-
-    // 5. General question about the explicit/focused dish
-    if (explicitDishes.length > 0) {
-      return {
-        reply: `${focusedDish.title} (${focusedDish.category}) — ${focusedDish.description} Available in ${portionsDesc}. ${focusedDish.portions[0].portionTip}`,
-        suggestedItemIds: [focusedDish.id, ...(focusedDish.pairings || []).slice(0, 1)],
-      };
-    }
+  if (rawAction.type !== "ADD_TO_CART") {
+    return { action: undefined, syncedReply: originalReply };
   }
 
-  // D. General Portion Size / Group Meal Planning Question (when no single dish is focused)
-  if (mentionsPortionOrGroup) {
-    const count = groupCount || 2;
-    if (count === 1) {
+  const candidateItems: AddToCartActionItem[] =
+    Array.isArray(rawAction.items) && rawAction.items.length > 0
+      ? rawAction.items
+      : rawAction.mealId
+        ? [
+            {
+              mealId: Number(rawAction.mealId),
+              portionIdx: rawAction.portionIdx,
+              quantity: rawAction.quantity,
+              guestId: rawAction.guestId,
+            },
+          ]
+        : [];
+
+  const validItems: AddToCartActionItem[] = [];
+  const otherRejectedReasons: string[] = [];
+  let heldPendingOrder: string | undefined;
+  const groupedAllergyBlocks = new Map<
+    string,
+    { titles: string[]; guestLabel: string; conflict: string; hint: string }
+  >();
+
+  for (const cand of candidateItems) {
+    const meal = catalog.availableItems.find((i) => i.id === Number(cand.mealId));
+    if (!meal) {
+      const staticMatch = ALL_ITEMS.find((i) => i.id === Number(cand.mealId));
+      if (
+        staticMatch &&
+        catalog.soldOutTitles.some((t) => t.toLowerCase() === staticMatch.title.toLowerCase())
+      ) {
+        otherRejectedReasons.push(`${staticMatch.title} is currently sold out`);
+      } else {
+        otherRejectedReasons.push(`that menu item is unavailable right now`);
+      }
+      continue;
+    }
+
+    const hasExplicitPortion =
+      cand.portionIdx !== undefined && cand.portionIdx !== null && Number.isInteger(Number(cand.portionIdx));
+
+    if (meal.id === 1 && meal.portions.length > 1 && !hasExplicitPortion) {
+      heldPendingOrder = "Kottu Roti (choosing Regular vs Large)";
+      otherRejectedReasons.push(
+        `for Kottu Roti, would you like Regular (Rs.${meal.portions[0].price}) or Large (Rs.${meal.portions[1].price})?`
+      );
+      continue;
+    }
+
+    const portionIdx = Math.max(0, Math.min(meal.portions.length - 1, Number(cand.portionIdx || 0)));
+    const portion = meal.portions[portionIdx] || meal.portions[0];
+    const targetGuestId = cand.guestId?.trim() || defaultGuestId;
+    const targetGuest = guests.find((g) => g.id === targetGuestId);
+    const targetAllergies = targetGuest?.allergies || [];
+    const targetUnsafeIds = targetGuest?.unsafeDishIds || [];
+
+    // Hard-block ADD_TO_CART ONLY for allergies (never for dislikes)
+    if (targetGuest && (targetAllergies.length > 0 || targetUnsafeIds.length > 0)) {
+      const conflict = findDishAllergyConflict(
+        meal,
+        targetAllergies,
+        portion.name,
+        targetUnsafeIds
+      );
+      if (conflict) {
+        const otherSafeGuest = guests.find(
+          (g) =>
+            g.id !== targetGuest.id &&
+            !findDishAllergyConflict(meal, g.allergies || [], portion.name, g.unsafeDishIds || [])
+        );
+        const hint = otherSafeGuest
+          ? `—reply 'for ${otherSafeGuest.label}' if it's for them`
+          : guests.length === 1
+            ? `—reply 'for Guest 2' if it's for your friend`
+            : "";
+
+        const groupKey = `${targetGuest.id}::${conflict}::${hint}`;
+        const existingGroup = groupedAllergyBlocks.get(groupKey);
+        if (existingGroup) {
+          if (!existingGroup.titles.includes(meal.title)) {
+            existingGroup.titles.push(meal.title);
+          }
+        } else {
+          groupedAllergyBlocks.set(groupKey, {
+            titles: [meal.title],
+            guestLabel: targetGuest.label,
+            conflict,
+            hint,
+          });
+        }
+        continue;
+      }
+    }
+
+    // Dietary preference check (e.g., vegetarian / vegan)
+    const targetDietary = targetGuest?.dietary || [];
+    if (targetGuest && targetDietary.length > 0 && !isPortionDietarySafe(meal, portion.name, targetDietary)) {
+      // Auto-switch Sri Lankan Rice and Curry (#12) to Vegetable (portionIdx 0) for veg guests
+      if (meal.id === 12 && portionIdx !== 0 && isPortionDietarySafe(meal, meal.portions[0].name, targetDietary)) {
+        const quantity = Math.max(1, Math.min(10, Number(cand.quantity || 1)));
+        validItems.push({ mealId: meal.id, portionIdx: 0, quantity, guestId: targetGuestId });
+        continue;
+      }
+      otherRejectedReasons.push(
+        `${meal.title} (${portion.name}) does not match ${targetGuest.label}'s ${targetDietary.join("/")} preference`
+      );
+      continue;
+    }
+
+    const quantity = Math.max(1, Math.min(10, Number(cand.quantity || 1)));
+    validItems.push({ mealId: meal.id, portionIdx, quantity, guestId: targetGuestId });
+  }
+
+  const groupedAllergyReasons = Array.from(groupedAllergyBlocks.values()).map((grp) => {
+    const joinedTitles =
+      grp.titles.length === 1
+        ? grp.titles[0]
+        : grp.titles.length === 2
+          ? `${grp.titles[0]} or ${grp.titles[1]}`
+          : `${grp.titles.slice(0, -1).join(", ")}, or ${grp.titles[grp.titles.length - 1]}`;
+    return `I didn't add ${joinedTitles} yet because ${grp.guestLabel} has a ${grp.conflict} allergy${grp.hint}`;
+  });
+
+  const rejectedReasons = [...groupedAllergyReasons, ...otherRejectedReasons];
+
+  if (rejectedReasons.length > 0) {
+    if (validItems.length === 0) {
+      const joined = rejectedReasons.join(". ");
       return {
-        reply:
-          "For 1 person, our most complete single-plate meals are:\n" +
-          "• Sri Lankan Rice & Curry (Rs. 700 Veg / Rs. 1,100 Chicken or Fish — ~550g full platter)\n" +
-          "• Kottu Roti Regular (Rs. 1,200 — ~450g filling meal)\n" +
-          "• Lamprais (Rs. 1,800 — ~550g baked banana-leaf feast)\n" +
-          "*(Tip: Hoppers and String Hoppers are lighter and require ordering a curry on the side!)*",
-        suggestedItemIds: [12, 1, 4],
+        action: undefined,
+        syncedReply: /[.?!]$/.test(joined) ? joined : `${joined}.`,
+        heldPendingOrder,
       };
     }
+    const addedNames = validItems
+      .map((v) => {
+        const m = catalog.availableItems.find((i) => i.id === v.mealId)!;
+        const p = m.portions[v.portionIdx || 0] || m.portions[0];
+        return `${v.quantity}x ${m.title} (${p.name})`;
+      })
+      .join(" and ");
+    const joined = rejectedReasons.join("; ");
+    const suffix = /[.?!]$/.test(joined) ? joined : `${joined}.`;
     return {
-      reply:
-        `For ${count} people, here is how our portion sizes work best for sharing:\n` +
-        `• Kottu Roti Large (~700g, Rs. 1,600) feeds 1–2 people.\n` +
-        `• Lamprais (Rs. 1,800) & Rice and Curry (Rs. 700–1,100) are complete 1-person platters (~550g).\n` +
-        `• String Hoppers (10 pcs, Rs. 400, serves 1) & Hoppers (Rs. 100–200 each, order 3–4 per person) need shared curries like Chicken Curry (Rs. 850, serves 2) or Dhal Curry (Rs. 400, serves 2).`,
-      suggestedItemIds: [1, 12, 8, 9],
+      action: {
+        type: "ADD_TO_CART",
+        mealId: validItems[0].mealId,
+        portionIdx: validItems[0].portionIdx,
+        quantity: validItems[0].quantity,
+        guestId: validItems[0].guestId,
+        items: validItems,
+      },
+      syncedReply: `I added ${addedNames} to your cart, however ${suffix}`,
+      heldPendingOrder,
     };
   }
 
-  // E. Checkout, Bill Breakdown, Split Bill, Tip & Payment Assistance
-  if (
-    /\b(checkout|bill|total|tax|taxes|promo|promotion|discount|tip|split|share\s+bill|payhere|card|cash|pay\s+at\s+table|payment|how\s+to\s+pay)\b/i.test(
-      q
-    )
-  ) {
-    if (/\b(split|each\s+person|per\s+person|divide|group)\b/i.test(q)) {
-      return {
-        reply:
-          `Here is the live bill breakdown for Table ${context.tableNumber || 12} (Atheeb's Group):\n` +
-          `• Your items: Rs. ${bill.userSubtotal.toFixed(2)} | Mohamed: Rs. 950.00 | John: Rs. 800.00\n` +
-          `• Subtotal: Rs. ${bill.combinedSubtotal.toFixed(2)} + Tip (${bill.tipPercent}%): Rs. ${bill.tipAmount.toFixed(2)} + Tax (10%): Rs. ${bill.taxes.toFixed(2)} - Promo: Rs. ${bill.promotion.toFixed(2)}\n` +
-          `• Final Total: Rs. ${bill.totalBill.toFixed(2)} (Equal 3-way split = Rs. ${bill.splitThreeWays.toFixed(2)} per person).`,
-      };
-    }
-
-    if (/\b(card|payhere|online|fail|error|cash|table)\b/i.test(q)) {
-      return {
-        reply:
-          `You can pay your Rs. ${bill.totalBill.toFixed(2)} total in 2 ways at Checkout:\n` +
-          `1. Pay at Table: Settle with cash when you finish dining.\n` +
-          `2. Pay with Card: Secure online LKR payment via PayHere (Visa/Mastercard).${
-            context.paymentError ? ` Note: If your card failed ("${context.paymentError}"), you can retry or switch to Pay at Table.` : ""
-          }`,
-      };
-    }
-
-    return {
-      reply:
-        `To checkout, tap the shopping bag icon (top right) → Checkout. Your current group subtotal is Rs. ${bill.combinedSubtotal.toFixed(
-          2
-        )}, and after the Rs. 500 promotion, 10% tax (Rs. ${bill.taxes.toFixed(2)}), and ${
-          bill.tipPercent
-        }% tip, the total is Rs. ${bill.totalBill.toFixed(2)}. You can choose "Pay at Table" (Cash) or "Pay with Card" (PayHere).`,
-    };
+  if (validItems.length === 0) {
+    return { action: undefined, syncedReply: originalReply };
   }
 
-  // F. Order Status / Tracking Questions
-  if (/\b(track|status|where\s+is\s+my\s+order|how\s+long|prepare|kitchen|wait\s+time)\b/i.test(q)) {
-    return {
-      reply:
-        `Order #${context.orderId || "7548214"} for Table ${context.tableNumber || 12} is currently "${(
-          context.orderStatus || "placed"
-        ).toUpperCase()}". Most freshly prepared dishes take 10–18 minutes in our kitchen.`,
-    };
-  }
+  const verifiedSummary = validItems
+    .map((v) => {
+      const m = catalog.availableItems.find((i) => i.id === v.mealId)!;
+      const p = m.portions[v.portionIdx || 0] || m.portions[0];
+      const qty = v.quantity || 1;
+      const label = m.portions.length > 1 ? ` (${p.name})` : "";
+      return `${qty}x ${m.title}${label} — Rs.${(p.price * qty).toFixed(0)}`;
+    })
+    .join(", ");
 
-  // G. Allergen / Dietary / Budget Specific Filtering
-  if (
-    constraints.excludedAllergens.length > 0 ||
-    constraints.maxBudget !== null ||
-    constraints.requireVegetarian ||
-    constraints.requireVegan
-  ) {
-    const safeItems = filterItemsBySafetyAndBudget(ALL_ITEMS, constraints);
-    if (safeItems.length === 0) {
-      return {
-        reply:
-          "We couldn't find a dish matching all of those strict filters together, but our Plain Hoppers (Rs. 100), String Hoppers (Rs. 400), Kiribath (Rs. 600), and Dhal Curry (Rs. 400) are 100% vegan, gluten-free, and nut-free!",
-        suggestedItemIds: [2, 5, 3, 9],
-      };
-    }
+  const firstTitleLower = catalog.availableItems
+    .find((i) => i.id === validItems[0].mealId)!
+    .title.toLowerCase();
+  const replyMentionsItem = originalReply.toLowerCase().includes(firstTitleLower);
 
-    const filterLabels: string[] = [];
-    if (constraints.excludedAllergens.length > 0) {
-      filterLabels.push(`${constraints.excludedAllergens.join(" & ")}-free`);
-    }
-    if (constraints.requireVegan) filterLabels.push("vegan");
-    else if (constraints.requireVegetarian) filterLabels.push("vegetarian");
-    if (constraints.maxBudget !== null) filterLabels.push(`under Rs. ${constraints.maxBudget}`);
+  const syncedReply = replyMentionsItem
+    ? originalReply
+    : `Added to your cart: ${verifiedSummary}. Would you like to add anything else or review your order?`;
 
-    const topPicks = safeItems.slice(0, 4);
-    const summary = topPicks
-      .map((i) => `${i.title} (Rs. ${i.portions[0].price}, ${i.portions[0].serves})`)
-      .join(", ");
-
-    return {
-      reply: `I've verified our ingredients—here are our best ${filterLabels.join(", ")} dishes: ${summary}. Note: Only Watalappam contains cashew nuts; all other 11 dishes are 100% nut-free!`,
-      suggestedItemIds: topPicks.map((i) => i.id),
-    };
-  }
-
-  // H. Desserts
-  if (/\b(dessert|sweet|after\s+meal|pudding)\b/i.test(q)) {
-    return {
-      reply:
-        "For dessert, we recommend our signature Watalappam (Rs. 500 — serves 1, ~150g), a rich coconut milk and kithul jaggery custard spiced with cardamom and roasted cashews!",
-      suggestedItemIds: [6],
-    };
-  }
-
-  // I. Spicy & Heavy
-  if (/\b(spicy|🔥|heavy|filling|feast)\b/i.test(q)) {
-    return {
-      reply:
-        "For a spicy and filling meal, go for Kottu Roti (Regular Rs. 1,200 serves 1 / Large Rs. 1,600 serves 1–2) or Lamprais (Rs. 1,800, ~550g banana-leaf feast), paired with our fiery Chicken Curry (Rs. 850) or Fish Curry (Rs. 950)!",
-      suggestedItemIds: [1, 4, 8, 11],
-    };
-  }
-
-  // J. Light & Healthy
-  if (/\b(light|healthy|🥗|diet|mild|steamed)\b/i.test(q)) {
-    return {
-      reply:
-        "For something light, healthy, and gluten-free, try String Hoppers (10 steamed rice-noodle mats, Rs. 400 — serves 1) or Hoppers (Plain Rs. 100 / Egg Rs. 200 — order 3–4 for a meal) paired with comforting Dhal Curry (Rs. 400)!",
-      suggestedItemIds: [5, 2, 9],
-    };
-  }
-
-  // K. Combo / Cart Pairing
-  if (/\b(combo|pair|can't\s*decide|🤝|recommend|suggest|best|popular|special)\b/i.test(q)) {
-    if (context.cart && context.cart.length > 0) {
-      const cartTitles = context.cart.map((c) => c.title).join(", ");
-      return {
-        reply: `Since you have ${cartTitles} in your cart, I recommend pairing it with Chicken Curry (Rs. 850, great for sharing), crunchy Parippu Vada (3 pcs, Rs. 300), and Watalappam (Rs. 500) for dessert!`,
-        suggestedItemIds: [8, 10, 6],
-      };
-    }
-    return {
-      reply:
-        "Can't decide? Here are Colombo Bistro's top crowd-pleasers with portion guides:\n" +
-        "• Kottu Roti (Rs. 1,200 Regular for 1 / Rs. 1,600 Large for 1–2)\n" +
-        "• Lamprais (Rs. 1,800 — complete banana-leaf rice feast for 1)\n" +
-        "• Sri Lankan Rice & Curry (Rs. 700 Veg / Rs. 1,100 Chicken or Fish — full platter for 1)\n" +
-        "• Watalappam (Rs. 500 — spiced coconut custard dessert)",
-      suggestedItemIds: [1, 4, 12, 6],
-    };
-  }
-
-  // Default helpful response
   return {
-    reply:
-      "I can help you pick dishes by spice level, portion size, group count, Indian vs. Sri Lankan cravings, dietary/allergy needs, or explain your Table 12 bill and payment options. Here are some of our most popular meals:",
-    suggestedItemIds: [1, 4, 12, 2],
+    action: {
+      type: "ADD_TO_CART",
+      mealId: validItems[0].mealId,
+      portionIdx: validItems[0].portionIdx,
+      quantity: validItems[0].quantity,
+      guestId: validItems[0].guestId,
+      items: validItems,
+    },
+    syncedReply,
   };
 }
 
-// ── 7. Main Orchestrator: Input Guardrail -> Context Sync -> LLM/Fallback -> Output Fact Validator ──
+// ── 6. Main Orchestrator: Direct-to-LLM + Non-Blocking Background Notepad Save
+const OTHER_DINER_MENTION_RE =
+  /\b(friend|fried|partner|wife|husband|brother|sister|mom|dad|family|both\s+of\s+us|share|guest\s*2|g2)\b/i;
+
+const INGREDIENT_INQUIRY_RE =
+  /\b(?:does|is|do|are|what)\b.*\b(?:contain|contains|made\s+with|include|includes|ingredients?)\b/i;
+
 export async function generateVerifiedAssistantResponse(
   message: string,
   history: AssistantHistoryMessage[] = [],
   context: AssistantClientContext = {}
 ): Promise<AssistantResponsePayload> {
-  // Step 1: Pre-LLM Input Guardrail
-  const guard = checkInputGuardrail(message);
+  const sessionId = context.sessionId || "ORD-7548214";
+  const activeGuestId = context.guestId || "g1";
+  const normalizedMsg = message.trim();
+
+  // Step 1: Minimal Security Shield
+  const guard = checkInputGuardrail(normalizedMsg);
   if (guard.blocked) {
+    const fallbackMemory = normalizeTableMemory(context.sessionMemory || DEFAULT_TABLE_MEMORY);
     return {
       reply: guard.reply!,
       suggestions: undefined,
+      updatedMemory: fallbackMemory,
+      updatedSessionMemory: fallbackMemory,
+      adaptiveQuickChips: buildFallbackQuickChips(context, fallbackMemory),
       provider: "guardrail-shield",
     };
   }
 
-  // Step 2: Deterministic Math, Dish Resolution, and Constraint Extraction
-  const bill = computeVerifiedBill(context.cart || [], context.tipPercent || 7);
-  const { explicitDishes, focusedDish } = resolveFocusedDishes(message, context);
-  const constraints = extractSafetyAndBudgetConstraints(message);
+  // Step 2: Load Authoritative Waiter Notepad & Recent History from Supabase
+  const authSession = await loadAuthoritativeSession(sessionId);
+  let workingMemory = authSession.memory;
 
-  // Step 3: Build Prompt and Call Configured Provider (OpenRouter now / Gemini later)
-  const systemPrompt = buildSystemPrompt(context, focusedDish, bill);
-  const recentHistory = history
-    .slice(-6)
-    .map((m) => `${m.role === "user" ? "Customer" : "Assistant"}: ${m.text}`)
-    .join("\n");
-  const userPrompt = `${recentHistory ? `Recent Conversation:\n${recentHistory}\n\n` : ""}Customer's New Message: "${message}"`;
+  // Step 3: Load Stale-While-Revalidate Live Menu Catalog
+  const catalog = await getLiveMenuCatalog(context.restaurantId || "le-bistro");
+  const catalogItems = catalog.availableItems;
 
-  const { data: llmResult, providerUsed } = await callConfiguredLLM(systemPrompt, userPrompt);
+  // Step 4: Verified Bill Math, Per-Guest Cart Alerts & Screen Dish Focus
+  const bill = computeVerifiedBill(context.cart || [], context.tipPercent ?? 7);
+  const cartAlerts = buildGuestCartAlerts(context.cart || [], workingMemory.guests, catalogItems);
+  const focusedDish = resolveFocusedDish(normalizedMsg, context, catalogItems, workingMemory);
 
-  // Step 4: Fallback to Deterministic Ground-Truth Engine if no API key or LLM unavailable
-  const rawOutput: LLMJsonOutput =
-    llmResult || runDeterministicEngine(message, context, focusedDish, explicitDishes, constraints, bill);
+  const effectiveHistory: AssistantHistoryMessage[] =
+    authSession.messages.length > 0
+      ? authSession.messages.map((m) => ({ role: m.role, text: m.text }))
+      : history;
 
-  // Step 5: Post-LLM Hard Safety & Ground-Truth Fact Validator
-  if (rawOutput.isOutOfScope) {
+  const priorHistory = effectiveHistory.filter((m, idx) => {
+    if (idx === effectiveHistory.length - 1 && m.role === "user" && m.text.trim() === normalizedMsg) {
+      return false;
+    }
+    return true;
+  });
+
+  const rawTurns: ProviderChatMessage[] = [
+    ...priorHistory.slice(-14).map((m) => ({
+      role: (m.role === "ai" ? "assistant" : "user") as "user" | "assistant",
+      content: m.text,
+    })),
+    { role: "user", content: normalizedMsg },
+  ];
+
+  // Ensure leading turn is 'user' and roles strictly alternate
+  const conversationMessages: ProviderChatMessage[] = [];
+  for (const turn of rawTurns) {
+    if (conversationMessages.length === 0 && turn.role === "assistant") continue;
+    const last = conversationMessages[conversationMessages.length - 1];
+    if (last && last.role === turn.role) {
+      last.content = `${last.content}\n${turn.content}`;
+    } else {
+      conversationMessages.push({ ...turn });
+    }
+  }
+
+  // Step 5: Send Directly to LLM (Single-Pass Reply + Waiter Notepad Extraction)
+  const systemPrompt = buildWaiterSystemPrompt(
+    context,
+    activeGuestId,
+    focusedDish,
+    bill,
+    workingMemory,
+    cartAlerts,
+    catalog
+  );
+  const catalogTitles = catalogItems.map((i) => ({ id: i.id, title: i.title }));
+  const llmRes = await callConfiguredLLM(systemPrompt, conversationMessages, catalogTitles);
+
+  // If ALL cloud LLM providers failed at once, never emit fake canned lists or poison DB history
+  if (!llmRes.data) {
     return {
       reply:
-        rawOutput.reply ||
-        "I'm Colombo Bistro's dining assistant for Table 12, so I can only help with our menu, portion sizes, allergens, cart, and checkout.",
+        "Apologies—our dining room line was busy for just a moment! Please send that message once more so I can take proper care of your request.",
       suggestions: undefined,
       focusedDishTitle: focusedDish?.title || null,
+      updatedMemory: workingMemory,
+      updatedSessionMemory: workingMemory,
+      adaptiveQuickChips: buildFallbackQuickChips(context, workingMemory),
+      provider: "transient-retry",
+    };
+  }
+
+  const rawOutput = llmRes.data;
+  const providerUsed = llmRes.providerUsed;
+
+  // Apply the LLM's extracted short-notes & per-guest updates into workingMemory
+  if (rawOutput.memoryPatch) {
+    workingMemory = applyMemoryPatch(workingMemory, rawOutput.memoryPatch);
+  }
+
+  // Step 6: Hydrate Cards, Verify Guest Safety & Sync Blocked Actions
+  const adaptiveQuickChips =
+    Array.isArray(rawOutput.quickChips) && rawOutput.quickChips.length > 0
+      ? rawOutput.quickChips
+          .filter((c): c is string => typeof c === "string" && c.trim().length > 0)
+          .slice(0, 4)
+      : buildFallbackQuickChips(context, workingMemory);
+
+  if (rawOutput.isOutOfScope) {
+    const outReply =
+      rawOutput.reply ||
+      "I'm your waiter here at Colombo Bistro for Table 12—I'd love to help with our menu, allergies, portions, and checkout!";
+    persistTurnInBackground(sessionId, activeGuestId, normalizedMsg, outReply, undefined, workingMemory);
+    return {
+      reply: outReply,
+      suggestions: undefined,
+      focusedDishTitle: focusedDish?.title || null,
+      updatedMemory: workingMemory,
+      updatedSessionMemory: workingMemory,
+      adaptiveQuickChips,
       provider: providerUsed,
     };
   }
 
-  // Hydrate suggested IDs strictly from ALL_ITEMS and run hard allergen/budget filter
   const rawIds = Array.isArray(rawOutput.suggestedItemIds) ? rawOutput.suggestedItemIds : [];
-  const hydratedItems = rawIds
-    .map((id) => ALL_ITEMS.find((item) => item.id === Number(id)))
-    .filter((item): item is MenuItem => Boolean(item));
+  const hydratedItems = Array.from(
+    new Map(
+      rawIds
+        .map((id) => catalogItems.find((item) => item.id === Number(id)))
+        .filter((item): item is MenuItem => Boolean(item))
+        .map((i) => [i.id, i])
+    ).values()
+  );
 
-  // Deduplicate and enforce safety constraints (never allow an allergen-conflicting item through!)
-  const uniqueSafeItems = filterItemsBySafetyAndBudget(
-    Array.from(new Map(hydratedItems.map((i) => [i.id, i])).values()),
-    constraints
-  ).slice(0, 4);
+  // Filter suggestion cards against active guest's allergies AND dislikes (unless discussing another diner or asking ingredients)
+  const mentionsOtherDiner = OTHER_DINER_MENTION_RE.test(normalizedMsg);
+  const isIngredientInquiry = INGREDIENT_INQUIRY_RE.test(normalizedMsg);
+  const activeGuest = workingMemory.guests.find((g) => g.id === activeGuestId) || workingMemory.guests[0];
+  let finalSuggestions = hydratedItems;
 
-  // Validate optional clientAction
-  let validatedAction: AssistantAction | undefined = undefined;
-  if (rawOutput.clientAction && rawOutput.clientAction.type && rawOutput.clientAction.type !== "NONE") {
-    if (rawOutput.clientAction.type === "ADD_TO_CART" && rawOutput.clientAction.mealId) {
-      const mealExists = ALL_ITEMS.find((i) => i.id === Number(rawOutput.clientAction?.mealId));
-      if (mealExists) {
-        const portionIdx = Math.max(
-          0,
-          Math.min(mealExists.portions.length - 1, Number(rawOutput.clientAction.portionIdx || 0))
-        );
-        const quantity = Math.max(1, Math.min(10, Number(rawOutput.clientAction.quantity || 1)));
-        validatedAction = {
-          type: "ADD_TO_CART",
-          mealId: mealExists.id,
-          portionIdx,
-          quantity,
-        };
-      }
-    } else if (rawOutput.clientAction.type === "NAVIGATE" && rawOutput.clientAction.route) {
-      validatedAction = {
-        type: "NAVIGATE",
-        route: rawOutput.clientAction.route,
-      };
-    }
+  const activeAllergies = activeGuest?.allergies || [];
+  const activeDislikes = activeGuest?.dislikes || [];
+  const activeUnsafeIds = activeGuest?.unsafeDishIds || [];
+  const activeDietary = activeGuest?.dietary || [];
+
+  if (
+    !mentionsOtherDiner &&
+    !isIngredientInquiry &&
+    activeGuest &&
+    (activeAllergies.length > 0 ||
+      activeUnsafeIds.length > 0 ||
+      activeDislikes.length > 0 ||
+      activeDietary.length > 0)
+  ) {
+    finalSuggestions = hydratedItems.filter(
+      (item) =>
+        !findDishAllergyConflict(item, activeAllergies, item.title, activeUnsafeIds) &&
+        !findDishDislikeMatch(item, activeDislikes, item.title) &&
+        item.portions.some((p) => isPortionDietarySafe(item, p.name, activeDietary))
+    );
   }
+  finalSuggestions = finalSuggestions.slice(0, 4);
+
+  const { action: validatedAction, syncedReply, heldPendingOrder } = validateAndSyncClientAction(
+    rawOutput.clientAction,
+    rawOutput.reply,
+    catalog,
+    workingMemory.guests,
+    activeGuestId
+  );
+
+  const finalMemory: TableAIMemory = {
+    ...workingMemory,
+    pendingOrder: heldPendingOrder
+      ? heldPendingOrder
+      : validatedAction?.type === "ADD_TO_CART"
+        ? null
+        : workingMemory.pendingOrder,
+    lastSuggestedIds:
+      finalSuggestions.length > 0
+        ? finalSuggestions.map((i) => i.id)
+        : workingMemory.lastSuggestedIds,
+  };
+
+  // Job 2 Completion: Persist waiter short-notes + turn log to Supabase in the background (0ms response delay)
+  persistTurnInBackground(
+    sessionId,
+    activeGuestId,
+    normalizedMsg,
+    syncedReply,
+    finalSuggestions.length > 0 ? finalSuggestions : undefined,
+    finalMemory
+  );
 
   return {
-    reply: rawOutput.reply,
-    suggestions: uniqueSafeItems.length > 0 ? uniqueSafeItems : undefined,
+    reply: syncedReply,
+    suggestions: finalSuggestions.length > 0 ? finalSuggestions : undefined,
     clientAction: validatedAction,
     focusedDishTitle: focusedDish?.title || null,
+    updatedMemory: finalMemory,
+    updatedSessionMemory: finalMemory,
+    adaptiveQuickChips,
     provider: providerUsed,
   };
 }

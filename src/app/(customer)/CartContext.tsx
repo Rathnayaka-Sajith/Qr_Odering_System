@@ -8,6 +8,7 @@ export type CartItem = {
   price: number;
   image: string;
   quantity: number;
+  guestId?: string;
 };
 
 interface CartContextType {
@@ -50,14 +51,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [cart, isInitialized]);
 
   const addToCart = (item: Omit<CartItem, "quantity">) => {
+    const targetGuestId = item.guestId || "g1";
     setCart((prev) => {
-      const existing = prev.find((i) => i.id === item.id);
+      const existing = prev.find(
+        (i) => i.id === item.id && (i.guestId || "g1") === targetGuestId
+      );
       if (existing) {
         return prev.map((i) =>
-          i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
+          i.id === item.id && (i.guestId || "g1") === targetGuestId
+            ? { ...i, quantity: i.quantity + 1 }
+            : i
         );
       }
-      return [...prev, { ...item, quantity: 1 }];
+      return [...prev, { ...item, guestId: targetGuestId, quantity: 1 }];
     });
   };
 

@@ -6,6 +6,7 @@ import { ALL_ITEMS, MenuItem } from "@/lib/data";
 import { useCart } from "@/app/(customer)/CartContext";
 import { useAIAssistant, ChatMessage } from "@/context/AIAssistantContext";
 import { usePathname, useParams, useRouter } from "next/navigation";
+import { resolveMealIdFromTitle } from "@/lib/ai/types";
 
 interface AppContext {
   activeCategory: string;
@@ -24,11 +25,15 @@ interface AIAssistantModalProps {
   originPos?: { x: number; y: number } | null;
 }
 
+const PLAIN_BASE_IDS = new Set([2, 3, 5]);
+const CURRY_SIDE_IDS = new Set([7, 8, 9, 11]);
+
 export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentContext, originPos }: AIAssistantModalProps) {
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [visible, setVisible] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const { cart, addToCart } = useCart();
   const sharedAI = useAIAssistant();
@@ -58,16 +63,20 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
     return "menu";
   };
 
-  // Trigger the CSS open animation on next frame (so transition fires)
+  // Sync latest authoritative table session from Supabase whenever chat opens
   useEffect(() => {
+    sharedAI?.refreshAuthoritativeSession();
     const id = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(id);
   }, []);
 
-  // Lock body scroll when modal is open
+  // Lock body scroll when modal is open & abort pending fetch on unmount
   useEffect(() => {
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = "unset"; };
+    return () => {
+      document.body.style.overflow = "unset";
+      abortControllerRef.current?.abort();
+    };
   }, []);
 
   // Auto scroll to bottom of chat
@@ -79,6 +88,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
 
   // Close: immediately show FAB, then animate out, then unmount
   const handleClose = () => {
+    abortControllerRef.current?.abort();
     onStartClose();        // FAB starts fading in right now
     setVisible(false);    // chat starts shrinking right now
     setTimeout(onClose, 500); // unmount after animation completes
@@ -100,13 +110,64 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
     if (route === "checkout" || route === "payment") {
       return [
         `Explain my total bill & taxes`,
-        `Split bill for our group`,
+        `What is in my cart?`,
         `Pay at Table vs Card?`
       ];
     }
-    if (currentContext?.cartItemCount && currentContext.cartItemCount > 0) {
-      return [`Suggest a dessert`, `How do I checkout?`, `Are there combos?`, `Split group bill`];
+
+    if (sharedAI?.adaptiveQuickChips && sharedAI.adaptiveQuickChips.length > 0) {
+      return sharedAI.adaptiveQuickChips;
     }
+
+    const orderedItems = sharedAI?.tableMemory?.orderedItems || [];
+    const guests = sharedAI?.tableMemory?.guests || [];
+    const allAllergies = guests.flatMap((g) => g.allergies || []);
+    const hasNutAllergy = allAllergies.includes("nuts");
+    const hasCoconutRestriction = allAllergies.includes("coconut");
+
+    const pickedIds = Array.from(
+      new Set([
+        ...cart.map((c) => resolveMealIdFromTitle(c.title)).filter((id): id is number => id !== undefined),
+        ...orderedItems.map((o) => o.mealId ?? resolveMealIdFromTitle(o.title)).filter((id): id is number => id !== undefined),
+      ])
+    );
+    const hasPlainBase = pickedIds.some((id) => PLAIN_BASE_IDS.has(id));
+    const hasCurry = pickedIds.some((id) => CURRY_SIDE_IDS.has(id));
+    const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+    if (hasCoconutRestriction) {
+      return [
+        "Options for my friend?",
+        "Portion size of Kottu?",
+        cartCount > 0 ? "What is my bill?" : "Safe picks for me?",
+      ];
+    }
+
+    if (hasPlainBase && !hasCurry) {
+      return [
+        "🍛 Best curry for my order?",
+        "🌶️ Mild vs spicy sides?",
+        cartCount > 0 ? "🧾 What is my current bill?" : "⏱️ Check my order status",
+      ];
+    }
+
+    if (orderedItems.length > 0 && cartCount === 0) {
+      return [
+        hasNutAllergy ? "🥗 Nut-free light side?" : "🍮 Add a dessert?",
+        "🥗 Order extra sides",
+        "⏱️ Check my order status",
+        "🧾 Review my ordered items",
+      ];
+    }
+
+    if (cartCount > 0) {
+      return [
+        hasNutAllergy ? "🥗 Mild side to pair?" : "🍮 Suggest a dessert",
+        "🍛 What pairs with my cart?",
+        "🧾 What is my current bill?",
+      ];
+    }
+
     return ["🔥 Spicy & Heavy", "🥗 Light & Healthy", "🍛 Indian & Sri Lankan Mix", "🚫 Nut Allergy"];
   };
 
@@ -115,29 +176,41 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
 
     const trimmed = text.trim();
     const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", text: trimmed };
-    const updatedHistory = [...messages, userMsg];
 
     setMessages(prev => [...prev, userMsg]);
     setInputText("");
     setIsTyping(true);
 
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
       const restaurantId = (params?.restaurantId as string) || "le-bistro";
+      const sessionId = sharedAI?.sessionId || "ORD-7548214";
+      const guestId = sharedAI?.guestId || "g1";
+      const activeDishId = currentContext?.selectedMeal?.id ?? null;
+
+      // Lean payload: server loads authoritative memory & last 16 turns from Supabase OrderSession
       const response = await fetch("/api/ai-assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
+          sessionId,
+          guestId,
           message: trimmed,
-          history: updatedHistory.slice(-8).map(m => ({ role: m.role, text: m.text })),
+          activeDishId,
           context: {
+            sessionId,
+            guestId,
             restaurantId,
             tableNumber: 12,
             currentRoute: getCurrentRoute(),
             activeCategory: currentContext?.activeCategory || "All",
             searchQuery: currentContext?.searchQuery || "",
             cartItemCount: cart.reduce((sum, i) => sum + i.quantity, 0),
-            selectedMeal: currentContext?.selectedMeal || null,
-            selectedMealId: currentContext?.selectedMeal?.id || null,
+            activeDishId,
             selectedPortionIdx: currentContext?.selectedPortionIdx ?? 0,
             modalQuantity: currentContext?.modalQuantity ?? 1,
             lastViewedMealId: sharedAI?.lastViewedMeal?.id || null,
@@ -146,6 +219,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
               title: item.title,
               price: item.price,
               quantity: item.quantity,
+              guestId: item.guestId || guestId,
             })),
             tipPercent: sharedAI?.tipPercent ?? 7,
             paymentState: sharedAI?.paymentState ?? "idle",
@@ -154,32 +228,59 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
         }),
       });
 
-      if (!response.ok) {
+      if (!response.ok && response.status !== 429) {
         throw new Error("Assistant API error");
       }
 
       const data = await response.json();
 
-      // Execute validated clientAction if explicitly requested by the user (e.g. "Add Kottu to cart")
-      if (data.clientAction && data.clientAction.type === "ADD_TO_CART" && data.clientAction.mealId) {
-        const meal = ALL_ITEMS.find(i => i.id === Number(data.clientAction.mealId));
-        if (meal) {
-          const pIdx = Number(data.clientAction.portionIdx || 0);
-          const portion = meal.portions[pIdx] || meal.portions[0];
-          const qty = Number(data.clientAction.quantity || 1);
-          for (let i = 0; i < qty; i++) {
-            addToCart({
-              id: parseInt(`${meal.id}${pIdx}`),
-              title: `${meal.title} (${portion.name})`,
-              price: portion.price,
-              image: meal.image,
-            });
+      // Update local React mirror with authoritative table memory & adaptive chips
+      const nextMemory = data.updatedMemory || data.updatedSessionMemory;
+      if (nextMemory && sharedAI) {
+        sharedAI.setTableMemory(nextMemory);
+      }
+      if (Array.isArray(data.adaptiveQuickChips) && data.adaptiveQuickChips.length > 0 && sharedAI) {
+        sharedAI.setAdaptiveQuickChips(data.adaptiveQuickChips);
+      }
+
+      // Execute validated single or multi-item clientAction with target guestId
+      if (data.clientAction && data.clientAction.type === "ADD_TO_CART") {
+        const itemsToAdd: { mealId: number; portionIdx?: number; quantity?: number; guestId?: string }[] =
+          Array.isArray(data.clientAction.items) && data.clientAction.items.length > 0
+            ? data.clientAction.items
+            : data.clientAction.mealId
+              ? [
+                  {
+                    mealId: Number(data.clientAction.mealId),
+                    portionIdx: data.clientAction.portionIdx,
+                    quantity: data.clientAction.quantity,
+                    guestId: data.clientAction.guestId,
+                  },
+                ]
+              : [];
+
+        for (const actionItem of itemsToAdd) {
+          const meal = ALL_ITEMS.find(i => i.id === Number(actionItem.mealId));
+          if (meal) {
+            const pIdx = Number(actionItem.portionIdx || 0);
+            const portion = meal.portions[pIdx] || meal.portions[0];
+            const qty = Number(actionItem.quantity || 1);
+            const targetGuestId = actionItem.guestId || guestId;
+            for (let i = 0; i < qty; i++) {
+              addToCart({
+                id: parseInt(`${meal.id}${pIdx}`),
+                title: `${meal.title} (${portion.name})`,
+                price: portion.price,
+                image: meal.image,
+                guestId: targetGuestId,
+              });
+            }
           }
         }
       } else if (data.clientAction && data.clientAction.type === "NAVIGATE" && data.clientAction.route) {
-        const restaurantId = (params?.restaurantId as string) || "le-bistro";
+        const rId = (params?.restaurantId as string) || "le-bistro";
         handleClose();
-        router.push(`/${restaurantId}/${data.clientAction.route}`);
+        router.push(`/${rId}/${data.clientAction.route}`);
       }
 
       setMessages(prev => [
@@ -191,7 +292,10 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
           suggestions: Array.isArray(data.suggestions) && data.suggestions.length > 0 ? data.suggestions : undefined,
         },
       ]);
-    } catch {
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       setMessages(prev => [
         ...prev,
         {

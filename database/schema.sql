@@ -197,6 +197,7 @@ CREATE TABLE IF NOT EXISTS "OrderSession" (
     "SessionStatus"  session_status_enum NOT NULL DEFAULT 'ACTIVE',
     "StartedType"    VARCHAR(50) NOT NULL DEFAULT 'QR_SCAN',
     "CheckoutToken"  VARCHAR(255) UNIQUE,
+    "aiMemory"       JSONB NOT NULL DEFAULT '{"guests":[],"sharedPrefs":[],"budgetLimit":null,"orderedItems":[],"lastSuggestedIds":[]}'::jsonb,
     CONSTRAINT "fk_ordersession_table"
         FOREIGN KEY ("TableID")
         REFERENCES "Table"("TableID")
@@ -205,6 +206,21 @@ CREATE TABLE IF NOT EXISTS "OrderSession" (
         FOREIGN KEY ("CustomerID")
         REFERENCES "Customer"("CustomerID")
         ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- ── 8b. AIMessage (Persistent Session Message Log linked to OrderSession) ──
+CREATE TABLE IF NOT EXISTS "AIMessage" (
+    "MessageID"       VARCHAR(64) PRIMARY KEY,
+    "OrderSessionID"  VARCHAR(64) NOT NULL,
+    "GuestID"         VARCHAR(64),
+    "Role"            VARCHAR(16) NOT NULL CHECK ("Role" IN ('user', 'assistant')),
+    "Content"         TEXT NOT NULL,
+    "SuggestionsJson" JSONB,
+    "CreatedAt"       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT "fk_aimessage_ordersession"
+        FOREIGN KEY ("OrderSessionID")
+        REFERENCES "OrderSession"("OrderSessionID")
+        ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- ── 9. OrderItem (`OderItem` in EER diagram) ────────────────────────────────
@@ -303,6 +319,7 @@ CREATE INDEX IF NOT EXISTS "idx_table_restaurant" ON "Table"("RestaurantID");
 CREATE INDEX IF NOT EXISTS "idx_menuitem_restaurant" ON "MenuItem"("RestaurantID");
 CREATE INDEX IF NOT EXISTS "idx_ordersession_table" ON "OrderSession"("TableID");
 CREATE INDEX IF NOT EXISTS "idx_ordersession_customer" ON "OrderSession"("CustomerID");
+CREATE INDEX IF NOT EXISTS "idx_aimessage_session_created" ON "AIMessage"("OrderSessionID", "CreatedAt");
 CREATE INDEX IF NOT EXISTS "idx_orderitem_session" ON "OrderItem"("OrderSessionID");
 CREATE INDEX IF NOT EXISTS "idx_orderitem_menuitem" ON "OrderItem"("ItemID");
 CREATE INDEX IF NOT EXISTS "idx_bill_customer" ON "Bill"("CustomerID");

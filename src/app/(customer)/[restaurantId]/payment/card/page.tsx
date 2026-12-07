@@ -51,7 +51,7 @@ const MastercardIcon = () => (
 export default function CardPaymentPage() {
   const params = useParams();
   const searchParams = useSearchParams();
-  const { getCartTotal, clearCart } = useCart();
+  const { cart, getCartTotal, clearCart } = useCart();
   const sharedAI = useAIAssistant();
   
   // Payment States
@@ -97,7 +97,8 @@ export default function CardPaymentPage() {
   const handleSuccess = (paymentOrderId: string) => {
     setReferenceId(paymentOrderId);
     setPaymentState('success');
-    // ONLY clear cart after successful payment completion
+    // Archive ordered items into AI session memory before clearing cart
+    sharedAI?.recordOrderedItems(cart);
     clearCart();
   };
 

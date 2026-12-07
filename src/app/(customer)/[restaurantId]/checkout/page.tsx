@@ -45,6 +45,7 @@ export default function CheckoutPage() {
       if (method === 'card') {
         router.push(`/${params.restaurantId}/payment/card?tip=${tipPercent}`);
       } else {
+        sharedAI?.recordOrderedItems(cart);
         clearCart();
         router.push(`/${params.restaurantId}/success`);
       }
