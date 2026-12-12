@@ -2,6 +2,11 @@ import { currentAdmin, unauthorized, validAdminPassword, startSession } from '@/
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/db';
+import { adminEmailSchema } from '@/lib/admin-auth-schemas';
+
+function emailInUse() {
+  return NextResponse.json({ error: 'That email is already in use.' }, { status: 409 });
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -55,11 +60,25 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Profile info update
+    let email: string | undefined;
+    if (body.email) {
+      const parsedEmail = adminEmailSchema.safeParse(String(body.email));
+      if (!parsedEmail.success) {
+        return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
+      }
+      email = parsedEmail.data;
+      const taken = await prisma.restaurantAdmin.findFirst({
+        where: { AdminID: { not: admin.AdminID }, Email: { equals: email, mode: 'insensitive' } },
+        select: { AdminID: true },
+      });
+      if (taken) return emailInUse();
+    }
+
     const updated = await prisma.restaurantAdmin.update({
       where: { AdminID: admin.AdminID },
       data: {
         ...(body.name ? { Name: String(body.name).trim() } : {}),
-        ...(body.email ? { Email: String(body.email).trim() } : {}),
+        ...(email ? { Email: email } : {}),
       },
       select: {
         AdminID: true,
@@ -81,6 +100,7 @@ export async function PATCH(request: NextRequest) {
       },
     });
   } catch (error: unknown) {
+    if (typeof error === 'object' && error && 'code' in error && error.code === 'P2002') return emailInUse();
     const message = error instanceof Error ? error.message : 'Failed to update profile';
     return NextResponse.json({ error: message }, { status: 500 });
   }

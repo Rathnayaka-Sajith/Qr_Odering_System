@@ -30,6 +30,14 @@ enum AdminRole {
   @@map("admin_role_enum")
 }
 
+enum AdminAccountStatus {
+  PENDING_ACTIVATION
+  ACTIVE
+  DISABLED
+
+  @@map("admin_account_status_enum")
+}
+
 enum TableStatus {
   AVAILABLE
   OCCUPIED
@@ -177,10 +185,38 @@ model AdminSession {
   TokenHash String          @id @db.VarChar(64)
   AdminID   String          @db.VarChar(64)
   ExpiresAt DateTime        @db.Timestamptz(6)
+  Purpose   String          @default("FULL") @db.VarChar(16) // FULL | ACTIVATION
   Admin     RestaurantAdmin @relation(fields: [AdminID], references: [AdminID], onDelete: Cascade)
 
   @@index([AdminID])
+  @@index([ExpiresAt])
   @@map("AdminSession")
+}
+
+// One row per password-recovery code request (migration 008). Only hashes are stored.
+// AdminID is NULL for requests made for an email with no eligible account.
+model AdminPasswordReset {
+  ResetID             String           @id @default(cuid()) @db.VarChar(64)
+  AdminID             String?          @db.VarChar(64)
+  EmailHash           String           @db.VarChar(64)
+  IpHash              String           @db.VarChar(64)
+  ChallengeHash       String           @unique @db.VarChar(64)
+  CodeHash            String           @db.VarChar(64)
+  CodeExpiresAt       DateTime         @db.Timestamptz(6)
+  FailedAttempts      Int              @default(0)
+  VerifiedAt          DateTime?        @db.Timestamptz(6)
+  ResetTokenHash      String?          @unique @db.VarChar(64)
+  ResetTokenExpiresAt DateTime?        @db.Timestamptz(6)
+  InvalidatedAt       DateTime?        @db.Timestamptz(6)
+  UsedAt              DateTime?        @db.Timestamptz(6)
+  CreatedAt           DateTime         @default(now()) @db.Timestamptz(6)
+  Admin               RestaurantAdmin? @relation(fields: [AdminID], references: [AdminID], onDelete: Cascade)
+
+  @@index([AdminID])
+  @@index([EmailHash, CreatedAt])
+  @@index([IpHash, CreatedAt])
+  @@index([CreatedAt])
+  @@map("AdminPasswordReset")
 }
 
 model RestaurantAdmin {
@@ -188,13 +224,20 @@ model RestaurantAdmin {
   RestaurantID       String         @db.VarChar(64)
   Name               String         @db.VarChar(150)
   Username           String?        @unique @db.VarChar(64)
-  Email              String         @unique @db.VarChar(255)
+  Email              String?        @unique @db.VarChar(255) // NULL only while PENDING_ACTIVATION
   Password           String
   Role               AdminRole      @default(MANAGER)
   MustChangePassword Boolean        @default(true)
 
+  Status                  AdminAccountStatus @default(PENDING_ACTIVATION)
+  TempCredentialsExpireAt DateTime?          @db.Timestamptz(6)
+  ActivatedAt             DateTime?          @db.Timestamptz(6)
+  FailedLoginCount        Int                @default(0)
+  LockedUntil             DateTime?          @db.Timestamptz(6)
+
   Restaurant         Restaurant     @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_admin_restaurant")
   Sessions           AdminSession[]
+  PasswordResets     AdminPasswordReset[]
 
   @@index([RestaurantID], map: "idx_restaurantadmin_restaurant")
   @@map("RestaurantAdmin")

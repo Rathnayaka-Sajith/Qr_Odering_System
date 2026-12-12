@@ -3,9 +3,19 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Mail, ArrowLeft, Send, Loader2, CheckCircle2, Lock, KeyRound, RefreshCw, Eye, EyeOff } from "lucide-react";
-import { verifyEmailForReset, updatePassword } from "../../../../lib/demoAuthState";
 
 type Step = 'email' | 'otp' | 'password' | 'success';
+
+// Password recovery API (server is the authority for codes, expiry and attempts).
+async function postJson(url: string, body: unknown) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -17,8 +27,9 @@ export default function ForgotPasswordPage() {
   // OTP State
   const [otpFields, setOtpFields] = useState<string[]>(Array(6).fill(""));
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
-  const [demoCode, setDemoCode] = useState("123456");
   const [timeLeft, setTimeLeft] = useState(60);
+  // Set when the server says this code can no longer be used (expired, replaced, too many tries).
+  const [codeDead, setCodeDead] = useState(false);
 
   // Password State
   const [newPassword, setNewPassword] = useState("");
@@ -44,15 +55,28 @@ export default function ForgotPasswordPage() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  const generateNewDemoCode = () => {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setDemoCode(code);
-    setTimeLeft(60);
+  // Asks the server for a code. Used by the email step and by "New Code".
+  const requestCode = async () => {
+    const { ok, data } = await postJson('/api/admin/auth/forgot-password', { email: email.trim().toLowerCase() });
+    if (!ok) throw new Error(data.error || "Could not send a code. Please try again.");
+    setTimeLeft(typeof data.expiresInSeconds === 'number' ? data.expiresInSeconds : 60);
+    setCodeDead(false);
     setOtpFields(Array(6).fill(""));
+  };
+
+  const requestNewCode = async () => {
     setError("");
-    setTimeout(() => {
-      otpRefs.current[0]?.focus();
-    }, 50);
+    setIsLoading(true);
+    try {
+      await requestCode();
+      setTimeout(() => {
+        otpRefs.current[0]?.focus();
+      }, 50);
+    } catch (err: any) {
+      setError(err.message || "An error occurred.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const goBack = () => {
@@ -73,19 +97,8 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
 
     try {
-      await new Promise(r => setTimeout(r, 800));
-
-      const normalizedEmail = email.trim().toLowerCase();
-      const isValid = verifyEmailForReset(normalizedEmail);
-      
-      if (!isValid) {
-        throw new Error("No staff account found for this email address.");
-      }
-
+      await requestCode();
       setStep('otp');
-      setTimeLeft(60);
-      setDemoCode("123456");
-      setOtpFields(Array(6).fill(""));
     } catch (err: any) {
       setError(err.message || "An error occurred.");
     } finally {
@@ -145,10 +158,11 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
 
     try {
-      await new Promise(r => setTimeout(r, 800));
-
-      if (code !== demoCode) {
-        throw new Error("Invalid reset code. Please try again.");
+      const { ok, data } = await postJson('/api/admin/auth/forgot-password/verify', { code });
+      if (!ok) {
+        if (['CODE_EXPIRED', 'CODE_INVALID', 'TOO_MANY_ATTEMPTS'].includes(data.code)) setCodeDead(true);
+        setOtpFields(Array(6).fill(""));
+        throw new Error(data.error || "Invalid reset code. Please try again.");
       }
 
       setStep('password');
@@ -168,6 +182,10 @@ export default function ForgotPasswordPage() {
       setError("Password must be at least 8 characters.");
       return;
     }
+    if (!/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      setError("Password must contain at least one letter and one number.");
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setError("Passwords do not match.");
       return;
@@ -177,10 +195,16 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
 
     try {
-      await new Promise(r => setTimeout(r, 800));
-
-      // Update our demo state so the user can test the new login securely
-      updatePassword(newPassword);
+      const { ok, status, data } = await postJson('/api/admin/auth/reset-password', {
+        password: newPassword,
+        confirmPassword,
+      });
+      if (status === 401) {
+        // Reset authorization missing or expired: start again from the email step.
+        setStep('email');
+        throw new Error(data.error || "Your reset session has expired. Request a new code.");
+      }
+      if (!ok) throw new Error(data.error || "Could not update your password.");
 
       setStep('success');
     } catch (err: any) {
@@ -272,12 +296,6 @@ export default function ForgotPasswordPage() {
         {/* STEP 2: OTP */}
         {step === 'otp' && (
           <form onSubmit={handleOtpSubmit} className="space-y-6">
-            {/* DEMO DISPLAY */}
-            <div className="glass-input border border-white/20 dark:border-white/10 rounded-xl p-3 text-center mb-6">
-              <p className="text-xs text-gray-500 dark:text-gray-400 font-mono uppercase tracking-widest mb-1">DEMO ONLY - NOT FOR PRODUCTION</p>
-              <p className="text-lg font-bold text-orange-500 tracking-widest">{demoCode}</p>
-            </div>
-
             <div className="flex justify-between gap-2">
               {otpFields.map((val, index) => (
                 <input
@@ -299,10 +317,11 @@ export default function ForgotPasswordPage() {
               <span className={`${timeLeft > 0 ? 'text-gray-500 dark:text-gray-400' : 'text-red-500 dark:text-red-400'}`}>
                 Code expires in {formatTime(timeLeft)}
               </span>
-              {timeLeft === 0 && (
+              {(timeLeft === 0 || codeDead) && (
                 <button
                   type="button"
-                  onClick={generateNewDemoCode}
+                  disabled={isLoading}
+                  onClick={requestNewCode}
                   className="text-orange-500 hover:text-orange-600 dark:hover:text-orange-400 font-medium flex items-center gap-1 transition-colors"
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> New Code
@@ -312,7 +331,7 @@ export default function ForgotPasswordPage() {
 
             <button
               type="submit"
-              disabled={isLoading || timeLeft === 0}
+              disabled={isLoading || timeLeft === 0 || codeDead}
               className="w-full flex justify-center items-center bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl py-3 px-4 shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100"
             >
               {isLoading ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : "Verify Code"}
@@ -352,7 +371,7 @@ export default function ForgotPasswordPage() {
                   )}
                 </button>
               </div>
-              <p className="text-xs text-gray-500 mt-2">Must be at least 8 characters long.</p>
+              <p className="text-xs text-gray-500 mt-2">At least 8 characters, with at least one letter and one number.</p>
             </div>
             
             <div>
