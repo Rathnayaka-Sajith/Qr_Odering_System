@@ -368,3 +368,78 @@ BEGIN
 END;
 $$;
 COMMIT;
+
+-- ── Migration 007: Restaurant Admin/Staff first-time activation ─────────────
+BEGIN;
+
+DO $$ BEGIN
+  CREATE TYPE admin_account_status_enum AS ENUM ('PENDING_ACTIVATION', 'ACTIVE', 'DISABLED');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+ALTER TABLE "RestaurantAdmin"
+    ADD COLUMN IF NOT EXISTS "Status" admin_account_status_enum NOT NULL DEFAULT 'PENDING_ACTIVATION',
+    ADD COLUMN IF NOT EXISTS "TempCredentialsExpireAt" TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS "ActivatedAt" TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS "FailedLoginCount" INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS "LockedUntil" TIMESTAMPTZ;
+
+-- Admins who already changed their first password are active. The others keep
+-- today's meaning (first login not finished) and stay pending activation.
+UPDATE "RestaurantAdmin" SET "Status" = 'ACTIVE'
+ WHERE "MustChangePassword" = FALSE AND "Status" = 'PENDING_ACTIVATION';
+
+ALTER TABLE "RestaurantAdmin" ALTER COLUMN "Email" DROP NOT NULL;
+ALTER TABLE "RestaurantAdmin" DROP CONSTRAINT IF EXISTS "chk_admin_email_when_not_pending";
+ALTER TABLE "RestaurantAdmin" ADD CONSTRAINT "chk_admin_email_when_not_pending"
+    CHECK ("Status" = 'PENDING_ACTIVATION' OR "Email" IS NOT NULL);
+ALTER TABLE "RestaurantAdmin" DROP CONSTRAINT IF EXISTS "chk_admin_has_login_identifier";
+ALTER TABLE "RestaurantAdmin" ADD CONSTRAINT "chk_admin_has_login_identifier"
+    CHECK ("Email" IS NOT NULL OR "Username" IS NOT NULL);
+
+ALTER TABLE "AdminSession"
+    ADD COLUMN IF NOT EXISTS "Purpose" VARCHAR(16) NOT NULL DEFAULT 'FULL';
+ALTER TABLE "AdminSession" DROP CONSTRAINT IF EXISTS "chk_adminsession_purpose";
+ALTER TABLE "AdminSession" ADD CONSTRAINT "chk_adminsession_purpose"
+    CHECK ("Purpose" IN ('FULL', 'ACTIVATION'));
+CREATE INDEX IF NOT EXISTS "AdminSession_ExpiresAt_idx" ON "AdminSession" ("ExpiresAt");
+
+COMMIT;
+
+-- ── Migration 008: Restaurant Admin/Staff password recovery ─────────────────
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS "AdminPasswordReset" (
+    "ResetID"             VARCHAR(64) PRIMARY KEY,
+    "AdminID"             VARCHAR(64) REFERENCES "RestaurantAdmin"("AdminID") ON DELETE CASCADE,
+    "EmailHash"           VARCHAR(64) NOT NULL,
+    "IpHash"              VARCHAR(64) NOT NULL,
+    "ChallengeHash"       VARCHAR(64) NOT NULL,
+    "CodeHash"            VARCHAR(64) NOT NULL,
+    "CodeExpiresAt"       TIMESTAMPTZ NOT NULL,
+    "FailedAttempts"      INTEGER NOT NULL DEFAULT 0,
+    "VerifiedAt"          TIMESTAMPTZ,
+    "ResetTokenHash"      VARCHAR(64),
+    "ResetTokenExpiresAt" TIMESTAMPTZ,
+    "InvalidatedAt"       TIMESTAMPTZ,
+    "UsedAt"              TIMESTAMPTZ,
+    "CreatedAt"           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT "chk_adminpasswordreset_attempts" CHECK ("FailedAttempts" >= 0),
+    CONSTRAINT "chk_adminpasswordreset_token_pair"
+        CHECK (("ResetTokenHash" IS NULL) = ("ResetTokenExpiresAt" IS NULL)),
+    CONSTRAINT "chk_adminpasswordreset_token_after_verify"
+        CHECK ("ResetTokenHash" IS NULL OR "VerifiedAt" IS NOT NULL)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "AdminPasswordReset_ChallengeHash_key" ON "AdminPasswordReset" ("ChallengeHash");
+CREATE UNIQUE INDEX IF NOT EXISTS "AdminPasswordReset_ResetTokenHash_key" ON "AdminPasswordReset" ("ResetTokenHash");
+CREATE INDEX IF NOT EXISTS "AdminPasswordReset_AdminID_idx" ON "AdminPasswordReset" ("AdminID");
+CREATE INDEX IF NOT EXISTS "AdminPasswordReset_EmailHash_CreatedAt_idx" ON "AdminPasswordReset" ("EmailHash", "CreatedAt");
+CREATE INDEX IF NOT EXISTS "AdminPasswordReset_IpHash_CreatedAt_idx" ON "AdminPasswordReset" ("IpHash", "CreatedAt");
+CREATE INDEX IF NOT EXISTS "AdminPasswordReset_CreatedAt_idx" ON "AdminPasswordReset" ("CreatedAt");
+
+-- Only the server (Prisma, service connection) may read or write this table.
+ALTER TABLE "AdminPasswordReset" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "AdminPasswordReset" FROM anon, authenticated;
+
+COMMIT;
