@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/db';
 import {
-  CUSTOMER, MERCHANT_ID, api, cleanup, createRestaurantWithTable, expectConsistent, expectedRequestHash, notification,
+  CUSTOMER, MERCHANT_ID, api, cleanup, payId, createRestaurantWithTable, expectConsistent, expectedRequestHash, notification,
   orderState, placeOrder,
 } from './helpers';
 
@@ -124,7 +124,7 @@ describe('starting a PayHere payment', () => {
 describe('PayHere notifications', () => {
   it('5. a verified success marks the bill paid and releases the order to the kitchen', async () => {
     const { order, reference } = await startedOrder();
-    const status = await api.notify(notification(reference, '2', { payment_id: '320025071278' }));
+    const status = await api.notify(notification(reference, '2', { payment_id: payId('71278') }));
     expect(status).toBe(200);
 
     const state = await orderState(order.orderId);
@@ -133,7 +133,7 @@ describe('PayHere notifications', () => {
     expect(state.bill.PaidAt).toBeInstanceOf(Date);
     expect(state.session).toBe('ACTIVE');
     expect(state.attempts[0]).toMatchObject({
-      Status: 'PAID', ProviderPaymentID: '320025071278', ProviderMethod: 'VISA', CardLast4: '1292', StatusCode: 2,
+      Status: 'PAID', ProviderPaymentID: payId('71278'), ProviderMethod: 'VISA', CardLast4: '1292', StatusCode: 2,
       RefundRequired: false,
     });
     expect(state.attempts[0].PaidAt).toBeInstanceOf(Date);
@@ -223,7 +223,7 @@ describe('PayHere notifications', () => {
 
   it('12. processes a repeated notification only once', async () => {
     const { order, reference } = await startedOrder();
-    const fields = notification(reference, '2', { payment_id: '320025071300' });
+    const fields = notification(reference, '2', { payment_id: payId('71300') });
     expect(await api.notify(fields)).toBe(200);
     const firstPaidAt = (await orderState(order.orderId)).bill.PaidAt;
     expect(await api.notify(fields)).toBe(200);
@@ -236,7 +236,7 @@ describe('PayHere notifications', () => {
 
   it('13. handles simultaneous notifications safely', async () => {
     const { order, reference } = await startedOrder();
-    const fields = notification(reference, '2', { payment_id: '320025071400' });
+    const fields = notification(reference, '2', { payment_id: payId('71400') });
     const statuses = await Promise.all(Array.from({ length: 5 }, () => api.notify(fields)));
     expect(statuses).toEqual([200, 200, 200, 200, 200]);
     const state = await orderState(order.orderId);
@@ -250,7 +250,7 @@ describe('PayHere notifications', () => {
     const { order, reference } = await startedOrder();
     await Promise.all([
       api.notify(notification(reference, '-2')),
-      api.notify(notification(reference, '2', { payment_id: '320025071401' })),
+      api.notify(notification(reference, '2', { payment_id: payId('71401') })),
     ]);
     const state = await orderState(order.orderId);
     // Whatever the order of arrival, a verified success always ends up applied.
@@ -272,9 +272,9 @@ describe('PayHere notifications', () => {
 
   it('a second, different payment for an already paid order is recorded and flagged for refund', async () => {
     const { order, reference } = await startedOrder();
-    expect(await api.notify(notification(reference, '2', { payment_id: '320025071500' }))).toBe(200);
+    expect(await api.notify(notification(reference, '2', { payment_id: payId('71500') }))).toBe(200);
     // Same reference paid again (e.g. two browser tabs): PayHere does not stop this.
-    expect(await api.notify(notification(reference, '2', { payment_id: '320025071501' }))).toBe(200);
+    expect(await api.notify(notification(reference, '2', { payment_id: payId('71501') }))).toBe(200);
     const state = await orderState(order.orderId);
     expect(state.attempts[0].RefundRequired).toBe(true);
     expect(state.notifications.map(n => n.Outcome)).toEqual(['APPLIED_PAID', 'DUPLICATE_PAYMENT_REFUND_REQUIRED']);
@@ -285,8 +285,8 @@ describe('PayHere notifications', () => {
     const { order, reference: first } = await startedOrder();
     expect((await api.cancel(order, first)).status).toBe(200);
     const second = (await api.start(order)).body.reference;
-    expect(await api.notify(notification(second, '2', { payment_id: '320025071600' }))).toBe(200);
-    expect(await api.notify(notification(first, '2', { payment_id: '320025071601' }))).toBe(200);
+    expect(await api.notify(notification(second, '2', { payment_id: payId('71600') }))).toBe(200);
+    expect(await api.notify(notification(first, '2', { payment_id: payId('71601') }))).toBe(200);
     const state = await orderState(order.orderId);
     expect(state.bill.PaymentStatus).toBe('PAID');
     const byRef = Object.fromEntries(state.attempts.map(a => [a.Reference, a]));
@@ -316,8 +316,8 @@ describe('PayHere notifications', () => {
 
   it('a chargeback (status -3) marks the paid bill refunded', async () => {
     const { order, reference } = await startedOrder();
-    expect(await api.notify(notification(reference, '2', { payment_id: '320025071700' }))).toBe(200);
-    expect(await api.notify(notification(reference, '-3', { payment_id: '320025071700' }))).toBe(200);
+    expect(await api.notify(notification(reference, '2', { payment_id: payId('71700') }))).toBe(200);
+    expect(await api.notify(notification(reference, '-3', { payment_id: payId('71700') }))).toBe(200);
     const state = await orderState(order.orderId);
     expect(state.attempts[0].Status).toBe('CHARGEDBACK');
     expect(state.bill.PaymentStatus).toBe('REFUNDED');

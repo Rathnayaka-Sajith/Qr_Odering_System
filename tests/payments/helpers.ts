@@ -11,6 +11,10 @@ import { POST as payAtTableRoute } from '@/app/api/payment/pay-at-table/route';
 export const runId = `p${randomBytes(4).toString('hex')}`;
 let counter = 0;
 export const unique = (label: string) => `${runId}_${label}_${++counter}`;
+/** A PayHere payment ID unique to this run: the same key gives the same ID, so tests
+ *  can still send a repeat, but a run never collides with rows an interrupted run left. */
+const payIdPrefix = String(randomBytes(4).readUInt32BE(0) % 100_000_000).padStart(8, '0');
+export const payId = (key: string) => `9${payIdPrefix}${key}`;
 
 export const MERCHANT_ID = () => process.env.PAYHERE_MERCHANT_ID!;
 const SECRET = () => process.env.PAYHERE_MERCHANT_SECRET!;
