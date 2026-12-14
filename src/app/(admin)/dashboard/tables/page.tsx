@@ -4,6 +4,7 @@ import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
 
 import { useState, useEffect } from 'react';
 import type { RestaurantTable } from '@/lib/admin-data';
+import { downloadTableQr, tableQrImageUrl } from '@/lib/table-qr';
 import TableCard from '@/components/admin/TableCard';
 import TableFormModal from '@/components/admin/TableFormModal';
 import { useNav } from '@/context/NavContext';
@@ -40,6 +41,8 @@ export default function TablesPage() {
   
   // New state for viewing QR code
   const [viewingQR, setViewingQR] = useState<RestaurantTable | null>(null);
+  const [downloadingQR, setDownloadingQR] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
   const isAnyModalOpen = isModalOpen || Boolean(viewingQR);
@@ -99,8 +102,17 @@ export default function TablesPage() {
     setIsModalOpen(false);
   };
 
-  const handleDownloadQR = (id: string) => {
-    alert(`QR Code download simulated for Table ${id}`);
+  const handleDownloadQR = async (table: RestaurantTable) => {
+    if (downloadingQR) return;
+    setDownloadError('');
+    setDownloadingQR(true);
+    try {
+      await downloadTableQr(table.qrCodeUrl, table.name);
+    } catch {
+      setDownloadError(`Could not download the QR image for ${table.name}. Try again or right-click its preview and choose “Save image as…”.`);
+    } finally {
+      setDownloadingQR(false);
+    }
   };
 
   const handlePrintQR = (id: string) => {
@@ -126,6 +138,7 @@ export default function TablesPage() {
         </button>
       </div>
 
+      {!viewingQR && downloadError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{downloadError}</p>}
       {loadState === 'loading' && <AdminSkeleton view="tables" />}
       {loadState === 'error' && <p role="alert">Could not load tables. Refresh to try again.</p>}
       {loadState === 'ready' && (
@@ -244,9 +257,13 @@ export default function TablesPage() {
                 key={table.id}
                 table={table}
                 onEdit={() => handleEdit(table)}
-                onDownloadQR={() => handleDownloadQR(table.id)}
+                onDownloadQR={handleDownloadQR}
+                downloadingQR={downloadingQR}
                 onPrintQR={() => handlePrintQR(table.id)}
-                onViewQR={() => setViewingQR(table)}
+                onViewQR={() => {
+                  setDownloadError('');
+                  setViewingQR(table);
+                }}
               />
             ))}
           </div>
@@ -279,12 +296,13 @@ export default function TablesPage() {
             <div className="bg-white p-4 rounded-2xl shadow-inner border border-white/20 inline-block">
               {/* Actual QR image */}
               <img 
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(viewingQR.qrCodeUrl)}`}
+                src={tableQrImageUrl(viewingQR.qrCodeUrl, 250)}
                 alt={`QR Code for ${viewingQR.name}`}
                 className="w-48 h-48 mx-auto"
               />
             </div>
             
+            {downloadError && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{downloadError}</p>}
             <div className="mt-8 flex gap-3">
               <button 
                 onClick={() => setViewingQR(null)}
@@ -292,14 +310,14 @@ export default function TablesPage() {
               >
                 Close
               </button>
-              <button 
-                onClick={() => {
-                  handleDownloadQR(viewingQR.id);
-                  setViewingQR(null);
-                }}
-                className="flex-1 py-2.5 rounded-2xl bg-orange-500 text-white font-medium hover:bg-orange-600 transition-all duration-200 shadow-lg shadow-orange-500/25 hover:scale-[1.02] active:scale-[0.98]"
+              <button
+                type="button"
+                onClick={() => void handleDownloadQR(viewingQR)}
+                disabled={downloadingQR}
+                aria-busy={downloadingQR}
+                className="flex-1 py-2.5 rounded-2xl bg-orange-500 text-white font-medium hover:bg-orange-600 transition-all duration-200 shadow-lg shadow-orange-500/25 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60"
               >
-                Download
+                {downloadingQR ? 'Downloading…' : 'Download PNG'}
               </button>
             </div>
           </div>
