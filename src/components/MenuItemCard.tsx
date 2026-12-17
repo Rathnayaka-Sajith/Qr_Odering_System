@@ -7,10 +7,16 @@ interface MenuItemCardProps {
 }
 
 export function MenuItemCard({ item, onClick }: MenuItemCardProps) {
+  const isSoldOut = item.availabilityStatus === "SOLD_OUT";
+
   return (
     <div 
-      onClick={onClick}
-      className="flex flex-col bg-[#1e1e1e] rounded-2xl border border-[#333] cursor-pointer active:scale-95 transition-transform duration-200 overflow-hidden touch-manipulation relative z-10"
+      onClick={isSoldOut ? undefined : onClick}
+      className={`flex flex-col bg-[#1e1e1e] rounded-2xl border border-[#333] overflow-hidden touch-manipulation relative z-10 transition-transform duration-200 ${
+        isSoldOut
+          ? "opacity-60 cursor-not-allowed"
+          : "cursor-pointer active:scale-95"
+      }`}
     >
       {/* Product Image */}
       <div className="relative aspect-square w-full">
@@ -20,9 +26,16 @@ export function MenuItemCard({ item, onClick }: MenuItemCardProps) {
           alt={item.title}
           fill
           sizes="(max-width: 768px) 50vw, 33vw"
-          className="object-cover opacity-90"
+          className={`object-cover ${isSoldOut ? "grayscale opacity-60" : "opacity-90"}`}
           unoptimized
         />
+        {isSoldOut && (
+          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+            <span className="bg-red-500/90 text-white text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full">
+              Sold Out
+            </span>
+          </div>
+        )}
       </div>
       
       {/* Product Info - Two lines: Name and Price */}

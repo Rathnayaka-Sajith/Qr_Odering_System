@@ -31,7 +31,8 @@ export async function GET() {
         ? [primaryBranch.city, primaryBranch.address].filter(Boolean)
         : [r.AddressCity, r.AddressNumber, r.AddressRoad].filter(Boolean);
       const ownerName = userAdmin
-        ? [userAdmin.firstName, userAdmin.lastName].filter(Boolean).join(" ") || userAdmin.email
+        ? [userAdmin.firstName, userAdmin.lastName].filter(Boolean).join(" ") ||
+          userAdmin.email
         : restAdmin?.Name || restAdmin?.Email || "Unassigned";
 
       return {
@@ -50,7 +51,8 @@ export async function GET() {
 
     return NextResponse.json({ restaurants: formatted });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Failed to fetch restaurants";
+    const message =
+      error instanceof Error ? error.message : "Failed to fetch restaurants";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -64,7 +66,8 @@ export async function POST(req: Request) {
     }
     return NextResponse.json(result, { status: 201 });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Failed to register restaurant";
+    const message =
+      error instanceof Error ? error.message : "Failed to register restaurant";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -15,6 +15,7 @@ export default function Breadcrumb() {
 
   // Capitalize first letter of each segment
   const formatSegment = (segment: string) => {
+    if (segment === 'tax-charges') return 'Tax & Charges';
     return segment.charAt(0).toUpperCase() + segment.slice(1);
   };
 

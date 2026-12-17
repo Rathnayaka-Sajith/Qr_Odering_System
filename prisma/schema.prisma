@@ -1,3 +1,7 @@
+// ============================================================================
+// Q-MENU ORDERING SYSTEM — UNIFIED POSTGRESQL PRISMA SCHEMA
+// ============================================================================
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -7,31 +11,145 @@ datasource db {
   provider = "postgresql"
 }
 
+enum SubscriptionStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  TRIAL
+
+  @@map("subscription_status_enum")
+}
+
+enum AdminRole {
+  OWNER
+  MANAGER
+  STAFF
+  CASHIER
+  KITCHEN
+
+  @@map("admin_role_enum")
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  INACTIVE
+
+  @@map("table_status_enum")
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  SOLD_OUT
+  HIDDEN
+
+  @@map("availability_status_enum")
+}
+
+enum CustomerType {
+  GUEST
+  REGISTERED
+
+  @@map("customer_type_enum")
+}
+
+enum SessionStatus {
+  ACTIVE
+  CHECKOUT_LOCKED
+  COMPLETED
+  CANCELLED
+
+  @@map("session_status_enum")
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PREPARING
+  PREPARED
+  SERVED
+  CANCELLED
+
+  @@map("order_status_enum")
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  BOGO
+  LOYALTY
+
+  @@map("discount_type_enum")
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  PAYHERE
+  SPLIT
+
+  @@map("payment_method_enum")
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+
+  @@map("payment_status_enum")
+}
+
+enum SyncStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  RETRYING
+
+  @@map("sync_status_enum")
+}
+
+// 1. SuperAdmin
+model SuperAdmin {
+  SuperAdminID String       @id @default(cuid()) @db.VarChar(64)
+  Name         String       @db.VarChar(150)
+  Email        String       @unique @db.VarChar(255)
+  PasswordHash String
+  Restaurants  Restaurant[] @relation("SuperAdminManagesRestaurants")
+
+  @@map("SuperAdmin")
+}
+
+// 2. Restaurant
 model Restaurant {
-  RestaurantID               String                   @id @db.VarChar(64)
-  SuperAdminID               String                   @db.VarChar(64)
-  Name                       String                   @db.VarChar(200)
-  AddressNumber              String                   @db.VarChar(50)
-  AddressRoad                String                   @db.VarChar(200)
-  AddressCity                String                   @db.VarChar(100)
-  SubscriptionStatus         subscription_status_enum @default(ACTIVE)
-  POS_key                    String?                  @unique @db.VarChar(255)
-  slug                       String?                  @unique
-  restaurantCode             String?                  @unique
+  RestaurantID               String              @id @default(cuid()) @db.VarChar(64)
+  SuperAdminID               String              @db.VarChar(64)
+  Name                       String              @db.VarChar(200)
+  AddressNumber              String              @db.VarChar(50)
+  AddressRoad                String              @db.VarChar(200)
+  AddressCity                String              @db.VarChar(100)
+  SubscriptionStatus         SubscriptionStatus  @default(ACTIVE)
+  POS_key                    String?             @unique @db.VarChar(255)
+  slug                       String?             @unique
+  restaurantCode             String?             @unique
   phone                      String?
   email                      String?
   logoUrl                    String?
   description                String?
   businessRegistrationNumber String?
-  status                     String                   @default("ACTIVE")
+  status                     String              @default("ACTIVE")
   website                    String?
-  createdAt                  DateTime                 @default(now())
-  updatedAt                  DateTime                 @default(now()) @updatedAt
-  MenuItem                   MenuItem[]
-  SuperAdmin                 SuperAdmin               @relation(fields: [SuperAdminID], references: [SuperAdminID], map: "fk_restaurant_superadmin")
+  createdAt                  DateTime            @default(now())
+  updatedAt                  DateTime            @default(now()) @updatedAt
+
+  SuperAdmin                 SuperAdmin          @relation("SuperAdminManagesRestaurants", fields: [SuperAdminID], references: [SuperAdminID], onDelete: Restrict, map: "fk_restaurant_superadmin")
+  Contacts                   RestaurantContact[]
   RestaurantAdmin            RestaurantAdmin[]
-  RestaurantContact          RestaurantContact[]
-  Table                      Table[]
+  Tables                     RestaurantTable[]
+  MenuItems                  MenuItem[]
+  TableCartItems             TableCartItem[]
   User                       User[]
   Branch                     Branch[]
   POSConnection              POSConnection[]
@@ -39,217 +157,281 @@ model Restaurant {
   RestaurantTheme            RestaurantTheme[]
 
   @@index([SuperAdminID], map: "idx_restaurant_superadmin")
+  @@map("Restaurant")
 }
 
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model Bill {
-  BillID         String              @id @db.VarChar(64)
-  OrderSessionID String              @unique @db.VarChar(64)
-  CustomerID     String              @db.VarChar(64)
-  OfferID        String?             @db.VarChar(64)
-  TotalAmount    Decimal             @db.Decimal(10, 2)
-  FinalAmount    Decimal             @db.Decimal(10, 2)
-  PaymentMethod  payment_method_enum
-  PaymentStatus  payment_status_enum @default(PENDING)
-  Customer       Customer            @relation(fields: [CustomerID], references: [CustomerID], map: "fk_bill_customer")
-  Offer          Offer?              @relation(fields: [OfferID], references: [OfferID], map: "fk_bill_offer")
-  OrderSession   OrderSession        @relation(fields: [OrderSessionID], references: [OrderSessionID], map: "fk_bill_ordersession")
-  POS_Sync       POS_Sync[]
-
-  @@index([CustomerID], map: "idx_bill_customer")
-  @@index([OfferID], map: "idx_bill_offer")
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model Customer {
-  CustomerID         String              @id @db.VarChar(64)
-  CustomerType       customer_type_enum
-  CreatedAt          DateTime            @default(now()) @db.Timestamptz(6)
-  Bill               Bill[]
-  GuestCustomer      GuestCustomer?
-  OrderSession       OrderSession[]
-  RegisteredCustomer RegisteredCustomer?
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model GuestCustomer {
-  CustomerID String   @id @db.VarChar(64)
-  GuestToken String   @unique @db.VarChar(255)
-  DeviceInfo String?
-  Customer   Customer @relation(fields: [CustomerID], references: [CustomerID], onDelete: Cascade, map: "fk_guest_customer")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model MenuItem {
-  ItemID             String                   @id @db.VarChar(64)
-  RestaurantID       String                   @db.VarChar(64)
-  Name               String                   @db.VarChar(200)
-  Description        String?
-  Price              Decimal                  @db.Decimal(10, 2)
-  AvailabilityStatus availability_status_enum @default(AVAILABLE)
-  Category           String                   @default("Main Course") @db.VarChar(100)
-  ImageURL           String?
-  Restaurant         Restaurant               @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_menuitem_restaurant")
-  MenuItemTag        MenuItemTag[]
-  Offer              Offer[]
-  OrderItem          OrderItem[]
-
-  @@index([RestaurantID], map: "idx_menuitem_restaurant")
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model MenuItemTag {
-  ItemID   String   @db.VarChar(64)
-  tagID    String   @db.VarChar(64)
-  MenuItem MenuItem @relation(fields: [ItemID], references: [ItemID], onDelete: Cascade, map: "fk_menuitemtag_item")
-  Tag      Tag      @relation(fields: [tagID], references: [tagID], onDelete: Cascade, map: "fk_menuitemtag_tag")
-
-  @@id([ItemID, tagID])
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model Offer {
-  OfferID                 String                    @id @db.VarChar(64)
-  ItemID                  String?                   @db.VarChar(64)
-  DiscountType            discount_type_enum
-  Value                   Decimal                   @db.Decimal(10, 2)
-  Criteria                String?
-  Bill                    Bill[]
-  MenuItem                MenuItem?                 @relation(fields: [ItemID], references: [ItemID], map: "fk_offer_menuitem")
-  RegisteredCustomerOffer RegisteredCustomerOffer[]
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model OrderItem {
-  OrderItemID    String            @id @db.VarChar(64)
-  OrderSessionID String            @db.VarChar(64)
-  ItemID         String            @db.VarChar(64)
-  Quantity       Int               @default(1)
-  OrderTime      DateTime          @default(now()) @db.Timestamptz(6)
-  Subtotal       Decimal           @db.Decimal(10, 2)
-  OrderStatus    order_status_enum @default(PLACED)
-  MenuItem       MenuItem          @relation(fields: [ItemID], references: [ItemID], map: "fk_orderitem_menuitem")
-  OrderSession   OrderSession      @relation(fields: [OrderSessionID], references: [OrderSessionID], onDelete: Cascade, map: "fk_orderitem_session")
-
-  @@index([ItemID], map: "idx_orderitem_menuitem")
-  @@index([OrderSessionID], map: "idx_orderitem_session")
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model OrderSession {
-  OrderSessionID String              @id @db.VarChar(64)
-  TableID        String              @db.VarChar(64)
-  CustomerID     String              @db.VarChar(64)
-  SessionStatus  session_status_enum @default(ACTIVE)
-  StartedType    String              @default("QR_SCAN") @db.VarChar(50)
-  CheckoutToken  String?             @unique @db.VarChar(255)
-  Bill           Bill?
-  OrderItem      OrderItem[]
-  Customer       Customer            @relation(fields: [CustomerID], references: [CustomerID], map: "fk_ordersession_customer")
-  Table          Table               @relation(fields: [TableID], references: [TableID], map: "fk_ordersession_table")
-
-  @@index([CustomerID], map: "idx_ordersession_customer")
-  @@index([TableID], map: "idx_ordersession_table")
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model POS_Sync {
-  SyncID        String           @id @db.VarChar(64)
-  BillID        String           @db.VarChar(64)
-  SyncStatus    sync_status_enum @default(PENDING)
-  ErrorMessage  String?
-  SyncTimeStamp DateTime         @default(now()) @db.Timestamptz(6)
-  Bill          Bill             @relation(fields: [BillID], references: [BillID], onDelete: Cascade, map: "fk_possync_bill")
-
-  @@index([BillID], map: "idx_possync_bill")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model RegisteredCustomer {
-  CustomerID              String                    @id @db.VarChar(64)
-  Name                    String                    @db.VarChar(150)
-  Email                   String                    @unique @db.VarChar(255)
-  Phone                   String?                   @db.VarChar(30)
-  Password                String
-  LoyaltyPoints           Int                       @default(0)
-  RegisteredAt            DateTime                  @default(now()) @db.Timestamptz(6)
-  Customer                Customer                  @relation(fields: [CustomerID], references: [CustomerID], onDelete: Cascade, map: "fk_registered_customer")
-  RegisteredCustomerOffer RegisteredCustomerOffer[]
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model RegisteredCustomerOffer {
-  CustomerID         String             @db.VarChar(64)
-  OfferID            String             @db.VarChar(64)
-  RegisteredCustomer RegisteredCustomer @relation(fields: [CustomerID], references: [CustomerID], onDelete: Cascade, map: "fk_regcustoffer_customer")
-  Offer              Offer              @relation(fields: [OfferID], references: [OfferID], onDelete: Cascade, map: "fk_regcustoffer_offer")
-
-  @@id([CustomerID, OfferID])
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model RestaurantAdmin {
-  AdminID      String          @id @db.VarChar(64)
-  RestaurantID String          @db.VarChar(64)
-  Name         String          @db.VarChar(150)
-  Email        String          @unique @db.VarChar(255)
-  Password     String
-  Role         admin_role_enum @default(MANAGER)
-  Restaurant   Restaurant      @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_admin_restaurant")
-
-  @@index([RestaurantID], map: "idx_restaurantadmin_restaurant")
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+// 2b. RestaurantContact
 model RestaurantContact {
   ContactID    Int        @id @default(autoincrement())
   RestaurantID String     @db.VarChar(64)
   ContactNum   String     @db.VarChar(30)
+
   Restaurant   Restaurant @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_contact_restaurant")
 
   @@unique([RestaurantID, ContactNum], map: "uq_restaurant_contact")
+  @@map("RestaurantContact")
 }
 
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model SuperAdmin {
-  SuperAdminID String       @id @db.VarChar(64)
-  Name         String       @db.VarChar(150)
-  Email        String       @unique @db.VarChar(255)
-  PasswordHash String
-  Restaurant   Restaurant[]
+// 3. AdminSession & RestaurantAdmin
+model AdminSession {
+  TokenHash String          @id @db.VarChar(64)
+  AdminID   String          @db.VarChar(64)
+  ExpiresAt DateTime        @db.Timestamptz(6)
+  Admin     RestaurantAdmin @relation(fields: [AdminID], references: [AdminID], onDelete: Cascade)
+
+  @@index([AdminID])
+  @@map("AdminSession")
 }
 
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model Table {
-  TableID      String            @id @db.VarChar(64)
-  RestaurantID String            @db.VarChar(64)
-  TableNumber  Int
-  QRCodeString String            @unique
-  Status       table_status_enum @default(AVAILABLE)
-  Seats        Int               @default(4)
-  Shape        String            @default("Square") @db.VarChar(50)
-  Location     String            @default("Main Hall") @db.VarChar(100)
-  OrderSession OrderSession[]
-  Restaurant   Restaurant        @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_table_restaurant")
+model RestaurantAdmin {
+  AdminID            String         @id @default(cuid()) @db.VarChar(64)
+  RestaurantID       String         @db.VarChar(64)
+  Name               String         @db.VarChar(150)
+  Username           String?        @unique @db.VarChar(64)
+  Email              String         @unique @db.VarChar(255)
+  Password           String
+  Role               AdminRole      @default(MANAGER)
+  MustChangePassword Boolean        @default(true)
+
+  Restaurant         Restaurant     @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_admin_restaurant")
+  Sessions           AdminSession[]
+
+  @@index([RestaurantID], map: "idx_restaurantadmin_restaurant")
+  @@map("RestaurantAdmin")
+}
+
+// 4. Table
+model RestaurantTable {
+  TableID       String         @id @default(cuid()) @db.VarChar(64)
+  RestaurantID  String         @db.VarChar(64)
+  TableNumber   Int
+  QRCodeString  String         @unique
+  Status        TableStatus    @default(AVAILABLE)
+  Seats         Int            @default(4)
+  Shape         String         @default("Square") @db.VarChar(50)
+  Location      String         @default("Main Hall") @db.VarChar(100)
+
+  Restaurant     Restaurant      @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_table_restaurant")
+  OrderSessions  OrderSession[]
+  TableCartItems TableCartItem[]
 
   @@unique([RestaurantID, TableNumber], map: "uq_restaurant_tablenumber")
   @@index([RestaurantID], map: "idx_table_restaurant")
+  @@map("Table")
 }
 
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+// 5. MenuItem
+model MenuItem {
+  ItemID             String             @id @default(cuid()) @db.VarChar(64)
+  RestaurantID       String             @db.VarChar(64)
+  Name               String             @db.VarChar(200)
+  Description        String?
+  Price              Decimal            @db.Decimal(10, 2)
+  AvailabilityStatus AvailabilityStatus @default(AVAILABLE)
+  Category           String             @default("Main Course") @db.VarChar(100)
+  ImageURL           String?
+
+  Restaurant         Restaurant         @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_menuitem_restaurant")
+  Tags               MenuItemTag[]
+  OrderItems         OrderItem[]
+  Offers             Offer[]
+  TableCartItems     TableCartItem[]
+
+  @@index([RestaurantID], map: "idx_menuitem_restaurant")
+  @@map("MenuItem")
+}
+
+// 6. Tag & MenuItemTag
 model Tag {
-  tagID       String        @id @db.VarChar(64)
+  tagID       String        @id @default(cuid()) @db.VarChar(64)
   Name        String        @unique @db.VarChar(100)
   Description String?
-  MenuItemTag MenuItemTag[]
+
+  MenuItems   MenuItemTag[]
+
+  @@map("Tag")
 }
 
+model MenuItemTag {
+  ItemID   String   @db.VarChar(64)
+  tagID    String   @db.VarChar(64)
+
+  MenuItem MenuItem @relation(fields: [ItemID], references: [ItemID], onDelete: Cascade, map: "fk_menuitemtag_item")
+  Tag      Tag      @relation(fields: [tagID], references: [tagID], onDelete: Cascade, map: "fk_menuitemtag_tag")
+
+  @@id([ItemID, tagID])
+  @@map("MenuItemTag")
+}
+
+// 7. Customer (Supertype: GuestCustomer | RegisteredCustomer)
+model Customer {
+  CustomerID         String              @id @default(cuid()) @db.VarChar(64)
+  CustomerType       CustomerType
+  CreatedAt          DateTime            @default(now()) @db.Timestamptz(6)
+
+  GuestCustomer      GuestCustomer?
+  RegisteredCustomer RegisteredCustomer?
+  OrderSessions      OrderSession[]
+  Bills              Bill[]
+  TableCartItems     TableCartItem[]
+
+  @@map("Customer")
+}
+
+model GuestCustomer {
+  CustomerID  String   @id @db.VarChar(64)
+  GuestToken  String   @unique @db.VarChar(255)
+  DisplayName String   @default("Guest") @db.VarChar(100)
+  DeviceInfo  String?
+
+  Customer    Customer @relation(fields: [CustomerID], references: [CustomerID], onDelete: Cascade, map: "fk_guest_customer")
+
+  @@map("GuestCustomer")
+}
+
+model RegisteredCustomer {
+  CustomerID     String                    @id @db.VarChar(64)
+  Name           String                    @db.VarChar(150)
+  Email          String                    @unique @db.VarChar(255)
+  Phone          String?                   @db.VarChar(30)
+  Password       String
+  LoyaltyPoints  Int                       @default(0)
+  RegisteredAt   DateTime                  @default(now()) @db.Timestamptz(6)
+
+  Customer       Customer                  @relation(fields: [CustomerID], references: [CustomerID], onDelete: Cascade, map: "fk_registered_customer")
+  EligibleOffers RegisteredCustomerOffer[]
+
+  @@map("RegisteredCustomer")
+}
+
+// 8. OrderSession
+model OrderSession {
+  OrderSessionID String          @id @default(cuid()) @db.VarChar(64)
+  TableID        String          @db.VarChar(64)
+  CustomerID     String          @db.VarChar(64)
+  SessionStatus  SessionStatus   @default(ACTIVE)
+  StartedType    String          @default("QR_SCAN") @db.VarChar(50)
+  CheckoutToken  String?         @unique @db.VarChar(255)
+
+  Table          RestaurantTable @relation(fields: [TableID], references: [TableID], onDelete: Restrict, map: "fk_ordersession_table")
+  Customer       Customer        @relation(fields: [CustomerID], references: [CustomerID], onDelete: Restrict, map: "fk_ordersession_customer")
+  OrderItems     OrderItem[]
+  Bill           Bill?
+
+  @@index([TableID], map: "idx_ordersession_table")
+  @@index([CustomerID], map: "idx_ordersession_customer")
+  @@map("OrderSession")
+}
+
+// 9. OrderItem
+model OrderItem {
+  OrderItemID    String       @id @default(cuid()) @db.VarChar(64)
+  OrderSessionID String       @db.VarChar(64)
+  ItemID         String       @db.VarChar(64)
+  Quantity       Int          @default(1)
+  OrderTime      DateTime     @default(now()) @db.Timestamptz(6)
+  Subtotal       Decimal      @db.Decimal(10, 2)
+  OrderStatus    OrderStatus  @default(PLACED)
+  AddedByName    String?      @db.VarChar(100)
+
+  OrderSession   OrderSession @relation(fields: [OrderSessionID], references: [OrderSessionID], onDelete: Cascade, map: "fk_orderitem_session")
+  MenuItem       MenuItem     @relation(fields: [ItemID], references: [ItemID], onDelete: Restrict, map: "fk_orderitem_menuitem")
+
+  @@index([OrderSessionID], map: "idx_orderitem_session")
+  @@index([ItemID], map: "idx_orderitem_menuitem")
+  @@map("OrderItem")
+}
+
+model TableCartItem {
+  CartItemID   String          @id @default(cuid()) @db.VarChar(64)
+  RestaurantID String          @db.VarChar(64)
+  TableID      String          @db.VarChar(64)
+  CustomerID   String          @db.VarChar(64)
+  GuestName    String          @default("Guest") @db.VarChar(100)
+  ItemID       String          @db.VarChar(64)
+  Quantity     Int             @default(1)
+  CreatedAt    DateTime        @default(now()) @db.Timestamptz(6)
+  UpdatedAt    DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
+
+  Restaurant   Restaurant      @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_tablecart_restaurant")
+  Table        RestaurantTable @relation(fields: [TableID], references: [TableID], onDelete: Cascade, map: "fk_tablecart_table")
+  Customer     Customer        @relation(fields: [CustomerID], references: [CustomerID], onDelete: Cascade, map: "fk_tablecart_customer")
+  MenuItem     MenuItem        @relation(fields: [ItemID], references: [ItemID], onDelete: Cascade, map: "fk_tablecart_menuitem")
+
+  @@unique([TableID, CustomerID, ItemID], map: "uq_table_cart_customer_item")
+  @@index([TableID], map: "idx_tablecart_table")
+  @@index([TableID, CustomerID], map: "idx_tablecart_table_customer")
+  @@map("TableCartItem")
+}
+
+// 10. Offer & RegisteredCustomerOffer
+model Offer {
+  OfferID           String                    @id @default(cuid()) @db.VarChar(64)
+  ItemID            String?                   @db.VarChar(64)
+  DiscountType      DiscountType
+  Value             Decimal                   @db.Decimal(10, 2)
+  Criteria          String?
+
+  MenuItem          MenuItem?                 @relation(fields: [ItemID], references: [ItemID], onDelete: SetNull, map: "fk_offer_menuitem")
+  EligibleCustomers RegisteredCustomerOffer[]
+  Bills             Bill[]
+
+  @@map("Offer")
+}
+
+model RegisteredCustomerOffer {
+  CustomerID         String             @db.VarChar(64)
+  OfferID            String             @db.VarChar(64)
+
+  RegisteredCustomer RegisteredCustomer @relation(fields: [CustomerID], references: [CustomerID], onDelete: Cascade, map: "fk_regcustoffer_customer")
+  Offer              Offer              @relation(fields: [OfferID], references: [OfferID], onDelete: Cascade, map: "fk_regcustoffer_offer")
+
+  @@id([CustomerID, OfferID])
+  @@map("RegisteredCustomerOffer")
+}
+
+// 11. Bill
+model Bill {
+  BillID         String        @id @default(cuid()) @db.VarChar(64)
+  OrderSessionID String        @unique @db.VarChar(64)
+  CustomerID     String        @db.VarChar(64)
+  OfferID        String?       @db.VarChar(64)
+  TotalAmount    Decimal       @db.Decimal(10, 2)
+  TipPercent     Int           @default(0)
+  TipAmount      Decimal       @default(0) @db.Decimal(10, 2)
+  TaxAmount      Decimal       @default(0) @db.Decimal(10, 2)
+  DiscountAmount Decimal       @default(0) @db.Decimal(10, 2)
+  FinalAmount    Decimal       @db.Decimal(10, 2)
+  PaymentMethod  PaymentMethod
+  PaymentStatus  PaymentStatus @default(PENDING)
+  PaidAt         DateTime?     @db.Timestamptz(6)
+
+  OrderSession   OrderSession  @relation(fields: [OrderSessionID], references: [OrderSessionID], onDelete: Restrict, map: "fk_bill_ordersession")
+  Customer       Customer      @relation(fields: [CustomerID], references: [CustomerID], onDelete: Restrict, map: "fk_bill_customer")
+  Offer          Offer?        @relation(fields: [OfferID], references: [OfferID], onDelete: SetNull, map: "fk_bill_offer")
+  POS_Syncs      POS_Sync[]
+
+  @@index([CustomerID], map: "idx_bill_customer")
+  @@index([OfferID], map: "idx_bill_offer")
+  @@index([PaidAt], map: "idx_bill_paid_at")
+  @@map("Bill")
+}
+
+// 12. POS_Sync
+model POS_Sync {
+  SyncID        String     @id @default(cuid()) @db.VarChar(64)
+  BillID        String     @db.VarChar(64)
+  SyncStatus    SyncStatus @default(PENDING)
+  ErrorMessage  String?
+  SyncTimeStamp DateTime   @default(now()) @db.Timestamptz(6)
+
+  Bill          Bill       @relation(fields: [BillID], references: [BillID], onDelete: Cascade, map: "fk_possync_bill")
+
+  @@index([BillID], map: "idx_possync_bill")
+  @@map("POS_Sync")
+}
+
+// 13. Super-Admin & Multi-Branch Models
 model User {
   id                 String      @id @default(cuid())
   email              String      @unique
@@ -318,81 +500,4 @@ model RestaurantTheme {
   adminAccentColor        String?
   createdAt               DateTime   @default(now())
   updatedAt               DateTime   @updatedAt
-}
-
-enum admin_role_enum {
-  OWNER
-  MANAGER
-  STAFF
-  CASHIER
-  KITCHEN
-}
-
-enum availability_status_enum {
-  AVAILABLE
-  SOLD_OUT
-  HIDDEN
-}
-
-enum customer_type_enum {
-  GUEST
-  REGISTERED
-}
-
-enum discount_type_enum {
-  PERCENTAGE
-  FIXED_AMOUNT
-  BOGO
-  LOYALTY
-}
-
-enum order_status_enum {
-  PLACED
-  CONFIRMED
-  PREPARED
-  SERVED
-  CANCELLED
-}
-
-enum payment_method_enum {
-  CASH
-  CARD
-  PAYHERE
-  SPLIT
-}
-
-enum payment_status_enum {
-  PENDING
-  PAID
-  FAILED
-  CANCELLED
-  REFUNDED
-}
-
-enum session_status_enum {
-  ACTIVE
-  CHECKOUT_LOCKED
-  COMPLETED
-  CANCELLED
-}
-
-enum subscription_status_enum {
-  ACTIVE
-  INACTIVE
-  SUSPENDED
-  TRIAL
-}
-
-enum sync_status_enum {
-  PENDING
-  SUCCESS
-  FAILED
-  RETRYING
-}
-
-enum table_status_enum {
-  AVAILABLE
-  OCCUPIED
-  RESERVED
-  INACTIVE
 }
