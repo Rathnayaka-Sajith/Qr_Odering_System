@@ -26,22 +26,50 @@ export const authOptions: NextAuthOptions = {
           },
         });
 
-        if (!user) {
+        if (user) {
+          const isValid = await bcrypt.compare(credentials.password, user.password);
+          if (!isValid) {
+            throw new Error("Invalid email/username or password");
+          }
+
+          return {
+            id: user.id,
+            email: user.email,
+            name:
+              [user.firstName, user.lastName].filter(Boolean).join(" ") ||
+              user.username ||
+              user.email,
+            role: user.role,
+            mustChangePassword: user.mustChangePassword,
+            restaurantId: user.restaurantId,
+          };
+        }
+
+        const superAdmin = await prisma.superAdmin.findFirst({
+          where: {
+            Email: { equals: identifier, mode: "insensitive" },
+          },
+        });
+
+        if (!superAdmin) {
           throw new Error("Invalid email/username or password");
         }
 
-        const isValid = await bcrypt.compare(credentials.password, user.password);
-        if (!isValid) {
+        const isSuperAdminValid = await bcrypt.compare(
+          credentials.password,
+          superAdmin.PasswordHash
+        );
+        if (!isSuperAdminValid) {
           throw new Error("Invalid email/username or password");
         }
 
         return {
-          id: user.id,
-          email: user.email,
-          name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || user.email,
-          role: user.role,
-          mustChangePassword: user.mustChangePassword,
-          restaurantId: user.restaurantId,
+          id: superAdmin.SuperAdminID,
+          email: superAdmin.Email,
+          name: superAdmin.Name,
+          role: "SUPER_ADMIN",
+          mustChangePassword: false,
+          restaurantId: null,
         };
       },
     }),
