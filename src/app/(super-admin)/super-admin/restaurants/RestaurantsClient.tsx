@@ -184,7 +184,7 @@ export default function RestaurantsClient({
 
       {/* Database Error Banner */}
       {dbError && (
-        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 dark:text-red-400 text-sm">
+        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 dark:text-red-400 text-sm whitespace-pre-wrap break-words">
           <strong>Database Error:</strong> {dbError}
         </div>
       )}

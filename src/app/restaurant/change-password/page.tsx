@@ -27,7 +27,7 @@ export default function ChangePasswordPage() {
       // Actually, since we use strategy "jwt", the token is in the cookie. It won't update until next login unless we use the next-auth update() function.
       // We can just redirect them to login page to re-authenticate with the new password, or rely on Next-Auth `update`.
       // Let's redirect to login for simplicity and security.
-      window.location.href = "/auth/login?changed=true";
+      window.location.href = "/adminlogin?changed=true";
     } else {
       setError(result.error || "An error occurred");
       setLoading(false);
