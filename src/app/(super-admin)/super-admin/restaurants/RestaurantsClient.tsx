@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { 
   Search, 
   MoreVertical, 
@@ -33,6 +34,7 @@ export default function RestaurantsClient({
   restaurants: RestaurantData[];
   dbError?: string | null;
 }) {
+  const router = useRouter();
   const [restaurantList, setRestaurantList] = useState<RestaurantData[]>(restaurants);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -324,7 +326,11 @@ export default function RestaurantsClient({
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800/50 text-sm">
               {filteredRestaurants.length > 0 ? (
                 filteredRestaurants.map((restaurant) => (
-                  <tr key={restaurant.id} className="hover:bg-orange-500/5 hover:shadow-[inset_4px_0_0_rgba(249,115,22,0.8)] transition-all duration-200 group">
+                  <tr
+                    key={restaurant.id}
+                    onClick={() => router.push(`/super-admin/restaurants/${restaurant.id}`)}
+                    className="hover:bg-orange-500/5 hover:shadow-[inset_4px_0_0_rgba(249,115,22,0.8)] transition-all duration-200 group cursor-pointer"
+                  >
                     <td className="p-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-500 dark:text-orange-400 font-bold text-lg shadow-[0_0_10px_rgba(249,115,22,0.15)] group-hover:shadow-[0_0_15px_rgba(249,115,22,0.4)] transition-all">
@@ -358,7 +364,7 @@ export default function RestaurantsClient({
                         {restaurant.status}
                       </span>
                     </td>
-                    <td className="p-4 text-right">
+                    <td className="p-4 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-2">
                         <button 
                           type="button"

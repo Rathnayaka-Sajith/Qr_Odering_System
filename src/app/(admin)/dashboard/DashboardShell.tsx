@@ -5,7 +5,23 @@ import Sidebar from '@/components/admin/Sidebar';
 import Header from '@/components/admin/Header';
 import { NavContext } from '@/context/NavContext';
 
-export default function DashboardShell({ children, adminName, adminEmail }: { children: React.ReactNode; adminName: string; adminEmail: string }) {
+export interface AdminThemeColors {
+  primary: string;
+  secondary: string;
+  accent: string;
+}
+
+export default function DashboardShell({
+  children,
+  adminName,
+  adminEmail,
+  theme,
+}: {
+  children: React.ReactNode;
+  adminName: string;
+  adminEmail: string;
+  theme?: AdminThemeColors | null;
+}) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -30,9 +46,54 @@ export default function DashboardShell({ children, adminName, adminEmail }: { ch
     }
   }, []);
 
+  const primary = theme?.primary || '#EA580C';
+  const secondary = theme?.secondary || '#1E293B';
+  const accent = theme?.accent || '#F97316';
+
   return (
     <NavContext.Provider value={{ collapseNav, restoreNav }}>
-      <div className="flex h-screen bg-gradient-to-br from-gray-100 via-orange-50/30 to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+      <div
+        data-admin-theme
+        style={
+          {
+            '--admin-primary': primary,
+            '--admin-secondary': secondary,
+            '--admin-accent': accent,
+          } as React.CSSProperties
+        }
+        className="flex h-screen bg-gradient-to-br from-gray-100 via-orange-50/30 to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950"
+      >
+        {theme && (
+          <style>{`
+            [data-admin-theme] aside {
+              border-color: ${primary}33 !important;
+              background: linear-gradient(180deg, ${secondary}ee 0%, #0b1120f5 100%) !important;
+            }
+            [data-admin-theme] aside a[aria-current="page"],
+            [data-admin-theme] aside .bg-orange-500\\/10,
+            [data-admin-theme] aside .bg-orange-600 {
+              background-color: ${primary}28 !important;
+              border-color: ${accent}66 !important;
+              color: #ffffff !important;
+            }
+            [data-admin-theme] .bg-orange-500,
+            [data-admin-theme] .bg-orange-600 {
+              background-color: ${primary} !important;
+            }
+            [data-admin-theme] .hover\\:bg-orange-600:hover,
+            [data-admin-theme] .hover\\:bg-orange-400:hover {
+              background-color: ${accent} !important;
+            }
+            [data-admin-theme] .text-orange-500,
+            [data-admin-theme] .text-orange-400,
+            [data-admin-theme] .text-orange-600 {
+              color: ${accent} !important;
+            }
+            [data-admin-theme] .border-orange-500 {
+              border-color: ${primary} !important;
+            }
+          `}</style>
+        )}
         <Sidebar
           collapsed={sidebarCollapsed}
           onToggle={() => {

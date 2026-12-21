@@ -3,14 +3,7 @@
 import { SkeletonBlock } from '@/components/admin/AdminSkeleton';
 
 import { useState, useEffect } from 'react';
-<<<<<<< HEAD
 import { Mail, Lock, Eye, EyeOff, UtensilsCrossed, AlertCircle } from 'lucide-react';
-
-=======
-import { useRouter } from 'next/navigation';
-import { Mail, Lock, Eye, EyeOff, UtensilsCrossed, Loader2, AlertCircle } from 'lucide-react';
-import { signIn, getSession } from 'next-auth/react';
->>>>>>> 81a4ccf (change resurant registation information)
 
 export default function AdminLoginPage() {
 
@@ -43,7 +36,6 @@ export default function AdminLoginPage() {
     }
 
     try {
-<<<<<<< HEAD
       const id = email.trim();
       if (firstLogin && (!newPassword || newPassword !== confirmation)) {
         setError('Enter and confirm your new password.');
@@ -59,21 +51,10 @@ export default function AdminLoginPage() {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError(data.error || 'Invalid email or password.');
-=======
-      const result = await signIn('credentials', {
-        redirect: false,
-        email: email.trim(),
-        password,
-      });
-
-      if (result?.error) {
-        setError(result.error);
->>>>>>> 81a4ccf (change resurant registation information)
         setLoading(false);
         return;
       }
 
-<<<<<<< HEAD
       const data = await res.json();
       if (data.mustChangePassword) {
         setFirstLogin(true);
@@ -81,17 +62,7 @@ export default function AdminLoginPage() {
         return;
       }
       window.location.replace('/dashboard');
-    } catch (err) {
-=======
-      const session = await getSession();
-      if (session?.user?.mustChangePassword) {
-        router.push('/restaurant/change-password');
-      } else {
-        router.push('/dashboard');
-      }
-      router.refresh();
     } catch {
->>>>>>> 81a4ccf (change resurant registation information)
       setError('An error occurred. Please try again.');
       setLoading(false);
     }

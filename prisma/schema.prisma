@@ -492,6 +492,8 @@ model RestaurantTheme {
   id                      String     @id @default(cuid())
   restaurantId            String     @db.VarChar(64)
   restaurant              Restaurant @relation(fields: [restaurantId], references: [RestaurantID], onDelete: Cascade)
+  customerPrimaryColor    String?
+  customerSecondaryColor  String?
   customerAccentColor     String?
   customerBackgroundColor String?
   customerTextColor       String?
