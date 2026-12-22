@@ -10,7 +10,7 @@
     "postinstall": "prisma generate",
     "test": "vitest run",
     "test:email": "vitest run --config vitest.email.config.ts",
-    "test:db:payments": "node scripts/setup-payments-test-db.cjs"
+    "test:db:payments": "node scripts/setup-payments-test-db.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

@@ -31,21 +31,21 @@ export default function CardPaymentPage() {
 
   const [order, setOrder] = useState<CustomerOrder | null>(null);
   const [status, setStatus] = useState<PaymentStatus | null>(null);
-  const [details, setDetails] = useState<BillingDetails>(EMPTY);
+  // Start from what this phone saved last time; otherwise use the name given at checkout.
+  // Read once, on first render. The form only renders after the order has loaded in the
+  // browser, so the server render never shows these values.
+  const [details, setDetails] = useState<BillingDetails>(() => {
+    const saved = savedBillingDetails();
+    const guestName = getOrCreateGuestIdentity().guestName;
+    return {
+      ...EMPTY, ...saved,
+      name: saved.name || (guestName && guestName !== 'Guest' ? guestName : ''),
+    };
+  });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [stage, setStage] = useState<'idle' | 'starting' | 'redirecting' | 'switching'>('idle');
   const busy = useRef(false);
-
-  useEffect(() => {
-    // Start from what this phone saved last time; otherwise use the name given at checkout.
-    const saved = savedBillingDetails();
-    const guestName = getOrCreateGuestIdentity().guestName;
-    setDetails({
-      ...EMPTY, ...saved,
-      name: saved.name || (guestName && guestName !== 'Guest' ? guestName : ''),
-    });
-  }, []);
 
   useEffect(() => {
     if (!orderId) return;

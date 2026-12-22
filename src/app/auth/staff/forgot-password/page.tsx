@@ -72,8 +72,8 @@ export default function ForgotPasswordPage() {
       setTimeout(() => {
         otpRefs.current[0]?.focus();
       }, 50);
-    } catch (err: any) {
-      setError(err.message || "An error occurred.");
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : "An error occurred.");
     } finally {
       setIsLoading(false);
     }
@@ -99,8 +99,8 @@ export default function ForgotPasswordPage() {
     try {
       await requestCode();
       setStep('otp');
-    } catch (err: any) {
-      setError(err.message || "An error occurred.");
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : "An error occurred.");
     } finally {
       setIsLoading(false);
     }
@@ -168,8 +168,8 @@ export default function ForgotPasswordPage() {
       setStep('password');
       setNewPassword("");
       setConfirmPassword("");
-    } catch (err: any) {
-      setError(err.message || "Invalid code.");
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : "Invalid code.");
     } finally {
       setIsLoading(false);
     }
@@ -207,8 +207,8 @@ export default function ForgotPasswordPage() {
       if (!ok) throw new Error(data.error || "Could not update your password.");
 
       setStep('success');
-    } catch (err: any) {
-      setError(err.message || "An error occurred.");
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : "An error occurred.");
     } finally {
       setIsLoading(false);
     }

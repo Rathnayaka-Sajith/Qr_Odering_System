@@ -2,7 +2,7 @@
 
 import { SkeletonBlock } from '@/components/admin/AdminSkeleton';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { Mail, Lock, Eye, EyeOff, UtensilsCrossed, AlertCircle } from 'lucide-react';
 
@@ -15,12 +15,6 @@ export default function AdminLoginPage() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // Force fields to be empty on mount/refresh
-  useEffect(() => {
-    setEmail('');
-    setPassword('');
-  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -68,8 +68,8 @@ export default function StaffAccountSetupPage() {
 
       // Sign in again with the new permanent credentials
       router.replace('/adminlogin');
-    } catch (err: any) {
-      setError(err.message || "An error occurred during setup.");
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : "An error occurred during setup.");
     } finally {
       setIsLoading(false);
     }

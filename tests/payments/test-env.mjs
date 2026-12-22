@@ -1,11 +1,14 @@
 // Resolves the separate test database and refuses to continue if it could be
-// the team's shared database. Same logic as tests/admin-auth/test-env.cjs on the admin branch.
-const { existsSync, readFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { parseEnv } = require('node:util');
+// the team's shared database. Same logic as tests/admin-auth/test-env.mjs on the admin branch.
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
+
+const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 function readEnvFile(name) {
-  const file = join(__dirname, '..', '..', name);
+  const file = join(scriptDir, '..', '..', name);
   return existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : {};
 }
 
@@ -20,7 +23,7 @@ function identity(value) {
   }
 }
 
-function resolveTestDatabaseUrl() {
+export function resolveTestDatabaseUrl() {
   const testEnv = readEnvFile('.env.test.local');
   const url = process.env.TEST_DATABASE_URL || testEnv.TEST_DATABASE_URL;
   if (!url) {
@@ -34,4 +37,3 @@ function resolveTestDatabaseUrl() {
   return url;
 }
 
-module.exports = { resolveTestDatabaseUrl };

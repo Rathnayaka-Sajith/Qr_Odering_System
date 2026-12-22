@@ -4,11 +4,15 @@
 //   009  PayHere payment attempts and notifications
 // Both are safe to re-run. It does NOT run `prisma db push`, which could drop
 // tables that exist on other branches.
-// Usage: node scripts/setup-payments-test-db.cjs
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { Client } = require('pg');
-const { resolveTestDatabaseUrl } = require('../tests/payments/test-env.cjs');
+// Usage: node scripts/setup-payments-test-db.mjs
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { resolveTestDatabaseUrl } from '../tests/payments/test-env.mjs';
+
+const { Client } = pg;
+const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 async function setup() {
   const client = new Client({ connectionString: resolveTestDatabaseUrl() });
@@ -16,7 +20,7 @@ async function setup() {
   try {
     for (const file of ['002_revenue_and_table_access.sql', '009_payhere_payment_attempts.sql']) {
       console.log(`Applying migration ${file} to the test database...`);
-      await client.query(readFileSync(join(__dirname, '..', 'database', 'migrations', file), 'utf8'));
+      await client.query(readFileSync(join(scriptDir, '..', 'database', 'migrations', file), 'utf8'));
     }
   } finally {
     await client.end();
