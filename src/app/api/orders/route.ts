@@ -202,8 +202,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const tableRecord = await tx.restaurantTable.findUnique({
+    // Run initial read-only lookups in parallel before opening the write transaction
+    const cleanGuestToken =
+      typeof guestToken === "string" && guestToken.trim().length >= 8
+        ? guestToken.trim().slice(0, 200)
+        : null;
+
+    const [tableRecord, availableOffers, existingGuest] = await Promise.all([
+      prisma.restaurantTable.findUnique({
         where: {
           RestaurantID_TableNumber: {
             RestaurantID: restaurantId,
@@ -211,272 +217,274 @@ export async function POST(request: Request) {
           },
         },
         select: { TableID: true, Status: true, QRCodeString: true },
-      });
-
-      if (
-        !tableRecord ||
-        tableRecord.Status === "INACTIVE" ||
-        new URL(tableRecord.QRCodeString, "https://qmenu.lk").searchParams.get("t") !==
-          qr
-      ) {
-        return NextResponse.json(
-          { error: "This table link is invalid. Scan your table QR code again." },
-          { status: 404 }
-        );
-      }
-
-      // Build order lines either from the shared TableCartItem group or from explicit items
-      let orderLines: {
-        ItemID: string;
-        Quantity: number;
-        Subtotal: number;
-        AddedByName: string | null;
-      }[] = [];
-
-      if (includeTableCart) {
-        const sharedRows = await tx.tableCartItem.findMany({
-          where: {
-            TableID: tableRecord.TableID,
-            RestaurantID: restaurantId,
-          },
-          include: {
-            MenuItem: {
-              select: {
-                ItemID: true,
-                Price: true,
-                AvailabilityStatus: true,
-              },
+      }),
+      offerId !== null
+        ? prisma.offer.findMany({
+            where: {
+              OR: [{ ItemID: null }, { MenuItem: { RestaurantID: restaurantId } }],
             },
-            Customer: {
-              select: {
-                GuestCustomer: { select: { DisplayName: true } },
-                RegisteredCustomer: { select: { Name: true } },
-              },
+            select: {
+              OfferID: true,
+              ItemID: true,
+              DiscountType: true,
+              Value: true,
+              Criteria: true,
             },
-          },
-          orderBy: [{ CreatedAt: "asc" }, { CartItemID: "asc" }],
-        });
+          })
+        : Promise.resolve([]),
+      cleanGuestToken
+        ? prisma.guestCustomer.findUnique({
+            where: { GuestToken: cleanGuestToken },
+            select: { CustomerID: true },
+          })
+        : Promise.resolve(null),
+    ]);
 
-        if (sharedRows.length > 0) {
-          for (const row of sharedRows) {
-            if (row.MenuItem.AvailabilityStatus !== "AVAILABLE") {
-              return NextResponse.json(
-                {
-                  error:
-                    "One of the items in your table's cart is no longer available. Update the cart and try again.",
+    if (
+      !tableRecord ||
+      tableRecord.Status === "INACTIVE" ||
+      new URL(tableRecord.QRCodeString, "https://qmenu.lk").searchParams.get("t") !==
+        qr
+    ) {
+      return NextResponse.json(
+        { error: "This table link is invalid. Scan your table QR code again." },
+        { status: 404 }
+      );
+    }
+
+    const result = await prisma.$transaction(
+      async (tx) => {
+        // Build order lines either from the shared TableCartItem group or from explicit items
+        let orderLines: {
+          ItemID: string;
+          Quantity: number;
+          Subtotal: number;
+          AddedByName: string | null;
+        }[] = [];
+
+        if (includeTableCart) {
+          const sharedRows = await tx.tableCartItem.findMany({
+            where: {
+              TableID: tableRecord.TableID,
+              RestaurantID: restaurantId,
+            },
+            include: {
+              MenuItem: {
+                select: {
+                  ItemID: true,
+                  Price: true,
+                  AvailabilityStatus: true,
                 },
-                { status: 409 }
-              );
-            }
-            const unitPrice = Number(row.MenuItem.Price);
-            const dinerName =
-              row.Customer.RegisteredCustomer?.Name ||
-              row.Customer.GuestCustomer?.DisplayName ||
-              row.GuestName ||
-              "Guest";
+              },
+              Customer: {
+                select: {
+                  GuestCustomer: { select: { DisplayName: true } },
+                  RegisteredCustomer: { select: { Name: true } },
+                },
+              },
+            },
+            orderBy: [{ CreatedAt: "asc" }, { CartItemID: "asc" }],
+          });
 
-            orderLines.push({
-              ItemID: row.ItemID,
-              Quantity: row.Quantity,
-              Subtotal: round2(unitPrice * row.Quantity),
-              AddedByName: dinerName,
-            });
+          if (sharedRows.length > 0) {
+            for (const row of sharedRows) {
+              if (row.MenuItem.AvailabilityStatus !== "AVAILABLE") {
+                return NextResponse.json(
+                  {
+                    error:
+                      "One of the items in your table's cart is no longer available. Update the cart and try again.",
+                  },
+                  { status: 409 }
+                );
+              }
+              const unitPrice = Number(row.MenuItem.Price);
+              const dinerName =
+                row.Customer.RegisteredCustomer?.Name ||
+                row.Customer.GuestCustomer?.DisplayName ||
+                row.GuestName ||
+                "Guest";
+
+              orderLines.push({
+                ItemID: row.ItemID,
+                Quantity: row.Quantity,
+                Subtotal: round2(unitPrice * row.Quantity),
+                AddedByName: dinerName,
+              });
+            }
           }
         }
-      }
 
-      // Fallback to explicit items array (preserves single-device & legacy callers)
-      if (orderLines.length === 0) {
-        if (explicitQuantities.size === 0) {
+        // Fallback to explicit items array (preserves single-device & legacy callers)
+        if (orderLines.length === 0) {
+          if (explicitQuantities.size === 0) {
+            return NextResponse.json(
+              { error: "Your table cart is empty. Add items before checking out." },
+              { status: 400 }
+            );
+          }
+
+          const menu = await tx.menuItem.findMany({
+            where: {
+              RestaurantID: restaurantId,
+              ItemID: { in: [...explicitQuantities.keys()] },
+              AvailabilityStatus: "AVAILABLE",
+            },
+            select: { ItemID: true, Price: true },
+          });
+
+          if (menu.length !== explicitQuantities.size) {
+            return NextResponse.json(
+              {
+                error:
+                  "A menu item is no longer available. Update your cart and try again.",
+              },
+              { status: 409 }
+            );
+          }
+
+          const cleanName =
+            typeof guestName === "string" && guestName.trim()
+              ? guestName.trim().slice(0, 60)
+              : "Guest";
+
+          orderLines = menu.map((item) => {
+            const qty = explicitQuantities.get(item.ItemID)!;
+            return {
+              ItemID: item.ItemID,
+              Quantity: qty,
+              Subtotal: round2(Number(item.Price) * qty),
+              AddedByName: cleanName,
+            };
+          });
+        }
+
+        const rawSubtotal = round2(
+          orderLines.reduce((sum, line) => sum + line.Subtotal, 0)
+        );
+
+        // Evaluate eligible Offer from Supabase if applicable
+        let appliedOfferId: string | null = null;
+        let discountAmount = 0;
+
+        if (offerId !== null && availableOffers.length > 0) {
+          const candidateOffers =
+            typeof offerId === "string" && offerId.trim()
+              ? availableOffers.filter((o) => o.OfferID === offerId.trim())
+              : availableOffers;
+
+          const { eligibleOffer } = evaluateOffers(
+            candidateOffers,
+            rawSubtotal,
+            orderLines.map((l) => l.ItemID)
+          );
+
+          if (eligibleOffer) {
+            appliedOfferId = eligibleOffer.offerId;
+            discountAmount = eligibleOffer.discountAmount;
+          }
+        }
+
+        const billCalc = computeBillBreakdown({
+          subtotal: rawSubtotal,
+          tipPercent,
+          applyTax,
+          discountAmount,
+        });
+
+        if (
+          billCalc.finalAmount < 0 ||
+          billCalc.finalAmount > 99999999.99 ||
+          (method === "PAYHERE" && billCalc.finalAmount === 0)
+        ) {
           return NextResponse.json(
-            { error: "Your table cart is empty. Add items before checking out." },
+            { error: "The order total is outside the supported range." },
             { status: 400 }
           );
         }
 
-        const menu = await tx.menuItem.findMany({
-          where: {
-            RestaurantID: restaurantId,
-            ItemID: { in: [...explicitQuantities.keys()] },
-            AvailabilityStatus: "AVAILABLE",
-          },
-          select: { ItemID: true, Price: true },
-        });
-
-        if (menu.length !== explicitQuantities.size) {
+        if (billCalc.finalAmount.toFixed(2) !== expectedAmount) {
           return NextResponse.json(
             {
               error:
-                "A menu item is no longer available. Update your cart and try again.",
+                "Your table's cart or total changed while checking out. Please review the updated bill and try again.",
             },
             { status: 409 }
           );
         }
 
-        const cleanName =
-          typeof guestName === "string" && guestName.trim()
-            ? guestName.trim().slice(0, 60)
-            : "Guest";
-
-        orderLines = menu.map((item) => {
-          const qty = explicitQuantities.get(item.ItemID)!;
-          return {
-            ItemID: item.ItemID,
-            Quantity: qty,
-            Subtotal: round2(Number(item.Price) * qty),
-            AddedByName: cleanName,
-          };
-        });
-      }
-
-      const rawSubtotal = round2(
-        orderLines.reduce((sum, line) => sum + line.Subtotal, 0)
-      );
-
-      // Evaluate eligible Offer from Supabase if applicable
-      let appliedOfferId: string | null = null;
-      let discountAmount = 0;
-
-      const availableOffers = await tx.offer.findMany({
-        where: {
-          OR: [{ ItemID: null }, { MenuItem: { RestaurantID: restaurantId } }],
-        },
-        select: {
-          OfferID: true,
-          ItemID: true,
-          DiscountType: true,
-          Value: true,
-          Criteria: true,
-        },
-      });
-
-      if (offerId !== null) {
-        const candidateOffers =
-          typeof offerId === "string" && offerId.trim()
-            ? availableOffers.filter((o) => o.OfferID === offerId.trim())
-            : availableOffers;
-
-        const { eligibleOffer } = evaluateOffers(
-          candidateOffers,
-          rawSubtotal,
-          orderLines.map((l) => l.ItemID)
-        );
-
-        if (eligibleOffer) {
-          appliedOfferId = eligibleOffer.offerId;
-          discountAmount = eligibleOffer.discountAmount;
+        // Reuse existing GuestCustomer if found, else create one
+        let customerId = existingGuest?.CustomerID ?? null;
+        if (!customerId) {
+          const guest = await tx.customer.create({
+            data: {
+              CustomerType: "GUEST",
+              GuestCustomer: {
+                create: {
+                  GuestToken: cleanGuestToken || randomUUID(),
+                  DisplayName:
+                    typeof guestName === "string" && guestName.trim()
+                      ? guestName.trim().slice(0, 60)
+                      : "Guest",
+                },
+              },
+            },
+            select: { CustomerID: true },
+          });
+          customerId = guest.CustomerID;
         }
-      }
 
-      const billCalc = computeBillBreakdown({
-        subtotal: rawSubtotal,
-        tipPercent,
-        applyTax,
-        discountAmount,
-      });
-
-      if (
-        billCalc.finalAmount < 0 ||
-        billCalc.finalAmount > 99999999.99 ||
-        (method === "PAYHERE" && billCalc.finalAmount === 0)
-      ) {
-        return NextResponse.json(
-          { error: "The order total is outside the supported range." },
-          { status: 400 }
-        );
-      }
-
-      if (billCalc.finalAmount.toFixed(2) !== expectedAmount) {
-        return NextResponse.json(
-          {
-            error:
-              "Your table's cart or total changed while checking out. Please review the updated bill and try again.",
-          },
-          { status: 409 }
-        );
-      }
-
-      // Reuse existing GuestCustomer if caller sent a valid guestToken, else create one
-      let customerId: string | null = null;
-      if (typeof guestToken === "string" && guestToken.trim().length >= 8) {
-        const existingGuest = await tx.guestCustomer.findUnique({
-          where: { GuestToken: guestToken.trim() },
-          select: { CustomerID: true },
-        });
-        if (existingGuest) {
-          customerId = existingGuest.CustomerID;
-        }
-      }
-
-      if (!customerId) {
-        const guest = await tx.customer.create({
+        const order = await tx.orderSession.create({
           data: {
-            CustomerType: "GUEST",
-            GuestCustomer: {
+            TableID: tableRecord.TableID,
+            CheckoutToken: token,
+            CustomerID: customerId,
+            SessionStatus: method === "PAYHERE" ? "CHECKOUT_LOCKED" : "ACTIVE",
+            OrderItems: {
+              createMany: {
+                data: orderLines.map((line) => ({
+                  ItemID: line.ItemID,
+                  Quantity: line.Quantity,
+                  Subtotal: line.Subtotal.toFixed(2),
+                  AddedByName: line.AddedByName,
+                })),
+              },
+            },
+            Bill: {
               create: {
-                GuestToken:
-                  typeof guestToken === "string" && guestToken.trim().length >= 8
-                    ? guestToken.trim().slice(0, 200)
-                    : randomUUID(),
-                DisplayName:
-                  typeof guestName === "string" && guestName.trim()
-                    ? guestName.trim().slice(0, 60)
-                    : "Guest",
+                CustomerID: customerId,
+                OfferID: appliedOfferId,
+                TotalAmount: billCalc.subtotal.toFixed(2),
+                TipPercent: billCalc.tipPercent,
+                TipAmount: billCalc.tipAmount.toFixed(2),
+                TaxAmount: billCalc.taxAmount.toFixed(2),
+                DiscountAmount: billCalc.discountAmount.toFixed(2),
+                FinalAmount: billCalc.finalAmount.toFixed(2),
+                PaymentMethod: method,
               },
             },
           },
-          select: { CustomerID: true },
+          select: orderSelect,
         });
-        customerId = guest.CustomerID;
-      }
 
-      const order = await tx.orderSession.create({
-        data: {
-          TableID: tableRecord.TableID,
-          CheckoutToken: token,
-          CustomerID: customerId,
-          SessionStatus: method === "PAYHERE" ? "CHECKOUT_LOCKED" : "ACTIVE",
-          OrderItems: {
-            createMany: {
-              data: orderLines.map((line) => ({
-                ItemID: line.ItemID,
-                Quantity: line.Quantity,
-                Subtotal: line.Subtotal.toFixed(2),
-                AddedByName: line.AddedByName,
-              })),
-            },
-          },
-          Bill: {
-            create: {
-              CustomerID: customerId,
-              OfferID: appliedOfferId,
-              TotalAmount: billCalc.subtotal.toFixed(2),
-              TipPercent: billCalc.tipPercent,
-              TipAmount: billCalc.tipAmount.toFixed(2),
-              TaxAmount: billCalc.taxAmount.toFixed(2),
-              DiscountAmount: billCalc.discountAmount.toFixed(2),
-              FinalAmount: billCalc.finalAmount.toFixed(2),
-              PaymentMethod: method,
-            },
-          },
-        },
-        select: orderSelect,
-      });
+        // Mark table OCCUPIED and clear shared table cart in parallel
+        await Promise.all([
+          tableRecord.Status !== "OCCUPIED"
+            ? tx.restaurantTable.update({
+                where: { TableID: tableRecord.TableID },
+                data: { Status: "OCCUPIED" },
+              })
+            : Promise.resolve(),
+          includeTableCart
+            ? tx.tableCartItem.deleteMany({
+                where: { TableID: tableRecord.TableID, RestaurantID: restaurantId },
+              })
+            : Promise.resolve(),
+        ]);
 
-      // Mark table OCCUPIED and clear shared table cart once the group order is placed
-      await tx.restaurantTable.update({
-        where: { TableID: tableRecord.TableID },
-        data: { Status: "OCCUPIED" },
-      });
-
-      if (includeTableCart) {
-        await tx.tableCartItem.deleteMany({
-          where: { TableID: tableRecord.TableID, RestaurantID: restaurantId },
-        });
-      }
-
-      return { order };
-    });
+        return { order };
+      },
+      { maxWait: 15000, timeout: 25000 }
+    );
 
     return result instanceof Response ? result : response(result.order, 201);
   } catch (error) {

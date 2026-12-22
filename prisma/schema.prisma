@@ -175,11 +175,8 @@ model Restaurant {
   POSConnection              POSConnection[]
   AuditLog                   AuditLog[]
   RestaurantTheme            RestaurantTheme[]
-<<<<<<< HEAD
   PaymentAttempts            PaymentAttempt[]
-=======
   Complaint                  Complaint[]
->>>>>>> 7ec6e9c (functionalyze system monitering part)
 
   @@index([SuperAdminID], map: "idx_restaurant_superadmin")
   @@map("Restaurant")
@@ -565,7 +562,6 @@ model RestaurantTheme {
   updatedAt               DateTime   @updatedAt
 }
 
-<<<<<<< HEAD
 // One row per PayHere checkout started for a Bill. Reference is sent to PayHere
 // as order_id, so every PayHere payment maps to exactly one attempt.
 // Bill.PaymentStatus remains the single source of truth for "is it paid".
@@ -620,7 +616,8 @@ model PaymentNotification {
   @@index([Reference], map: "PaymentNotification_Reference_idx")
   @@index([ReceivedAt], map: "PaymentNotification_ReceivedAt_idx")
   @@map("PaymentNotification")
-=======
+}
+
 model Complaint {
   id             String      @id @default(cuid())
   ticketCode     String      @unique
@@ -633,5 +630,4 @@ model Complaint {
   status         String      @default("Pending")
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
->>>>>>> 7ec6e9c (functionalyze system monitering part)
 }
