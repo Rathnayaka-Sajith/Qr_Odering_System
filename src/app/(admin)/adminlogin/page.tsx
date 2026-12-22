@@ -3,6 +3,7 @@
 import { SkeletonBlock } from '@/components/admin/AdminSkeleton';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Mail, Lock, Eye, EyeOff, UtensilsCrossed, AlertCircle } from 'lucide-react';
 
 
@@ -12,10 +13,7 @@ export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  
-  const [firstLogin, setFirstLogin] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -32,15 +30,10 @@ export default function AdminLoginPage() {
 
     try {
       const id = email.trim();
-      if (firstLogin && (!newPassword || newPassword !== confirmation)) {
-        setError('Enter and confirm your new password.');
-        setLoading(false);
-        return;
-      }
       const res = await fetch('/api/admin/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: id, password, newPassword: firstLogin ? newPassword : undefined }),
+        body: JSON.stringify({ email: id, password }),
       });
 
       if (!res.ok) {
@@ -51,9 +44,8 @@ export default function AdminLoginPage() {
       }
 
       const data = await res.json();
-      if (data.mustChangePassword) {
-        setFirstLogin(true);
-        setLoading(false);
+      if (data.activationRequired) {
+        window.location.replace('/auth/staff/setup');
         return;
       }
       window.location.replace('/dashboard');
@@ -77,7 +69,7 @@ export default function AdminLoginPage() {
             <UtensilsCrossed className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Admin Portal</h1>
-          <p className="text-gray-600 dark:text-gray-300 text-center">{firstLogin ? 'Choose your own password to finish signing in.' : 'Sign in to manage your restaurant'}</p>
+          <p className="text-gray-600 dark:text-gray-300 text-center">Sign in to manage your restaurant</p>
         </div>
 
         {error && (
@@ -97,7 +89,6 @@ export default function AdminLoginPage() {
                 <Mail className="h-5 w-5 text-gray-400 dark:text-gray-300" />
               </div>
               <input
-                readOnly={firstLogin}
                 id="email"
                 type="text"
                 value={email}
@@ -118,7 +109,6 @@ export default function AdminLoginPage() {
                 <Lock className="h-5 w-5 text-gray-400 dark:text-gray-300" />
               </div>
               <input
-                readOnly={firstLogin}
                 id="password"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
@@ -139,18 +129,16 @@ export default function AdminLoginPage() {
                 )}
               </button>
             </div>
+            <div className="mt-2 text-right">
+              <Link
+                href="/auth/staff/forgot-password"
+                className="text-sm font-medium text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300"
+              >
+                Forgot password?
+              </Link>
+            </div>
           </div>
 
-          {firstLogin && (
-            <>
-              <label className="block">New password
-                <input className="glass-input block w-full rounded-xl p-3" type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={e => setNewPassword(e.target.value)} />
-              </label>
-              <label className="block">Confirm new password
-                <input className="glass-input block w-full rounded-xl p-3" type="password" autoComplete="new-password" required value={confirmation} onChange={e => setConfirmation(e.target.value)} />
-              </label>
-            </>
-          )}
           <button
             type="submit"
             disabled={loading}
@@ -163,7 +151,7 @@ export default function AdminLoginPage() {
                 <SkeletonBlock className="h-6 w-24 !bg-white/30" />
               </>
             ) : (
-              firstLogin ? 'Save password and sign in' : 'Sign In'
+              'Sign In'
             )}
           </button>
         </form>

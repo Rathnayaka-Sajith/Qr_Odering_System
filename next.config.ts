@@ -12,7 +12,9 @@ const nextConfig: NextConfig = {
   },
   allowedDevOrigins: [
     "djhww-192-248-9-141.free.pinggy.net",
-    "idiig-192-248-9-141.run.pinggy-free.link"
+    "idiig-192-248-9-141.run.pinggy-free.link",
+    // Optional HTTPS tunnel host for PayHere Sandbox testing (hostname only, e.g. my-app.ngrok-free.app).
+    ...(process.env.DEV_TUNNEL_HOST ? [process.env.DEV_TUNNEL_HOST] : []),
   ],
   images: {
     remotePatterns: [

@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Mail, Lock, User, UserPlus, AlertCircle, Loader2, Eye, EyeOff } from "lucide-react";
-import { completeSetup } from "../../../../lib/demoAuthState";
 
 export default function StaffAccountSetupPage() {
   const router = useRouter();
@@ -17,6 +16,13 @@ export default function StaffAccountSetupPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // Only reachable after signing in with valid temporary credentials.
+  useEffect(() => {
+    fetch('/api/admin/auth/activate')
+      .then(res => { if (res.status === 401) router.replace('/adminlogin'); })
+      .catch(() => {});
+  }, [router]);
+
   const handleSetup = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -27,11 +33,6 @@ export default function StaffAccountSetupPage() {
 
     if (!username.trim()) {
       setError("Please enter a username.");
-      return;
-    }
-
-    if (username.trim() === "admin#123") {
-      setError("You cannot use the temporary username. Please choose a new one.");
       return;
     }
 
@@ -49,14 +50,24 @@ export default function StaffAccountSetupPage() {
     setIsLoading(true);
 
     try {
-      // Simulate slight network delay
-      await new Promise(r => setTimeout(r, 600));
+      const res = await fetch('/api/admin/auth/activate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, username, password, confirmPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
 
-      // DEMO ONLY: Save to local storage
-      completeSetup(email, username, password);
+      if (res.status === 401) {
+        setError(data.error || "Your activation session has expired. Please sign in again.");
+        setTimeout(() => router.replace('/adminlogin'), 2500);
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(data.error || "An error occurred during setup.");
+      }
 
-      // Redirect to the dashboard
-      router.push('/dashboard');
+      // Sign in again with the new permanent credentials
+      router.replace('/adminlogin');
     } catch (err: any) {
       setError(err.message || "An error occurred during setup.");
     } finally {
@@ -187,7 +198,7 @@ export default function StaffAccountSetupPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="glass-btn-admin-primary w-full flex justify-center items-center py-3.5 px-4 font-semibold rounded-full mt-2 disabled:opacity-70 disabled:cursor-not-allowed"
+            className="w-full flex justify-center items-center bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl py-3 px-4 shadow-lg shadow-orange-600/30 hover:shadow-orange-600/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:text-gray-100 mt-2"
           >
             {isLoading ? (
               <>
@@ -199,11 +210,6 @@ export default function StaffAccountSetupPage() {
             )}
           </button>
         </form>
-        
-        {/* Helper Note for the DEMO */}
-        <div className="mt-8 text-center text-xs text-gray-500 dark:text-gray-400">
-          <p>DEMO ONLY: Account details are stored locally.</p>
-        </div>
       </div>
     </div>
   );
