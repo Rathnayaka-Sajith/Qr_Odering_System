@@ -185,11 +185,11 @@ jobs:
 
       # Creates the tables (prisma db push) and applies migrations 007 and 008.
       - name: Prepare test database (admin auth)
-        run: node scripts/setup-test-db.cjs
+        run: node scripts/setup-test-db.mjs
 
       # Applies migrations 002 and 009.
       - name: Prepare test database (payments)
-        run: node scripts/setup-payments-test-db.cjs
+        run: node scripts/setup-payments-test-db.mjs
 
       # `npm run test:email` is not run here: it sends real emails.
       - name: Run tests
