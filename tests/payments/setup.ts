@@ -1,8 +1,5 @@
-import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
-
-const require = createRequire(import.meta.url);
-const { resolveTestDatabaseUrl } = require('./test-env.cjs');
+import { resolveTestDatabaseUrl } from './test-env.mjs';
 
 // Point the app's shared Prisma client at the separate test database before any route loads it.
 process.env.DATABASE_URL = resolveTestDatabaseUrl();

@@ -28,8 +28,7 @@ export const expectedRequestHash = (orderId: string, amount: string, currency = 
   md5Upper(merchantId + orderId + amount + currency + md5Upper(secret));
 
 export const CUSTOMER = {
-  firstName: 'Nimal', lastName: 'Perera', email: 'nimal.perera@example.com', phone: '0771234567',
-  address: '12 Galle Road', city: 'Colombo',
+  name: 'Nimal Perera', email: 'nimal.perera@example.com', phone: '0771234567',
 };
 
 async function json(response: Response | Promise<Response>) {

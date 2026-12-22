@@ -10,7 +10,7 @@
     "postinstall": "prisma generate",
     "test": "vitest run",
     "test:email": "vitest run --config vitest.email.config.ts",
-    "test:db:payments": "node scripts/setup-payments-test-db.cjs"
+    "test:db:payments": "node scripts/setup-payments-test-db.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -39,7 +39,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^15.5.29",
+    "eslint-config-next": "^16.4.6",
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
     "typescript": "^5",

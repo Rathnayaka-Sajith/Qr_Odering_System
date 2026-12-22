@@ -8,21 +8,19 @@ import {
 } from 'lucide-react';
 import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
 import { loadCustomerOrder, type CustomerOrder } from '@/lib/customer-checkout';
+import { getOrCreateGuestIdentity } from '@/lib/guest-identity';
 import {
   PaymentRequestError, loadPaymentStatus, payAtTableInstead, redirectToPayHere, rememberBillingDetails,
   savedBillingDetails, startCardPayment, type BillingDetails, type PaymentStatus,
 } from './payment-client';
 
 const FIELDS: { name: keyof BillingDetails; label: string; type: string; autoComplete: string; half?: boolean }[] = [
-  { name: 'firstName', label: 'First name', type: 'text', autoComplete: 'given-name', half: true },
-  { name: 'lastName', label: 'Last name', type: 'text', autoComplete: 'family-name', half: true },
+  { name: 'name', label: 'Name', type: 'text', autoComplete: 'name' },
   { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' },
   { name: 'phone', label: 'Mobile number', type: 'tel', autoComplete: 'tel' },
-  { name: 'address', label: 'Billing address', type: 'text', autoComplete: 'street-address' },
-  { name: 'city', label: 'City', type: 'text', autoComplete: 'address-level2' },
 ];
 
-const EMPTY: BillingDetails = { firstName: '', lastName: '', email: '', phone: '', address: '', city: '' };
+const EMPTY: BillingDetails = { name: '', email: '', phone: '' };
 
 export default function CardPaymentPage() {
   const { restaurantId } = useParams<{ restaurantId: string }>();
@@ -33,15 +31,21 @@ export default function CardPaymentPage() {
 
   const [order, setOrder] = useState<CustomerOrder | null>(null);
   const [status, setStatus] = useState<PaymentStatus | null>(null);
-  const [details, setDetails] = useState<BillingDetails>(EMPTY);
+  // Start from what this phone saved last time; otherwise use the name given at checkout.
+  // Read once, on first render. The form only renders after the order has loaded in the
+  // browser, so the server render never shows these values.
+  const [details, setDetails] = useState<BillingDetails>(() => {
+    const saved = savedBillingDetails();
+    const guestName = getOrCreateGuestIdentity().guestName;
+    return {
+      ...EMPTY, ...saved,
+      name: saved.name || (guestName && guestName !== 'Guest' ? guestName : ''),
+    };
+  });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [stage, setStage] = useState<'idle' | 'starting' | 'redirecting' | 'switching'>('idle');
   const busy = useRef(false);
-
-  useEffect(() => {
-    setDetails({ ...EMPTY, ...savedBillingDetails() });
-  }, []);
 
   useEffect(() => {
     if (!orderId) return;
@@ -183,7 +187,7 @@ export default function CardPaymentPage() {
               <form onSubmit={pay} noValidate className="rounded-2xl border border-white/10 bg-[#1a1a1a] p-5 shadow-xl space-y-4">
                 <div>
                   <h2 className="font-semibold text-white">Billing details</h2>
-                  <p className="text-xs text-gray-400 mt-1">PayHere needs these to process your card. Q MENU does not store them.</p>
+                  <p className="text-xs text-gray-400 mt-1">PayHere needs these to process your card. They are saved only on this phone, for your next order.</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   {FIELDS.map(field => (

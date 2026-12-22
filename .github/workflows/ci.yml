@@ -1,0 +1,196 @@
+# Continuous Integration for Q MENU
+#
+# Runs on every push to main and every pull request that targets main.
+# Lint, type-check, build and tests run in parallel, so each one shows its
+# own pass/fail status on the pull request.
+#
+# No real secrets and no deployment. Lint, type-check and build use no
+# database at all. The test job starts its own throwaway PostgreSQL container
+# that exists only during the CI run; `prisma db push` and the SQL migrations
+# run against that container only, never against a real or shared database.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Cancel an older run of the same branch/PR when a new commit is pushed.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+  NEXT_TELEMETRY_DISABLED: "1"
+  # CI-only placeholders, not real credentials. Nothing listens on this
+  # database address, so CI can never reach a real database.
+  DATABASE_URL: "postgresql://ci:ci@127.0.0.1:5432/ci_placeholder"
+  NEXTAUTH_SECRET: "ci-placeholder-secret-not-used-in-production"
+  NEXTAUTH_URL: "http://localhost:3000"
+
+jobs:
+  lint:
+    name: Lint (ESLint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js with npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run ESLint
+        run: npm run lint
+
+  typecheck:
+    name: Type-check (tsc)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js with npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      # The Prisma Client is git-ignored, so it has to be generated.
+      # This only reads prisma/schema.prisma; it does not touch a database.
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      # Creates next-env.d.ts and the global route types tsc relies on.
+      - name: Generate Next.js route types
+        run: npx next typegen
+
+      - name: Run TypeScript compiler
+        run: npx tsc --noEmit
+
+  build:
+    name: Production build (next build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js with npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Restore Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'public/**') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Build Next.js app
+        run: npm run build
+
+  test:
+    name: Tests (vitest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # Throwaway PostgreSQL that exists only inside this CI run and is deleted
+    # when the job ends. The password is a CI placeholder, not a secret.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: qrmenu_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d qrmenu_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Read by tests/*/test-env.cjs, the test setup files and the test DB
+      # setup scripts. It points only at the throwaway container above.
+      TEST_DATABASE_URL: "postgresql://ci:ci@localhost:5432/qrmenu_test"
+      # The setup refuses to run if TEST_DATABASE_URL matches the app database
+      # in .env/.env.local. Those files don't exist in CI, and the setup files
+      # point DATABASE_URL at TEST_DATABASE_URL themselves. This different,
+      # never-connected value just makes clear the app has no other database here.
+      DATABASE_URL: "postgresql://ci:ci@localhost:5432/app_unused"
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js with npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      # Migrations 002, 008 and 009 revoke privileges from the Supabase roles
+      # "anon" and "authenticated". Plain PostgreSQL doesn't have them, so
+      # create them (without login) in the throwaway container only.
+      - name: Create Supabase roles in the CI database
+        env:
+          PGPASSWORD: ci
+        run: |
+          psql -h localhost -U ci -d qrmenu_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+              CREATE ROLE anon NOLOGIN;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+              CREATE ROLE authenticated NOLOGIN;
+            END IF;
+          END
+          $$;
+          SQL
+
+      # Creates the tables (prisma db push) and applies migrations 007 and 008.
+      - name: Prepare test database (admin auth)
+        run: node scripts/setup-test-db.mjs
+
+      # Applies migrations 002 and 009.
+      - name: Prepare test database (payments)
+        run: node scripts/setup-payments-test-db.mjs
+
+      # `npm run test:email` is not run here: it sends real emails.
+      - name: Run tests
+        run: npm test
