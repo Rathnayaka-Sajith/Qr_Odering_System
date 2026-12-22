@@ -83,7 +83,7 @@ export const verifyEmailForReset = (identifier: string): boolean => {
   // FIXED FALLBACK: Always allow adminportal@gmail.com for Forgot Password
   if (normalizedId === 'adminportal@gmail.com') {
     // Seed the account if it doesn't exist so updatePassword can save the new password
-    let account = getStaffAccount();
+    const account = getStaffAccount();
     if (!account && typeof window !== 'undefined') {
       const seedAccount = {
         email: 'adminportal@gmail.com',

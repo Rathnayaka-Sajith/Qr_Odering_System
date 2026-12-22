@@ -54,8 +54,8 @@ function ResetPasswordForm() {
         router.push('/adminlogin');
       }, 3000);
       
-    } catch (err: any) {
-      setError(err.message || "Failed to reset password. The link might be expired.");
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : "Failed to reset password. The link might be expired.");
     } finally {
       setIsLoading(false);
     }
