@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Mail, Lock, Eye, EyeOff, ShieldCheck, Loader2, User, Sun, Moon } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ShieldCheck, Loader2, Sun, Moon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { signIn } from 'next-auth/react';
 
@@ -11,18 +11,13 @@ export default function SuperAdminLoginPage() {
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   
-  const [isRegister, setIsRegister] = useState(false);
-  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   const [activeTheme, setActiveTheme] = useState<'dark' | 'light'>('dark');
 
@@ -105,70 +100,6 @@ export default function SuperAdminLoginPage() {
     }
   };
 
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-    setSuccess('');
-
-    if (!fullName.trim() || !email.trim() || !password) {
-      setError('Please fill in all required fields.');
-      setLoading(false);
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const registeredName = fullName.trim();
-      const registeredEmail = email.trim().toLowerCase();
-
-      const res = await fetch('/api/super-admin/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: registeredName,
-          email: registeredEmail,
-          password,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Registration failed.');
-        setLoading(false);
-        return;
-      }
-
-      await signIn('credentials', {
-        redirect: false,
-        email: registeredEmail,
-        password,
-      });
-
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('super_admin_name', registeredName);
-        localStorage.setItem('super_admin_email', registeredEmail);
-        if (rememberMe) {
-          localStorage.setItem('super_admin_remember', registeredEmail);
-        }
-        sessionStorage.setItem('super_admin_auth', 'true');
-        sessionStorage.setItem('super_admin_name', registeredName);
-        sessionStorage.setItem('super_admin_email', registeredEmail);
-      }
-
-      setSuccess('Super Admin account created successfully! Redirecting...');
-      router.push('/super-admin/restaurants');
-      router.refresh();
-    } catch {
-      setError('Registration failed. Please try again.');
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="min-h-screen min-h-[100dvh] flex items-center justify-center bg-gradient-to-br from-gray-100 via-orange-50/50 to-amber-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 overflow-x-hidden overflow-y-auto relative p-3 sm:p-6 py-8 sm:py-12 font-sans">
       {/* Night / Light Mode Switch Button */}
@@ -207,39 +138,11 @@ export default function SuperAdminLoginPage() {
             <ShieldCheck className="w-7 h-7 sm:w-8 sm:h-8 text-white" />
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-1.5">
-            {isRegister ? 'Super Admin Register' : 'Super Admin Portal'}
+            Super Admin Portal
           </h1>
           <p className="text-gray-500 dark:text-gray-400 text-center text-xs sm:text-sm max-w-xs">
-            {isRegister 
-              ? 'Register a new administrator profile for the platform' 
-              : 'Sign in to manage the restaurant platform'}
+            Sign in to manage the restaurant platform
           </p>
-        </div>
-
-        {/* Tab Switcher: Sign In vs Register */}
-        <div className="flex bg-black/10 dark:bg-black/30 p-1 rounded-xl mb-6 border border-slate-300/40 dark:border-white/10">
-          <button
-            type="button"
-            onClick={() => { setIsRegister(false); setError(''); setSuccess(''); }}
-            className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
-              !isRegister 
-                ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20' 
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => { setIsRegister(true); setError(''); setSuccess(''); }}
-            className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
-              isRegister 
-                ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20' 
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-            Register
-          </button>
         </div>
 
         {error && (
@@ -248,129 +151,7 @@ export default function SuperAdminLoginPage() {
           </div>
         )}
 
-        {success && (
-          <div className="mb-6 p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-2xl text-sm backdrop-blur-sm animate-fadeIn">
-            {success}
-          </div>
-        )}
-
-        {/* Form: Register Mode */}
-        {isRegister ? (
-          <form onSubmit={handleRegister} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="reg-fullname">
-                Full Name
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <User className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="reg-fullname"
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  autoComplete="name"
-                  className="glass-input block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-white/30 hover:border-slate-400 dark:hover:border-white/45 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                  placeholder="Super Admin"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="reg-email">
-                Email Address
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="reg-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  className="glass-input block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-white/30 hover:border-slate-400 dark:hover:border-white/45 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                  placeholder="admin@qmenu.com"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="reg-password">
-                Password
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="reg-password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  className="glass-input block w-full pl-10 pr-10 py-2.5 border border-slate-300 dark:border-white/30 hover:border-slate-400 dark:hover:border-white/45 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="reg-confirm-password">
-                Confirm Password
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="reg-confirm-password"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  autoComplete="new-password"
-                  className="glass-input block w-full pl-10 pr-10 py-2.5 border border-slate-300 dark:border-white/30 hover:border-slate-400 dark:hover:border-white/45 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                >
-                  {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex justify-center items-center bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl py-3 px-4 shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100 mt-2"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                  Creating Super Admin...
-                </>
-              ) : (
-                'Register as Super Admin'
-              )}
-            </button>
-          </form>
-        ) : (
-          /* Form: Sign In Mode */
-          <form onSubmit={handleLogin} className="space-y-5">
+        <form onSubmit={handleLogin} className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="email">
                 Username or Email
@@ -386,7 +167,7 @@ export default function SuperAdminLoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="username"
                   className="glass-input block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-white/30 hover:border-slate-400 dark:hover:border-white/45 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                  placeholder="chatgptusets@gmail.com"
+                  placeholder="admin@qmenu.com"
                 />
               </div>
             </div>
@@ -463,22 +244,6 @@ export default function SuperAdminLoginPage() {
               )}
             </button>
           </form>
-        )}
-
-        {/* Bottom Toggle Link */}
-        <div className="mt-6 text-center">
-          <button
-            type="button"
-            onClick={() => {
-              setIsRegister(!isRegister);
-              setError('');
-              setSuccess('');
-            }}
-            className="text-xs text-orange-500 hover:text-orange-400 transition-colors font-medium"
-          >
-            {isRegister ? 'Already registered? Sign In instead' : 'Need a new Super Admin account? Register here'}
-          </button>
-        </div>
       </div>
     </div>
   );

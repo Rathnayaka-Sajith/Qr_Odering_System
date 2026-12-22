@@ -12,7 +12,7 @@ import {
   MapPin, 
   CreditCard, 
   ClipboardCheck,
-  Sparkles,
+  FileText,
   BarChart3,
   MessageSquare,
   Globe,
@@ -25,8 +25,6 @@ import { BrandingStep } from "./BrandingStep";
 
 export default function RegisterRestaurantPage() {
   const router = useRouter();
-  const [operatorEmail, setOperatorEmail] = useState("");
-  const [operatorPassword, setOperatorPassword] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -172,7 +170,7 @@ export default function RegisterRestaurantPage() {
     { id: 3, title: "Branding", icon: <Palette className="w-5 h-5" /> },
     { id: 4, title: "Branch", icon: <MapPin className="w-5 h-5" /> },
     { id: 5, title: "POS", icon: <CreditCard className="w-5 h-5" /> },
-    { id: 6, title: "Features", icon: <Sparkles className="w-5 h-5" /> },
+    { id: 6, title: "Features", icon: <Sliders className="w-5 h-5" /> },
     { id: 7, title: "Review", icon: <ClipboardCheck className="w-5 h-5" /> },
   ];
 
@@ -185,6 +183,10 @@ export default function RegisterRestaurantPage() {
     if (currentStep === 2) {
       if (!formData.admin.email.trim()) {
         setError("Please enter the admin email address before continuing.");
+        return;
+      }
+      if (!formData.admin.username.trim()) {
+        setError("Please enter the admin username before continuing.");
         return;
       }
       if (!formData.admin.password) {
@@ -413,29 +415,15 @@ export default function RegisterRestaurantPage() {
         {currentStep === 2 && (
           <div className="space-y-4 animate-in fade-in duration-300">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-700/50 pb-2 mb-4">Restaurant Admin Account</h3>
-            <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">This will create the primary RESTAURANT_MANAGER account. They will be forced to change this password on first login.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">First Name</label>
-                <input type="text" value={formData.admin.firstName} onChange={(e) => updateFormData('admin', 'firstName', e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-950/60 border border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500 rounded-lg text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 shadow-sm dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)] transition-all" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Last Name</label>
-                <input type="text" value={formData.admin.lastName} onChange={(e) => updateFormData('admin', 'lastName', e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-950/60 border border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500 rounded-lg text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 shadow-sm dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)] transition-all" />
-              </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Email *</label>
                 <input type="email" value={formData.admin.email} onChange={(e) => updateFormData('admin', 'email', e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-950/60 border border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500 rounded-lg text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 shadow-sm dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)] transition-all" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Phone</label>
-                <input type="text" value={formData.admin.phone} onChange={(e) => updateFormData('admin', 'phone', e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-950/60 border border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500 rounded-lg text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 shadow-sm dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)] transition-all" />
-              </div>
-              <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Username *</label>
                 <input type="text" value={formData.admin.username} onChange={(e) => updateFormData('admin', 'username', e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-950/60 border border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500 rounded-lg text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 shadow-sm dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)] transition-all" />
               </div>
-              <div className="hidden md:block"></div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Initial Password *</label>
                 <input type="password" value={formData.admin.password} onChange={(e) => updateFormData('admin', 'password', e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-950/60 border border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500 rounded-lg text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 shadow-sm dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)] transition-all" />
@@ -562,7 +550,7 @@ export default function RegisterRestaurantPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-500">
-                    <Sparkles className="w-4 h-4" />
+                    <Sliders className="w-4 h-4" />
                   </div>
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white">Features Management</h3>
                 </div>
@@ -620,9 +608,6 @@ export default function RegisterRestaurantPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="font-bold text-sm text-slate-900 dark:text-white">Card Payment Gateway</h4>
-                        <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          PAYMENTS
-                        </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                         Grant online credit/debit card checkout, Stripe integration, and mobile wallets.
@@ -664,14 +649,11 @@ export default function RegisterRestaurantPage() {
                         ? 'bg-purple-500 text-white shadow-[0_0_12px_rgba(168,85,247,0.4)]'
                         : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
                     }`}>
-                      <Sparkles className="w-5 h-5" />
+                      <FileText className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="font-bold text-sm text-slate-900 dark:text-white">AI Menu Parsing</h4>
-                        <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-                          AI POWERED
-                        </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                         Extract PDF/photo menus automatically, extract prices, categories & dietary tags with AI.
@@ -718,9 +700,6 @@ export default function RegisterRestaurantPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="font-bold text-sm text-slate-900 dark:text-white">Advanced Sales Analytics</h4>
-                        <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                          INSIGHTS
-                        </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                         Deep sales trends, popular dishes, peak hourly graphs, and CSV/Excel exports.
@@ -766,9 +745,6 @@ export default function RegisterRestaurantPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="font-bold text-sm text-slate-900 dark:text-white">Customer Feedback Engine</h4>
-                        <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                          ENGAGE
-                        </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                         Gather ratings, dish feedback, and customer suggestions directly upon ordering.
@@ -814,9 +790,6 @@ export default function RegisterRestaurantPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="font-bold text-sm text-slate-900 dark:text-white">Multi-Language Menu</h4>
-                        <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          GLOBAL
-                        </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                         Automatic multi-lingual translation for menus, modifiers, and guest ordering flows.
@@ -892,7 +865,7 @@ export default function RegisterRestaurantPage() {
               <div className="bg-slate-50 dark:bg-slate-950/40 p-4 rounded-lg border border-slate-200 dark:border-slate-800">
                 <div className="flex items-center justify-between mb-3">
                   <h4 className="font-semibold text-orange-500 dark:text-orange-400 uppercase tracking-wider text-xs drop-shadow-[0_0_5px_rgba(249,115,22,0.4)] flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Sliders className="w-3.5 h-3.5" />
                     <span>Granted Features & Permissions</span>
                   </h4>
                   <button
@@ -951,17 +924,6 @@ export default function RegisterRestaurantPage() {
         )}
       </div>
 
-      {currentStep === 7 && (
-        <fieldset className="space-y-3 rounded-lg border p-4">
-          <legend>Confirm your super-admin account</legend>
-          <label className="block">Super-admin email
-            <input type="email" autoComplete="username" className="glass-input block p-2" value={operatorEmail} onChange={e => setOperatorEmail(e.target.value)} />
-          </label>
-          <label className="block">Super-admin password
-            <input type="password" autoComplete="current-password" className="glass-input block p-2" value={operatorPassword} onChange={e => setOperatorPassword(e.target.value)} />
-          </label>
-        </fieldset>
-      )}
       {/* Bottom Error Banner (visible near Submit button) */}
       {error && (
         <div className="bg-red-500/10 p-3.5 sm:p-4 rounded-xl border border-red-500/30 shadow-[0_0_15px_rgba(239,68,68,0.1)] backdrop-blur-sm flex items-center gap-2.5">

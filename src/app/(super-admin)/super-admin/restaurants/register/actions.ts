@@ -203,6 +203,8 @@ export async function createRestaurant(data: CreateRestaurantInput) {
         await tx.restaurantTheme.create({
           data: {
             restaurantId: restaurant.RestaurantID,
+            customerPrimaryColor: data.branding.customerPrimaryColor || "#2563EB",
+            customerSecondaryColor: data.branding.customerSecondaryColor || "#0F172A",
             customerAccentColor: data.branding.customerAccentColor || "#22C55E",
             customerBackgroundColor: data.branding.customerBackgroundColor || "#F8FAFC",
             customerTextColor: data.branding.customerTextColor || "#111827",
