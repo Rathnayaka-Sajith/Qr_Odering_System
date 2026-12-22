@@ -20,12 +20,9 @@ export type PaymentStatus = {
 };
 
 export type BillingDetails = {
-  firstName: string;
-  lastName: string;
+  name: string;
   email: string;
   phone: string;
-  address: string;
-  city: string;
 };
 
 export class PaymentRequestError extends Error {
@@ -99,9 +96,14 @@ export function redirectToPayHere(action: string, fields: Record<string, string>
 const DETAILS_KEY = 'qmenu-billing-details';
 
 /** Remembered in this tab only, so a retry does not need retyping. */
+/** Details saved on this device by an earlier card payment, so a returning customer need not retype them. */
 export function savedBillingDetails(): Partial<BillingDetails> {
   try {
-    return JSON.parse(sessionStorage.getItem(DETAILS_KEY) || '{}');
+    const saved = JSON.parse(localStorage.getItem(DETAILS_KEY) || '{}');
+    const text = (value: unknown) => (typeof value === 'string' ? value : '');
+    // Details saved by the earlier form had a separate first and last name.
+    const name = text(saved.name) || [text(saved.firstName), text(saved.lastName)].filter(Boolean).join(' ');
+    return { name, email: text(saved.email), phone: text(saved.phone) };
   } catch {
     return {};
   }
@@ -109,7 +111,7 @@ export function savedBillingDetails(): Partial<BillingDetails> {
 
 export function rememberBillingDetails(details: BillingDetails) {
   try {
-    sessionStorage.setItem(DETAILS_KEY, JSON.stringify(details));
+    localStorage.setItem(DETAILS_KEY, JSON.stringify({ name: details.name, email: details.email, phone: details.phone }));
   } catch {
     // Storage may be unavailable (private mode); retyping is acceptable.
   }

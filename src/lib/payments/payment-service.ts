@@ -47,7 +47,9 @@ async function customerOrder(db: Tx | typeof prisma, orderId: string, tokenHash:
     select: {
       OrderSessionID: true,
       SessionStatus: true,
-      Table: { select: { TableNumber: true, RestaurantID: true, Restaurant: { select: { Name: true } } } },
+      Table: { select: { TableNumber: true, RestaurantID: true, Restaurant: {
+        select: { Name: true, AddressNumber: true, AddressRoad: true, AddressCity: true },
+      } } },
       Bill: { select: { BillID: true, FinalAmount: true, PaymentMethod: true, PaymentStatus: true } },
     },
   });
@@ -69,6 +71,17 @@ const latestAttempt = (tx: Tx | typeof prisma, billId: string) =>
   });
 
 // ── 1. Starting a PayHere checkout ──────────────────────────────────────────
+
+/** PayHere needs a first and a last name; a one-word name is used for both. */
+function splitName(name: string): [string, string] {
+  const parts = name.trim().split(/\s+/);
+  const first = parts[0].slice(0, 50);
+  return [first, (parts.slice(1).join(' ') || first).slice(0, 50)];
+}
+
+/** Restaurant text forwarded to PayHere: no control characters or angle brackets, within PayHere's length. */
+const payHereText = (value: string, max: number) => value.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, max);
+
 
 export type PayHereCustomer = z.infer<typeof payHereCustomerSchema>;
 
@@ -147,6 +160,8 @@ export async function startPayHerePayment(input: {
     const page = `${settings.returnBaseUrl}/${encodeURIComponent(order.Table.RestaurantID)}/payment/card`;
     const query = `order=${encodeURIComponent(order.OrderSessionID)}&ref=${reference}`;
     const c = input.customer;
+    const [firstName, lastName] = splitName(c.name);
+    const place = order.Table.Restaurant;
     const fields: Record<string, string> = {
       merchant_id: merchant.merchantId,
       return_url: `${page}/result?${query}`,
@@ -156,12 +171,13 @@ export async function startPayHerePayment(input: {
       items: `Q MENU order - ${order.Table.Restaurant.Name} - Table ${order.Table.TableNumber}`.slice(0, 100),
       currency: PAYHERE_CURRENCY,
       amount,
-      first_name: c.firstName,
-      last_name: c.lastName,
+      first_name: firstName,
+      last_name: lastName,
       email: c.email,
       phone: c.phone,
-      address: c.address,
-      city: c.city,
+      // A dine-in order: the billing address PayHere requires is the restaurant's.
+      address: payHereText([place.AddressNumber, place.AddressRoad].map(p => p.trim()).filter(Boolean).join(', ') || place.Name, 100),
+      city: payHereText(place.AddressCity, 50) || 'Colombo',
       country: 'Sri Lanka',
       custom_1: order.OrderSessionID,
       hash: payHereRequestHash(merchant, reference, amount, PAYHERE_CURRENCY),

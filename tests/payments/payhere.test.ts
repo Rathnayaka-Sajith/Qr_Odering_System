@@ -33,8 +33,9 @@ describe('starting a PayHere payment', () => {
     expect(reference).toMatch(/^QM[0-9A-F]{16}$/);
     expect(fields).toMatchObject({
       merchant_id: MERCHANT_ID(), order_id: reference, amount: '3000.00', currency: 'LKR',
-      first_name: CUSTOMER.firstName, last_name: CUSTOMER.lastName, email: CUSTOMER.email, phone: CUSTOMER.phone,
-      address: CUSTOMER.address, city: CUSTOMER.city, country: 'Sri Lanka',
+      // Name split for PayHere; the billing address is the restaurant's own (a dine-in order).
+      first_name: 'Nimal', last_name: 'Perera', email: CUSTOMER.email, phone: CUSTOMER.phone,
+      address: '1, Test Road', city: 'Colombo', country: 'Sri Lanka',
       notify_url: 'https://qmenu-tests.example/api/payment/payhere-notify',
       custom_1: order.orderId,
     });
@@ -87,6 +88,17 @@ describe('starting a PayHere payment', () => {
     const res = await api.start(order, { customer: { ...CUSTOMER, email: 'not-an-email', phone: '12' } });
     expect(res.status).toBe(400);
     expect(Object.keys(res.body.fieldErrors).sort()).toEqual(['email', 'phone']);
+  });
+
+  it('asks only for name, email and phone, and gives PayHere a last name for a one-word name', async () => {
+    const order = await placeOrder();
+    const missing = await api.start(order, { customer: { name: ' ', email: CUSTOMER.email, phone: CUSTOMER.phone } });
+    expect(missing.status).toBe(400);
+    expect(Object.keys(missing.body.fieldErrors)).toEqual(['name']);
+
+    const res = await api.start(order, { customer: { ...CUSTOMER, name: 'Kumari' } });
+    expect(res.status).toBe(200);
+    expect(res.body.fields).toMatchObject({ first_name: 'Kumari', last_name: 'Kumari', address: '1, Test Road', city: 'Colombo' });
   });
 
   it('14. does not open duplicate checkouts for repeated or simultaneous clicks', async () => {
