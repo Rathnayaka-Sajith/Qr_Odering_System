@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/db';
 import {
   CUSTOMER, MERCHANT_ID, api, cleanup, payId, createRestaurantWithTable, expectConsistent, expectedRequestHash, notification,
-  orderState, placeOrder,
+  orderState, placeOrder, unknownReference,
 } from './helpers';
 
 afterAll(async () => {
@@ -297,9 +297,10 @@ describe('PayHere notifications', () => {
 
   it('16. logs a verified notification for an unknown reference without changing anything', async () => {
     const before = await prisma.bill.count({ where: { PaymentStatus: 'PAID' } });
-    expect(await api.notify(notification('QMUNKNOWN0000000001', '2'))).toBe(200);
+    const reference = unknownReference();
+    expect(await api.notify(notification(reference, '2'))).toBe(200);
     expect(await prisma.bill.count({ where: { PaymentStatus: 'PAID' } })).toBe(before);
-    const logged = await prisma.paymentNotification.findMany({ where: { Reference: 'QMUNKNOWN0000000001' } });
+    const logged = await prisma.paymentNotification.findMany({ where: { Reference: reference } });
     expect(logged.map(n => n.Outcome)).toEqual(['UNKNOWN_REFERENCE']);
     expect(logged[0].AttemptID).toBeNull();
   });

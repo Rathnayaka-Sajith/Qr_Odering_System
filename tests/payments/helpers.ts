@@ -15,6 +15,8 @@ export const unique = (label: string) => `${runId}_${label}_${++counter}`;
  *  can still send a repeat, but a run never collides with rows an interrupted run left. */
 const payIdPrefix = String(randomBytes(4).readUInt32BE(0) % 100_000_000).padStart(8, '0');
 export const payId = (key: string) => `9${payIdPrefix}${key}`;
+/** A PayHere order_id that matches no payment attempt, unique to this run for the same reason. */
+export const unknownReference = () => `QMUNKNOWN${runId}`;
 
 export const MERCHANT_ID = () => process.env.PAYHERE_MERCHANT_ID!;
 const SECRET = () => process.env.PAYHERE_MERCHANT_SECRET!;
@@ -185,7 +187,7 @@ export async function cleanup() {
   if (!ids.length) return;
   const sessions = await prisma.orderSession.findMany({ where: { Table: { RestaurantID: { in: ids } } }, select: { OrderSessionID: true, CustomerID: true } });
   const sessionIds = sessions.map(s => s.OrderSessionID);
-  await prisma.paymentNotification.deleteMany({ where: { OR: [{ Attempt: { RestaurantID: { in: ids } } }, { Reference: { startsWith: 'QMUNKNOWN' } }] } });
+  await prisma.paymentNotification.deleteMany({ where: { OR: [{ Attempt: { RestaurantID: { in: ids } } }, { Reference: unknownReference() }] } });
   await prisma.paymentAttempt.deleteMany({ where: { RestaurantID: { in: ids } } });
   await prisma.bill.deleteMany({ where: { OrderSessionID: { in: sessionIds } } });
   await prisma.orderSession.deleteMany({ where: { OrderSessionID: { in: sessionIds } } });
