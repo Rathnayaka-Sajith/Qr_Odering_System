@@ -5,14 +5,15 @@ const text = (label: string, max: number) =>
     // No control characters or angle brackets in values we forward to PayHere.
     .regex(/^[^\u0000-\u001f<>]*$/, `Enter a valid ${label}.`);
 
-/** Billing details PayHere requires. They are sent to PayHere only, never stored by Q MENU. */
+/**
+ * What the customer types before PayHere: name, email and phone. They are sent to
+ * PayHere only, never stored by Q MENU. PayHere's other required customer fields
+ * (address, city, country) are filled in by the server for this dine-in order.
+ */
 export const payHereCustomerSchema = z.object({
-  firstName: text('first name', 50),
-  lastName: text('last name', 50),
+  name: text('name', 100),
   email: z.string().trim().max(100, 'Email is too long.').pipe(z.email('Enter a valid email address.')),
   phone: z.string().trim().regex(/^\+?[0-9][0-9 -]{8,17}$/, 'Enter a valid phone number.'),
-  address: text('address', 100),
-  city: text('city', 50),
 });
 
 const orderId = z.string().trim().min(1).max(64);

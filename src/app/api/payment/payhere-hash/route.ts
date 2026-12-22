@@ -1,5 +1,5 @@
 // Starts a PayHere card payment for a customer's order.
-// Body: { orderId, restaurantId, customer: { firstName, lastName, email, phone, address, city } }
+// Body: { orderId, restaurantId, customer: { name, email, phone } }
 // Header: x-checkout-token (the secret token from checkout, proves the order is theirs)
 // Returns the PayHere Sandbox/Live checkout address and the signed form fields.
 // The amount is always taken from the database; any amount sent here is ignored.
