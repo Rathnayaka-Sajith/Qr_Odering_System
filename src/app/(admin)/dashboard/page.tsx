@@ -95,7 +95,7 @@ export default function DashboardPage() {
       {statsError && <p role="alert">{statsError}</p>}
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight" suppressHydrationWarning>
-          {greeting}
+          {greeting}, Admin
         </h1>
       </div>
 
