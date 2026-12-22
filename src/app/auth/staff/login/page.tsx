@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, Lock, LogIn, ArrowLeft, AlertCircle, Loader2, Eye, EyeOff } from "lucide-react";
-import { verifyLogin, isSetupComplete } from "../../../../lib/demoAuthState";
+import { signIn, getSession } from "next-auth/react";
 
 export default function StaffLoginPage() {
   const router = useRouter();
@@ -33,34 +33,26 @@ export default function StaffLoginPage() {
     // 4. Redirect to Admin Dashboard (Member 3's task)
 
     try {
-      // DEMO ONLY OVERRIDE
-      // Since the backend doesn't exist, we use our local frontend storage for the demo.
-      
-      const normalizedId = identifier.trim();
+      const result = await signIn("credentials", {
+        redirect: false,
+        email: identifier.trim(),
+        password,
+      });
 
-      // 1. Check for temporary first-time setup credentials
-      if (normalizedId === "admin#123" && password === "adminpass123") {
-        router.push('/auth/staff/setup');
-        return;
+      if (result?.error) {
+        throw new Error(result.error);
       }
 
-      // 2. Check for the hardcoded normal demo staff login
-      if (normalizedId === "adminportal@gmail.com" && password === "admin123") {
-        router.push('/admin/dashboard');
-        return;
+      const session = await getSession();
+      if (session?.user?.mustChangePassword) {
+        router.push("/restaurant/change-password");
+      } else {
+        router.push("/dashboard");
       }
-
-      // 3. Normal Login Check against registered accounts
-      const isValid = verifyLogin(normalizedId, password);
-      
-      if (!isValid) {
-        throw new Error("Invalid username/email or password.");
-      }
-
-      // On success (e.g. backend returns 200 with HttpOnly cookie)
-      router.push('/admin/dashboard');
-    } catch (err: any) {
-      setError(err.message || "An error occurred during login.");
+      router.refresh();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "An error occurred during login.";
+      setError(msg);
     } finally {
       setIsLoading(false);
     }

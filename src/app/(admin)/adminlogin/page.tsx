@@ -6,7 +6,6 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Mail, Lock, Eye, EyeOff, UtensilsCrossed, AlertCircle } from 'lucide-react';
 
-
 export default function AdminLoginPage() {
 
   
@@ -27,6 +26,12 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setLoading(true);
     setError('');
+
+    if (!email.trim() || !password) {
+      setError('Please enter both username/email and password.');
+      setLoading(false);
+      return;
+    }
 
     try {
       const id = email.trim();
@@ -49,7 +54,7 @@ export default function AdminLoginPage() {
         return;
       }
       window.location.replace('/dashboard');
-    } catch (err) {
+    } catch {
       setError('An error occurred. Please try again.');
       setLoading(false);
     }
