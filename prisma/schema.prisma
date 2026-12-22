@@ -30,6 +30,14 @@ enum AdminRole {
   @@map("admin_role_enum")
 }
 
+enum AdminAccountStatus {
+  PENDING_ACTIVATION
+  ACTIVE
+  DISABLED
+
+  @@map("admin_account_status_enum")
+}
+
 enum TableStatus {
   AVAILABLE
   OCCUPIED
@@ -102,6 +110,18 @@ enum PaymentStatus {
   @@map("payment_status_enum")
 }
 
+enum PaymentAttemptStatus {
+  INITIATED
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  CHARGEDBACK
+  SUPERSEDED
+
+  @@map("payment_attempt_status_enum")
+}
+
 enum SyncStatus {
   PENDING
   SUCCESS
@@ -155,6 +175,7 @@ model Restaurant {
   POSConnection              POSConnection[]
   AuditLog                   AuditLog[]
   RestaurantTheme            RestaurantTheme[]
+  PaymentAttempts            PaymentAttempt[]
 
   @@index([SuperAdminID], map: "idx_restaurant_superadmin")
   @@map("Restaurant")
@@ -177,10 +198,38 @@ model AdminSession {
   TokenHash String          @id @db.VarChar(64)
   AdminID   String          @db.VarChar(64)
   ExpiresAt DateTime        @db.Timestamptz(6)
+  Purpose   String          @default("FULL") @db.VarChar(16) // FULL | ACTIVATION
   Admin     RestaurantAdmin @relation(fields: [AdminID], references: [AdminID], onDelete: Cascade)
 
   @@index([AdminID])
+  @@index([ExpiresAt])
   @@map("AdminSession")
+}
+
+// One row per password-recovery code request (migration 008). Only hashes are stored.
+// AdminID is NULL for requests made for an email with no eligible account.
+model AdminPasswordReset {
+  ResetID             String           @id @default(cuid()) @db.VarChar(64)
+  AdminID             String?          @db.VarChar(64)
+  EmailHash           String           @db.VarChar(64)
+  IpHash              String           @db.VarChar(64)
+  ChallengeHash       String           @unique @db.VarChar(64)
+  CodeHash            String           @db.VarChar(64)
+  CodeExpiresAt       DateTime         @db.Timestamptz(6)
+  FailedAttempts      Int              @default(0)
+  VerifiedAt          DateTime?        @db.Timestamptz(6)
+  ResetTokenHash      String?          @unique @db.VarChar(64)
+  ResetTokenExpiresAt DateTime?        @db.Timestamptz(6)
+  InvalidatedAt       DateTime?        @db.Timestamptz(6)
+  UsedAt              DateTime?        @db.Timestamptz(6)
+  CreatedAt           DateTime         @default(now()) @db.Timestamptz(6)
+  Admin               RestaurantAdmin? @relation(fields: [AdminID], references: [AdminID], onDelete: Cascade)
+
+  @@index([AdminID])
+  @@index([EmailHash, CreatedAt])
+  @@index([IpHash, CreatedAt])
+  @@index([CreatedAt])
+  @@map("AdminPasswordReset")
 }
 
 model RestaurantAdmin {
@@ -188,13 +237,20 @@ model RestaurantAdmin {
   RestaurantID       String         @db.VarChar(64)
   Name               String         @db.VarChar(150)
   Username           String?        @unique @db.VarChar(64)
-  Email              String         @unique @db.VarChar(255)
+  Email              String?        @unique @db.VarChar(255) // NULL only while PENDING_ACTIVATION
   Password           String
   Role               AdminRole      @default(MANAGER)
   MustChangePassword Boolean        @default(true)
 
+  Status                  AdminAccountStatus @default(PENDING_ACTIVATION)
+  TempCredentialsExpireAt DateTime?          @db.Timestamptz(6)
+  ActivatedAt             DateTime?          @db.Timestamptz(6)
+  FailedLoginCount        Int                @default(0)
+  LockedUntil             DateTime?          @db.Timestamptz(6)
+
   Restaurant         Restaurant     @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Cascade, map: "fk_admin_restaurant")
   Sessions           AdminSession[]
+  PasswordResets     AdminPasswordReset[]
 
   @@index([RestaurantID], map: "idx_restaurantadmin_restaurant")
   @@map("RestaurantAdmin")
@@ -410,6 +466,7 @@ model Bill {
   Customer       Customer      @relation(fields: [CustomerID], references: [CustomerID], onDelete: Restrict, map: "fk_bill_customer")
   Offer          Offer?        @relation(fields: [OfferID], references: [OfferID], onDelete: SetNull, map: "fk_bill_offer")
   POS_Syncs      POS_Sync[]
+  PaymentAttempts PaymentAttempt[]
 
   @@index([CustomerID], map: "idx_bill_customer")
   @@index([OfferID], map: "idx_bill_offer")
@@ -502,4 +559,60 @@ model RestaurantTheme {
   adminAccentColor        String?
   createdAt               DateTime   @default(now())
   updatedAt               DateTime   @updatedAt
+}
+
+// One row per PayHere checkout started for a Bill. Reference is sent to PayHere
+// as order_id, so every PayHere payment maps to exactly one attempt.
+// Bill.PaymentStatus remains the single source of truth for "is it paid".
+model PaymentAttempt {
+  AttemptID         String               @id @default(cuid()) @db.VarChar(64)
+  BillID            String               @db.VarChar(64)
+  RestaurantID      String               @db.VarChar(64)
+  Provider          String               @default("PAYHERE") @db.VarChar(32)
+  Reference         String               @unique(map: "PaymentAttempt_Reference_key") @db.VarChar(64)
+  MerchantID        String               @db.VarChar(64)
+  Amount            Decimal              @db.Decimal(10, 2)
+  Currency          String               @default("LKR") @db.Char(3)
+  Status            PaymentAttemptStatus @default(INITIATED)
+  ProviderPaymentID String?              @unique(map: "PaymentAttempt_ProviderPaymentID_key") @db.VarChar(64)
+  ProviderMethod    String?              @db.VarChar(32)
+  CardLast4         String?              @db.VarChar(4)
+  StatusCode        Int?
+  StatusMessage     String?              @db.VarChar(255)
+  RefundRequired    Boolean              @default(false)
+  CreatedAt         DateTime             @default(now()) @db.Timestamptz(6)
+  UpdatedAt         DateTime             @default(now()) @updatedAt @db.Timestamptz(6)
+  NotifiedAt        DateTime?            @db.Timestamptz(6)
+  PaidAt            DateTime?            @db.Timestamptz(6)
+
+  Bill              Bill                  @relation(fields: [BillID], references: [BillID], onDelete: Restrict, map: "fk_paymentattempt_bill")
+  Restaurant        Restaurant            @relation(fields: [RestaurantID], references: [RestaurantID], onDelete: Restrict, map: "fk_paymentattempt_restaurant")
+  Notifications     PaymentNotification[]
+
+  @@index([BillID, CreatedAt], map: "PaymentAttempt_BillID_CreatedAt_idx")
+  @@index([RestaurantID, CreatedAt], map: "PaymentAttempt_RestaurantID_CreatedAt_idx")
+  @@map("PaymentAttempt")
+}
+
+// Every PayHere notification with a valid signature, including duplicates and
+// rejected ones (Outcome says what happened). Used for audit and support.
+model PaymentNotification {
+  NotificationID    String          @id @default(cuid()) @db.VarChar(64)
+  AttemptID         String?         @db.VarChar(64)
+  Provider          String          @default("PAYHERE") @db.VarChar(32)
+  Reference         String          @db.VarChar(64)
+  ProviderPaymentID String?         @db.VarChar(64)
+  MerchantID        String          @db.VarChar(64)
+  StatusCode        Int
+  Amount            Decimal         @db.Decimal(10, 2)
+  Currency          String          @db.VarChar(8)
+  Outcome           String          @db.VarChar(40)
+  ReceivedAt        DateTime        @default(now()) @db.Timestamptz(6)
+
+  Attempt           PaymentAttempt? @relation(fields: [AttemptID], references: [AttemptID], onDelete: SetNull, map: "fk_paymentnotification_attempt")
+
+  @@index([AttemptID], map: "PaymentNotification_AttemptID_idx")
+  @@index([Reference], map: "PaymentNotification_Reference_idx")
+  @@index([ReceivedAt], map: "PaymentNotification_ReceivedAt_idx")
+  @@map("PaymentNotification")
 }

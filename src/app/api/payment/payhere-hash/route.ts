@@ -1,33 +1,35 @@
-import { createHash } from 'node:crypto';
+// Starts a PayHere card payment for a customer's order.
+// Body: { orderId, restaurantId, customer: { firstName, lastName, email, phone, address, city } }
+// Header: x-checkout-token (the secret token from checkout, proves the order is theirs)
+// Returns the PayHere Sandbox/Live checkout address and the signed form fields.
+// The amount is always taken from the database; any amount sent here is ignored.
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
-import { checkoutTokenHash, payHereConfig } from '@/lib/customer-order-access';
+import { checkoutTokenHash } from '@/lib/customer-order-access';
+import { startPaymentSchema } from '@/lib/payments/schemas';
+import { startPayHerePayment } from '@/lib/payments/payment-service';
+
+const noStore = { 'Cache-Control': 'private, no-store' };
 
 export async function POST(request: Request) {
-  const config = payHereConfig();
-  if (!config) return NextResponse.json({ error: 'Online card payment is unavailable.' }, { status: 503 });
-  const { orderId } = await request.json().catch(() => ({})) ?? {};
   const token = checkoutTokenHash(request.headers.get('x-checkout-token'));
-  if (!token || typeof orderId !== 'string') return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+  const parsed = startPaymentSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    const fieldErrors = Object.fromEntries(parsed.error.issues
+      .filter(issue => issue.path[0] === 'customer' && issue.path[1])
+      .map(issue => [String(issue.path[1]), issue.message]));
+    return NextResponse.json(
+      { error: Object.keys(fieldErrors).length ? 'Check your billing details.' : 'Order not found.', fieldErrors },
+      { status: Object.keys(fieldErrors).length ? 400 : 404, headers: noStore },
+    );
+  }
+  if (!token) return NextResponse.json({ error: 'Order not found.' }, { status: 404, headers: noStore });
 
   try {
-    const bill = await prisma.bill.findFirst({
-      where: {
-        OrderSessionID: orderId, PaymentMethod: 'PAYHERE', PaymentStatus: { in: ['PENDING', 'FAILED', 'CANCELLED'] },
-        OrderSession: { CheckoutToken: token, SessionStatus: 'CHECKOUT_LOCKED' },
-      },
-      select: { FinalAmount: true },
-    });
-    if (!bill) return NextResponse.json({ error: 'This order is unavailable for online payment.' }, { status: 409 });
-    const amount = bill.FinalAmount.toFixed(2);
-    const secret = createHash('md5').update(config.merchantSecret).digest('hex').toUpperCase();
-    const hash = createHash('md5').update(config.merchantId + orderId + amount + 'LKR' + secret).digest('hex').toUpperCase();
-    return NextResponse.json({
-      merchant_id: config.merchantId, order_id: orderId, amount, currency: 'LKR',
-      notify_url: config.notifyUrl, sandbox: config.sandbox, hash,
-    }, { headers: { 'Cache-Control': 'private, no-store' } });
+    const result = await startPayHerePayment({ ...parsed.data, tokenHash: token });
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status, headers: noStore });
+    return NextResponse.json({ action: result.action, fields: result.fields, reference: result.reference }, { headers: noStore });
   } catch (error) {
-    console.error('Could not initialize PayHere payment:', error);
-    return NextResponse.json({ error: 'Could not start online payment. Try again.' }, { status: 500 });
+    console.error('Could not start PayHere payment:', error);
+    return NextResponse.json({ error: 'Could not start online payment. Try again.' }, { status: 500, headers: noStore });
   }
 }
