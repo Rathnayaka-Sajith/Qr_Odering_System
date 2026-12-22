@@ -2,17 +2,21 @@
 // It runs only SELECT queries inside a READ ONLY transaction and changes nothing.
 //
 // Usage:
-//   node scripts/check-payments-db-compat.cjs test   -> the separate test database
-//   node scripts/check-payments-db-compat.cjs app    -> DATABASE_URL from .env.local (the team database)
+//   node scripts/check-payments-db-compat.mjs test   -> the separate test database
+//   node scripts/check-payments-db-compat.mjs app    -> DATABASE_URL from .env.local (the team database)
 // Run it against the team database only with the project owner's approval.
-const { existsSync, readFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { parseEnv } = require('node:util');
-const { Client } = require('pg');
-const { resolveTestDatabaseUrl } = require('../tests/payments/test-env.cjs');
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
+import pg from 'pg';
+import { resolveTestDatabaseUrl } from '../tests/payments/test-env.mjs';
+
+const { Client } = pg;
+const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 function appDatabaseUrl() {
-  const file = join(__dirname, '..', '.env.local');
+  const file = join(scriptDir, '..', '.env.local');
   const env = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : {};
   const url = process.env.DATABASE_URL || env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set in .env.local.');

@@ -2,16 +2,18 @@
 // temporary credentials. There is deliberately no web endpoint for this.
 //
 // Usage (from the project root):
-//   node --env-file=.env.local scripts/issue-admin-credentials.cjs \
+//   node --env-file=.env.local scripts/issue-admin-credentials.mjs \
 //     --restaurant <RestaurantID> --username <temporary-username> --name "<Full Name>" \
 //     [--role OWNER|MANAGER|STAFF|CASHIER|KITCHEN] [--hours 72]
 //
 // The temporary password is printed once and only its bcrypt hash is stored.
 // The staff member must activate the account (permanent email, username and
 // password) on /auth/staff/setup before the credentials expire.
-const { randomBytes, randomUUID } = require('node:crypto');
-const { Client } = require('pg');
-const bcrypt = require('bcryptjs');
+import { randomBytes, randomUUID } from 'node:crypto';
+import pg from 'pg';
+import bcrypt from 'bcryptjs';
+
+const { Client } = pg;
 
 const ROLES = ['OWNER', 'MANAGER', 'STAFF', 'CASHIER', 'KITCHEN'];
 

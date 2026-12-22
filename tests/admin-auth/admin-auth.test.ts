@@ -30,7 +30,7 @@ describe('developer-issued temporary credentials', () => {
     const restaurant = await createRestaurant();
     const username = unique('script');
     const { stdout } = await promisify(execFile)(process.execPath, [
-      'scripts/issue-admin-credentials.cjs', '--restaurant', restaurant.RestaurantID,
+      'scripts/issue-admin-credentials.mjs', '--restaurant', restaurant.RestaurantID,
       '--username', username, '--name', 'Script Staff', '--role', 'STAFF',
     ], { env: { ...process.env } });
     const password = /Temporary password: (\S+)/.exec(stdout)?.[1];
