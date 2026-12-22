@@ -42,7 +42,7 @@ export default function CustomSelect({ value, onChange, options, placeholder = "
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 mt-2 w-full min-w-[160px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl dark:shadow-[0_10px_40px_rgba(0,0,0,0.8)] overflow-hidden py-1 animate-in fade-in slide-in-from-top-2 duration-200 right-0 md:right-auto md:left-0">
+        <div className="absolute z-50 mt-2 w-full min-w-[160px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl dark:shadow-[0_10px_40px_rgba(0,0,0,0.85)] overflow-hidden py-1 animate-in fade-in slide-in-from-top-2 duration-200 right-0 md:right-auto md:left-0">
           {options.map((option) => (
             <button
               key={option.value}
