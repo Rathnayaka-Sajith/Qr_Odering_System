@@ -1,11 +1,13 @@
 # Continuous Integration for Q MENU
 #
 # Runs on every push to main and every pull request that targets main.
-# Lint, type-check and build run in parallel, so each one shows its own
-# pass/fail status on the pull request.
+# Lint, type-check, build and tests run in parallel, so each one shows its
+# own pass/fail status on the pull request.
 #
-# No real secrets, no database, no migrations and no deployment.
-# There is no test job because package.json has no "test" script yet.
+# No real secrets and no deployment. Lint, type-check and build use no
+# database at all. The test job starts its own throwaway PostgreSQL container
+# that exists only during the CI run; `prisma db push` and the SQL migrations
+# run against that container only, never against a real or shared database.
 
 name: CI
 
@@ -112,3 +114,83 @@ jobs:
 
       - name: Build Next.js app
         run: npm run build
+
+  test:
+    name: Tests (vitest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # Throwaway PostgreSQL that exists only inside this CI run and is deleted
+    # when the job ends. The password is a CI placeholder, not a secret.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: qrmenu_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d qrmenu_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Read by tests/*/test-env.cjs, the test setup files and the test DB
+      # setup scripts. It points only at the throwaway container above.
+      TEST_DATABASE_URL: "postgresql://ci:ci@localhost:5432/qrmenu_test"
+      # The setup refuses to run if TEST_DATABASE_URL matches the app database
+      # in .env/.env.local. Those files don't exist in CI, and the setup files
+      # point DATABASE_URL at TEST_DATABASE_URL themselves. This different,
+      # never-connected value just makes clear the app has no other database here.
+      DATABASE_URL: "postgresql://ci:ci@localhost:5432/app_unused"
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js with npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      # Migrations 002, 008 and 009 revoke privileges from the Supabase roles
+      # "anon" and "authenticated". Plain PostgreSQL doesn't have them, so
+      # create them (without login) in the throwaway container only.
+      - name: Create Supabase roles in the CI database
+        env:
+          PGPASSWORD: ci
+        run: |
+          psql -h localhost -U ci -d qrmenu_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+              CREATE ROLE anon NOLOGIN;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+              CREATE ROLE authenticated NOLOGIN;
+            END IF;
+          END
+          $$;
+          SQL
+
+      # Creates the tables (prisma db push) and applies migrations 007 and 008.
+      - name: Prepare test database (admin auth)
+        run: node scripts/setup-test-db.cjs
+
+      # Applies migrations 002 and 009.
+      - name: Prepare test database (payments)
+        run: node scripts/setup-payments-test-db.cjs
+
+      # `npm run test:email` is not run here: it sends real emails.
+      - name: Run tests
+        run: npm test
