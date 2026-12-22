@@ -21,7 +21,6 @@ import {
   X,
   Layers
 } from "lucide-react";
-import { createRestaurant } from "./actions";
 import { BrandingStep } from "./BrandingStep";
 
 export default function RegisterRestaurantPage() {
@@ -234,68 +233,6 @@ export default function RegisterRestaurantPage() {
     }
 
     try {
-      if (formData.admin.password !== formData.admin.confirmPassword) {
-        setError("The initial passwords do not match.");
-        return;
-      }
-      const result = await createRestaurant({
-        name: formData.restaurant.name, slug: formData.restaurant.slug,
-        address: formData.branch.address, city: formData.branch.city, phone: formData.restaurant.phone,
-        adminName: [formData.admin.firstName, formData.admin.lastName].join(" ").trim(),
-        username: formData.admin.username, email: formData.admin.email, password: formData.admin.password,
-      }, operatorEmail, operatorPassword);
-      if (!result.restaurantId) {
-        setError(result.error || "Account creation failed.");
-        return;
-      }
-      setOperatorPassword("");
-      try {
-        const generatedId = result.restaurantId;
-        const newRestaurantData = {
-          id: generatedId,
-          name: formData.restaurant.name || "New Restaurant",
-          restaurantCode: `RS-${Math.floor(1000 + Math.random() * 9000)}`,
-          slug: formData.restaurant.slug || "new-restaurant",
-          email: formData.restaurant.email || "",
-          phone: formData.restaurant.phone || "",
-          status: "ACTIVE",
-          posConnection: {
-            type: formData.pos.configureNow ? formData.pos.type : "MOCK_POS",
-            status: "CONNECTED",
-            apiUrl: formData.pos.apiUrl || ""
-          },
-          admin: {
-            firstName: formData.admin.firstName || "Admin",
-            lastName: formData.admin.lastName || "User",
-            username: formData.admin.username || "admin",
-            email: formData.admin.email || "",
-            mustChangePassword: true
-          },
-          branch: {
-            name: formData.branch.name || "Main Branch",
-            city: formData.branch.city || "New York",
-            address: formData.branch.address || "123 Main St"
-          },
-          features: formData.features,
-          settings: {
-            onlineOrdering: true,
-            tableQrOrdering: true,
-            cardPayment: formData.features.cardPayment,
-            aiMenuParsing: formData.features.aiMenuParsing,
-            autoAcceptOrders: true,
-            menuAutoSync: false,
-            maintenanceMode: false
-          }
-        };
-
-        localStorage.setItem(`restaurant_details_${generatedId}`, JSON.stringify(newRestaurantData));
-      } catch {
-        // Account creation already succeeded even if browser storage is unavailable.
-      }
-      setFormData(prev => ({ ...prev, admin: { ...prev.admin, password: "", confirmPassword: "" } }));
-      setSuccessData({ restaurantId: result.restaurantId, restaurantCode: result.restaurantId });
-    } catch (e: any) {
-      setError("Failed to submit form: " + e.message);
       const res = await fetch("/api/restaurants", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
