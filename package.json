@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test": "vitest run",
+    "test:email": "vitest run --config vitest.email.config.ts",
+    "test:db:payments": "node scripts/setup-payments-test-db.cjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -24,7 +27,8 @@
     "pg": "^8.23.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "recharts": "^3.10.1"
+    "recharts": "^3.10.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@prisma/prisma7": "^7.10.1",
@@ -38,6 +42,7 @@
     "eslint-config-next": "^16.4.6",
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }

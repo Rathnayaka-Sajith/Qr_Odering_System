@@ -368,3 +368,179 @@ BEGIN
 END;
 $$;
 COMMIT;
+
+-- ── Migration 007: Restaurant Admin/Staff first-time activation ─────────────
+BEGIN;
+
+DO $$ BEGIN
+  CREATE TYPE admin_account_status_enum AS ENUM ('PENDING_ACTIVATION', 'ACTIVE', 'DISABLED');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+ALTER TABLE "RestaurantAdmin"
+    ADD COLUMN IF NOT EXISTS "Status" admin_account_status_enum NOT NULL DEFAULT 'PENDING_ACTIVATION',
+    ADD COLUMN IF NOT EXISTS "TempCredentialsExpireAt" TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS "ActivatedAt" TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS "FailedLoginCount" INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS "LockedUntil" TIMESTAMPTZ;
+
+-- Admins who already changed their first password are active. The others keep
+-- today's meaning (first login not finished) and stay pending activation.
+UPDATE "RestaurantAdmin" SET "Status" = 'ACTIVE'
+ WHERE "MustChangePassword" = FALSE AND "Status" = 'PENDING_ACTIVATION';
+
+ALTER TABLE "RestaurantAdmin" ALTER COLUMN "Email" DROP NOT NULL;
+ALTER TABLE "RestaurantAdmin" DROP CONSTRAINT IF EXISTS "chk_admin_email_when_not_pending";
+ALTER TABLE "RestaurantAdmin" ADD CONSTRAINT "chk_admin_email_when_not_pending"
+    CHECK ("Status" = 'PENDING_ACTIVATION' OR "Email" IS NOT NULL);
+ALTER TABLE "RestaurantAdmin" DROP CONSTRAINT IF EXISTS "chk_admin_has_login_identifier";
+ALTER TABLE "RestaurantAdmin" ADD CONSTRAINT "chk_admin_has_login_identifier"
+    CHECK ("Email" IS NOT NULL OR "Username" IS NOT NULL);
+
+ALTER TABLE "AdminSession"
+    ADD COLUMN IF NOT EXISTS "Purpose" VARCHAR(16) NOT NULL DEFAULT 'FULL';
+ALTER TABLE "AdminSession" DROP CONSTRAINT IF EXISTS "chk_adminsession_purpose";
+ALTER TABLE "AdminSession" ADD CONSTRAINT "chk_adminsession_purpose"
+    CHECK ("Purpose" IN ('FULL', 'ACTIVATION'));
+CREATE INDEX IF NOT EXISTS "AdminSession_ExpiresAt_idx" ON "AdminSession" ("ExpiresAt");
+
+COMMIT;
+
+-- ── Migration 008: Restaurant Admin/Staff password recovery ─────────────────
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS "AdminPasswordReset" (
+    "ResetID"             VARCHAR(64) PRIMARY KEY,
+    "AdminID"             VARCHAR(64) REFERENCES "RestaurantAdmin"("AdminID") ON DELETE CASCADE,
+    "EmailHash"           VARCHAR(64) NOT NULL,
+    "IpHash"              VARCHAR(64) NOT NULL,
+    "ChallengeHash"       VARCHAR(64) NOT NULL,
+    "CodeHash"            VARCHAR(64) NOT NULL,
+    "CodeExpiresAt"       TIMESTAMPTZ NOT NULL,
+    "FailedAttempts"      INTEGER NOT NULL DEFAULT 0,
+    "VerifiedAt"          TIMESTAMPTZ,
+    "ResetTokenHash"      VARCHAR(64),
+    "ResetTokenExpiresAt" TIMESTAMPTZ,
+    "InvalidatedAt"       TIMESTAMPTZ,
+    "UsedAt"              TIMESTAMPTZ,
+    "CreatedAt"           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT "chk_adminpasswordreset_attempts" CHECK ("FailedAttempts" >= 0),
+    CONSTRAINT "chk_adminpasswordreset_token_pair"
+        CHECK (("ResetTokenHash" IS NULL) = ("ResetTokenExpiresAt" IS NULL)),
+    CONSTRAINT "chk_adminpasswordreset_token_after_verify"
+        CHECK ("ResetTokenHash" IS NULL OR "VerifiedAt" IS NOT NULL)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "AdminPasswordReset_ChallengeHash_key" ON "AdminPasswordReset" ("ChallengeHash");
+CREATE UNIQUE INDEX IF NOT EXISTS "AdminPasswordReset_ResetTokenHash_key" ON "AdminPasswordReset" ("ResetTokenHash");
+CREATE INDEX IF NOT EXISTS "AdminPasswordReset_AdminID_idx" ON "AdminPasswordReset" ("AdminID");
+CREATE INDEX IF NOT EXISTS "AdminPasswordReset_EmailHash_CreatedAt_idx" ON "AdminPasswordReset" ("EmailHash", "CreatedAt");
+CREATE INDEX IF NOT EXISTS "AdminPasswordReset_IpHash_CreatedAt_idx" ON "AdminPasswordReset" ("IpHash", "CreatedAt");
+CREATE INDEX IF NOT EXISTS "AdminPasswordReset_CreatedAt_idx" ON "AdminPasswordReset" ("CreatedAt");
+
+-- Only the server (Prisma, service connection) may read or write this table.
+ALTER TABLE "AdminPasswordReset" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "AdminPasswordReset" FROM anon, authenticated;
+
+COMMIT;
+
+-- ============================================================================
+-- MIGRATION 009: PayHere card payment attempts and verified notifications
+-- Additive and safe to re-run. Does not change any existing column, enum value
+-- or order/session status. Requires the base schema (Bill, Restaurant).
+--
+-- Bill stays the single answer to "is this order paid?". A bill can have
+-- several PaymentAttempt rows (one per PayHere checkout started). Each attempt
+-- has its own unique Reference, which is what PayHere receives as order_id, so
+-- every PayHere payment can be matched to exactly one attempt.
+--
+-- PaymentNotification keeps one row for every PayHere notification whose
+-- signature was valid, including duplicates and rejected ones, for auditing.
+--
+-- No card number, CVV or expiry is ever stored. CardLast4 holds only the last
+-- four digits of the masked number PayHere sends (e.g. ************1292).
+-- Rollback: database/migrations/009_payhere_payment_attempts.down.sql
+-- ============================================================================
+
+BEGIN;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'payment_attempt_status_enum') THEN
+    CREATE TYPE payment_attempt_status_enum AS ENUM (
+      'INITIATED',   -- signed and sent to PayHere, no result yet
+      'PENDING',     -- PayHere reported status 0 (still processing)
+      'PAID',        -- verified PayHere success (status 2)
+      'FAILED',      -- verified PayHere failure (status -2)
+      'CANCELLED',   -- verified PayHere cancel (-1) or customer used the cancel link
+      'CHARGEDBACK', -- verified PayHere chargeback (-3)
+      'SUPERSEDED'   -- replaced by a newer attempt or by "Pay at table"
+    );
+  END IF;
+END
+$$;
+
+CREATE TABLE IF NOT EXISTS "PaymentAttempt" (
+    "AttemptID"         VARCHAR(64) PRIMARY KEY,
+    "BillID"            VARCHAR(64) NOT NULL,
+    "RestaurantID"      VARCHAR(64) NOT NULL,
+    "Provider"          VARCHAR(32) NOT NULL DEFAULT 'PAYHERE',
+    "Reference"         VARCHAR(64) NOT NULL,
+    "MerchantID"        VARCHAR(64) NOT NULL,
+    "Amount"            NUMERIC(10, 2) NOT NULL,
+    "Currency"          CHAR(3) NOT NULL DEFAULT 'LKR',
+    "Status"            payment_attempt_status_enum NOT NULL DEFAULT 'INITIATED',
+    "ProviderPaymentID" VARCHAR(64),
+    "ProviderMethod"    VARCHAR(32),
+    "CardLast4"         VARCHAR(4),
+    "StatusCode"        INTEGER,
+    "StatusMessage"     VARCHAR(255),
+    "RefundRequired"    BOOLEAN NOT NULL DEFAULT FALSE,
+    "CreatedAt"         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "UpdatedAt"         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "NotifiedAt"        TIMESTAMPTZ,
+    "PaidAt"            TIMESTAMPTZ,
+    CONSTRAINT "fk_paymentattempt_bill"
+        FOREIGN KEY ("BillID") REFERENCES "Bill"("BillID")
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "fk_paymentattempt_restaurant"
+        FOREIGN KEY ("RestaurantID") REFERENCES "Restaurant"("RestaurantID")
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "chk_paymentattempt_amount" CHECK ("Amount" > 0),
+    CONSTRAINT "chk_paymentattempt_card_last4" CHECK ("CardLast4" IS NULL OR "CardLast4" ~ '^[0-9]{4}$'),
+    CONSTRAINT "chk_paymentattempt_paid_at" CHECK ("Status" NOT IN ('PAID', 'CHARGEDBACK') OR "PaidAt" IS NOT NULL)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "PaymentAttempt_Reference_key" ON "PaymentAttempt" ("Reference");
+CREATE UNIQUE INDEX IF NOT EXISTS "PaymentAttempt_ProviderPaymentID_key" ON "PaymentAttempt" ("ProviderPaymentID");
+CREATE INDEX IF NOT EXISTS "PaymentAttempt_BillID_CreatedAt_idx" ON "PaymentAttempt" ("BillID", "CreatedAt");
+CREATE INDEX IF NOT EXISTS "PaymentAttempt_RestaurantID_CreatedAt_idx" ON "PaymentAttempt" ("RestaurantID", "CreatedAt");
+
+CREATE TABLE IF NOT EXISTS "PaymentNotification" (
+    "NotificationID"    VARCHAR(64) PRIMARY KEY,
+    "AttemptID"         VARCHAR(64),
+    "Provider"          VARCHAR(32) NOT NULL DEFAULT 'PAYHERE',
+    "Reference"         VARCHAR(64) NOT NULL,
+    "ProviderPaymentID" VARCHAR(64),
+    "MerchantID"        VARCHAR(64) NOT NULL,
+    "StatusCode"        INTEGER NOT NULL,
+    "Amount"            NUMERIC(10, 2) NOT NULL,
+    "Currency"          VARCHAR(8) NOT NULL,
+    "Outcome"           VARCHAR(40) NOT NULL,
+    "ReceivedAt"        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT "fk_paymentnotification_attempt"
+        FOREIGN KEY ("AttemptID") REFERENCES "PaymentAttempt"("AttemptID")
+        ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS "PaymentNotification_AttemptID_idx" ON "PaymentNotification" ("AttemptID");
+CREATE INDEX IF NOT EXISTS "PaymentNotification_Reference_idx" ON "PaymentNotification" ("Reference");
+CREATE INDEX IF NOT EXISTS "PaymentNotification_ReceivedAt_idx" ON "PaymentNotification" ("ReceivedAt");
+
+-- Only the server (Prisma, service connection) may read or write these tables.
+ALTER TABLE "PaymentAttempt" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PaymentNotification" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "PaymentAttempt" FROM anon, authenticated;
+REVOKE ALL ON "PaymentNotification" FROM anon, authenticated;
+
+COMMIT;
