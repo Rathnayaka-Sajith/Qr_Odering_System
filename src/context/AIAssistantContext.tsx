@@ -65,6 +65,36 @@ function getInitialUrlParam(key: string, fallback: string): string {
   return value || fallback;
 }
 
+async function fetchAuthoritativeSession(
+  sid: string,
+  signal?: AbortSignal
+): Promise<{ memory?: TableAIMemory; messages?: ChatMessage[] } | null> {
+  const res = await fetch(`/api/ai-assistant?sessionId=${encodeURIComponent(sid)}`, {
+    cache: "no-store",
+    signal,
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  const result: { memory?: TableAIMemory; messages?: ChatMessage[] } = {};
+  if (data.memory) {
+    result.memory = normalizeTableMemory(data.memory);
+  }
+  if (Array.isArray(data.messages) && data.messages.length > 0) {
+    result.messages = [
+      ...DEFAULT_INITIAL_MESSAGES,
+      ...data.messages.map(
+        (m: { id: string; role: "user" | "ai"; text: string; suggestions?: MenuItem[] }) => ({
+          id: m.id,
+          role: m.role,
+          text: m.text,
+          suggestions: m.suggestions,
+        })
+      ),
+    ];
+  }
+  return result;
+}
+
 export function AIAssistantProvider({ children }: { children: ReactNode }) {
   const [sessionId] = useState<string>(() =>
     getInitialUrlParam("session", AI_DEFAULTS.sessionId)
@@ -83,40 +113,41 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
   const [tableMemory, setTableMemory] = useState<TableAIMemory>(DEFAULT_TABLE_MEMORY);
   const [adaptiveQuickChips, setAdaptiveQuickChips] = useState<string[]>([]);
 
-  const loadFromServer = useCallback(async (sid: string) => {
-    try {
-      const res = await fetch(`/api/ai-assistant?sessionId=${encodeURIComponent(sid)}`, {
-        cache: "no-store",
+  // Hydrate conversation and table memory from Supabase OrderSession on mount
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchAuthoritativeSession(sessionId, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted || !data) return;
+        if (data.memory) {
+          setTableMemory(data.memory);
+        }
+        if (data.messages) {
+          setMessages(data.messages);
+        }
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          console.error("Failed to load authoritative AI session:", err);
+        }
       });
-      if (!res.ok) return;
-      const data = await res.json();
+    return () => controller.abort();
+  }, [sessionId]);
+
+  const refreshAuthoritativeSession = useCallback(async () => {
+    try {
+      const data = await fetchAuthoritativeSession(sessionId);
+      if (!data) return;
       if (data.memory) {
-        setTableMemory(normalizeTableMemory(data.memory));
+        setTableMemory(data.memory);
       }
-      if (Array.isArray(data.messages) && data.messages.length > 0) {
-        setMessages([
-          ...DEFAULT_INITIAL_MESSAGES,
-          ...data.messages.map((m: { id: string; role: "user" | "ai"; text: string; suggestions?: MenuItem[] }) => ({
-            id: m.id,
-            role: m.role,
-            text: m.text,
-            suggestions: m.suggestions,
-          })),
-        ]);
+      if (data.messages) {
+        setMessages(data.messages);
       }
     } catch (err) {
       console.error("Failed to load authoritative AI session:", err);
     }
-  }, []);
-
-  // Hydrate conversation and table memory from Supabase OrderSession on mount
-  useEffect(() => {
-    void loadFromServer(sessionId);
-  }, [loadFromServer, sessionId]);
-
-  const refreshAuthoritativeSession = useCallback(async () => {
-    await loadFromServer(sessionId);
-  }, [loadFromServer, sessionId]);
+  }, [sessionId]);
 
   const recordOrderedItems = useCallback(
     (cartItems: { id: number; title: string; price: number; quantity: number; guestId?: string }[]) => {
