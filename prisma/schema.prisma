@@ -325,7 +325,6 @@ model OrderSession {
   @@map("OrderSession")
 }
 
-<<<<<<< HEAD
 // 8b. AIMessage (Persistent per-session AI conversation log linked to OrderSession)
 model AIMessage {
   MessageID       String       @id @default(cuid()) @db.VarChar(64)
@@ -342,10 +341,7 @@ model AIMessage {
   @@map("AIMessage")
 }
 
-// 9. OrderItem (`OderItem` in EER diagram)
-=======
 // 9. OrderItem
->>>>>>> 95ed37b430f892f530c96c1080d7a44082678964
 model OrderItem {
   OrderItemID    String       @id @default(cuid()) @db.VarChar(64)
   OrderSessionID String       @db.VarChar(64)

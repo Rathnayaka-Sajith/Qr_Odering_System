@@ -201,18 +201,6 @@ export default function CheckoutPage() {
     }, 280);
   };
 
-<<<<<<< HEAD
-  const handlePaymentSelection = (method: 'table' | 'card') => {
-    closePaymentModal();
-    // Use timeout to allow smooth closing of the modal before navigation
-    setTimeout(() => {
-      if (method === 'card') {
-        router.push(`/${params.restaurantId}/payment/card?tip=${tipPercent}`);
-      } else {
-        sharedAI?.recordOrderedItems(cart);
-        clearCart();
-        router.push(`/${params.restaurantId}/success`);
-=======
   async function checkout(method: "CASH" | "PAYHERE") {
     if (inFlight.current || !validTable || !hasAnyItems || resolvedTable === null) return;
     inFlight.current = true;
@@ -261,7 +249,6 @@ export default function CheckoutPage() {
           void loadTableCart();
         }
         throw new Error(data.error || "Could not place the order.");
->>>>>>> 95ed37b430f892f530c96c1080d7a44082678964
       }
 
       const order = data as CustomerOrder;

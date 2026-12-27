@@ -63,13 +63,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       );
       if (existing) {
         return prev.map((i) =>
-<<<<<<< HEAD
           i.id === item.id && (i.guestId || "g1") === targetGuestId
-            ? { ...i, quantity: i.quantity + 1 }
+            ? { ...item, guestId: targetGuestId, quantity: Math.min(50, i.quantity + 1) }
             : i
-=======
-          i.id === item.id ? { ...item, quantity: Math.min(50, i.quantity + 1) } : i
->>>>>>> 95ed37b430f892f530c96c1080d7a44082678964
         );
       }
       return [...prev, { ...item, guestId: targetGuestId, quantity: 1 }];
