@@ -66,8 +66,27 @@ export default function SystemMonitoringPage() {
   }, []);
 
   useEffect(() => {
-    loadMonitoringData();
-  }, [loadMonitoringData]);
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/super-admin/monitoring', { cache: 'no-store' });
+        const data = await res.json();
+        if (!active) return;
+        if (Array.isArray(data.alerts)) setAlerts(data.alerts);
+        if (Array.isArray(data.complaints)) setComplaints(data.complaints);
+      } catch (err) {
+        console.error('Failed to load monitoring data:', err);
+      } finally {
+        if (active) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
