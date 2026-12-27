@@ -59,9 +59,19 @@ const DEFAULT_INITIAL_MESSAGES: ChatMessage[] = [
 
 const AIAssistantContext = createContext<AIAssistantSharedState | undefined>(undefined);
 
+function getInitialUrlParam(key: string, fallback: string): string {
+  if (typeof window === "undefined") return fallback;
+  const value = new URLSearchParams(window.location.search).get(key)?.trim();
+  return value || fallback;
+}
+
 export function AIAssistantProvider({ children }: { children: ReactNode }) {
-  const [sessionId, setSessionId] = useState<string>(AI_DEFAULTS.sessionId);
-  const [guestId, setGuestId] = useState<string>(AI_DEFAULTS.primaryGuestId);
+  const [sessionId] = useState<string>(() =>
+    getInitialUrlParam("session", AI_DEFAULTS.sessionId)
+  );
+  const [guestId, setGuestId] = useState<string>(() =>
+    getInitialUrlParam("guest", AI_DEFAULTS.primaryGuestId)
+  );
   const [messages, setMessages] = useState<ChatMessage[]>(DEFAULT_INITIAL_MESSAGES);
   const [lastViewedMeal, setLastViewedMeal] = useState<MenuItem | null>(null);
   const [pendingMealToOpen, setPendingMealToOpen] = useState<MenuItem | null>(null);
@@ -99,23 +109,10 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Resolve optional ?session= / ?guest= from URL and hydrate from Supabase OrderSession
+  // Hydrate conversation and table memory from Supabase OrderSession on mount
   useEffect(() => {
-    let activeSession: string = AI_DEFAULTS.sessionId;
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const urlSession = params.get("session")?.trim();
-      const urlGuest = params.get("guest")?.trim();
-      if (urlSession) {
-        activeSession = urlSession;
-        setSessionId(urlSession);
-      }
-      if (urlGuest) {
-        setGuestId(urlGuest);
-      }
-    }
-    loadFromServer(activeSession);
-  }, [loadFromServer]);
+    void loadFromServer(sessionId);
+  }, [loadFromServer, sessionId]);
 
   const refreshAuthoritativeSession = useCallback(async () => {
     await loadFromServer(sessionId);
