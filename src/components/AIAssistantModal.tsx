@@ -278,7 +278,8 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
             const targetGuestId = actionItem.guestId || guestId;
             for (let i = 0; i < quantity; i++) {
               addToCart({
-                id: parseInt(`${meal.id}${portionIndex}`, 10),
+                id: `${meal.id}${portionIndex}`,
+                restaurantId,
                 title: `${meal.title} (${portion.name})`,
                 price: portion.price,
                 image: meal.image,
