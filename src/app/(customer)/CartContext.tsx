@@ -1,9 +1,11 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import React, { createContext, useContext, useState, ReactNode } from "react";
 
 export type CartItem = {
-  id: number;
+  id: string;
+  restaurantId: string;
   title: string;
   price: number;
   image: string;
@@ -14,22 +16,25 @@ export type CartItem = {
 interface CartContextType {
   cart: CartItem[];
   addToCart: (item: Omit<CartItem, "quantity">) => void;
-  removeFromCart: (id: number) => void;
-  updateQuantity: (id: number, amount: number) => void;
+  removeFromCart: (id: string) => void;
+  updateQuantity: (id: string, amount: number) => void;
   getCartTotal: () => number;
   clearCart: () => void;
+  ready: boolean;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const { restaurantId } = useParams<{ restaurantId: string }>();
+  const [savedItems, setCart] = useState<CartItem[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
+  const cart = savedItems.filter(item => item.restaurantId === restaurantId);
 
   // Load from localStorage on initial render
   React.useEffect(() => {
     try {
-      const savedCart = localStorage.getItem("bistro_cart");
+      const savedCart = localStorage.getItem("qmenu_cart_v2");
       if (savedCart) {
         setCart(JSON.parse(savedCart));
       }
@@ -43,12 +48,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   React.useEffect(() => {
     if (isInitialized) {
       try {
-        localStorage.setItem("bistro_cart", JSON.stringify(cart));
+        localStorage.setItem("qmenu_cart_v2", JSON.stringify(savedItems));
       } catch (e) {
         console.error("Failed to save cart to localStorage", e);
       }
     }
-  }, [cart, isInitialized]);
+  }, [savedItems, isInitialized]);
 
   const addToCart = (item: Omit<CartItem, "quantity">) => {
     const targetGuestId = item.guestId || "g1";
@@ -58,23 +63,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
       );
       if (existing) {
         return prev.map((i) =>
+<<<<<<< HEAD
           i.id === item.id && (i.guestId || "g1") === targetGuestId
             ? { ...i, quantity: i.quantity + 1 }
             : i
+=======
+          i.id === item.id ? { ...item, quantity: Math.min(50, i.quantity + 1) } : i
+>>>>>>> 95ed37b430f892f530c96c1080d7a44082678964
         );
       }
       return [...prev, { ...item, guestId: targetGuestId, quantity: 1 }];
     });
   };
 
-  const removeFromCart = (id: number) => {
+  const removeFromCart = (id: string) => {
     setCart((prev) => prev.filter((i) => i.id !== id));
   };
 
-  const updateQuantity = (id: number, amount: number) => {
+  const updateQuantity = (id: string, amount: number) => {
     setCart((prev) =>
       prev.map((i) =>
-        i.id === id ? { ...i, quantity: Math.max(0, i.quantity + amount) } : i
+        i.id === id ? { ...i, quantity: Math.min(50, Math.max(0, i.quantity + amount)) } : i
       ).filter((i) => i.quantity > 0)
     );
   };
@@ -84,12 +93,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   const clearCart = () => {
-    setCart([]);
+    setCart(previous => previous.filter(item => item.restaurantId !== restaurantId));
   };
 
   return (
     <CartContext.Provider
-      value={{ cart, addToCart, removeFromCart, updateQuantity, getCartTotal, clearCart }}
+      value={{ cart, addToCart, removeFromCart, updateQuantity, getCartTotal, clearCart, ready: isInitialized }}
     >
       {children}
     </CartContext.Provider>

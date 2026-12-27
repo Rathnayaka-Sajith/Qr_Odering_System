@@ -9,7 +9,8 @@ import {
   CheckCircle2, 
   XCircle, 
   Clock,
-  Power
+  Power,
+  Trash2
 } from 'lucide-react';
 import CustomSelect from '@/components/CustomSelect';
 import { getRestaurantData } from './[id]/RestaurantDetailsClient';
@@ -25,35 +26,42 @@ type RestaurantData = {
   added: string;
 };
 
-export default function RestaurantsClient({ restaurants }: { restaurants: RestaurantData[] }) {
+export default function RestaurantsClient({
+  restaurants,
+  dbError,
+}: {
+  restaurants: RestaurantData[];
+  dbError?: string | null;
+}) {
   const [restaurantList, setRestaurantList] = useState<RestaurantData[]>(restaurants);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  // Sync state from localStorage if details or status were updated
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      setRestaurantList((prev) =>
-        prev.map((r) => {
-          const saved = localStorage.getItem(`restaurant_details_${r.id}`);
-          if (saved) {
-            try {
-              const parsed = JSON.parse(saved);
-              return {
-                ...r,
-                name: parsed.name || r.name,
-                status: parsed.status || r.status,
-                location: parsed.branch ? `${parsed.branch.city}, ${parsed.branch.address}` : r.location,
-                owner: parsed.admin ? `${parsed.admin.firstName} ${parsed.admin.lastName}` : r.owner,
-                posType: parsed.posConnection?.type || r.posType
-              };
-            } catch {}
-          }
-          return r;
-        })
-      );
+    setRestaurantList(restaurants);
+  }, [restaurants]);
+
+  useEffect(() => {
+    let active = true;
+    async function refreshFromDb() {
+      try {
+        const res = await fetch('/api/restaurants', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && Array.isArray(data.restaurants)) {
+          setRestaurantList(data.restaurants);
+        }
+      } catch {
+        // Keep server-rendered list on transient network error
+      }
     }
+    refreshFromDb();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const showToast = (msg: string) => {
@@ -63,30 +71,48 @@ export default function RestaurantsClient({ restaurants }: { restaurants: Restau
     }, 3000);
   };
 
-  const handleToggleStatus = (id: string, currentStatus: string, name: string) => {
+  const handleToggleStatus = async (id: string, currentStatus: string, name: string) => {
     const nextStatus = currentStatus === "ACTIVE" ? "INACTIVE" : "ACTIVE";
     setRestaurantList((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status: nextStatus } : r))
     );
 
-    // Sync to localStorage
-    if (typeof window !== "undefined") {
-      const storageKey = `restaurant_details_${id}`;
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          parsed.status = nextStatus;
-          localStorage.setItem(storageKey, JSON.stringify(parsed));
-        } catch {}
-      } else {
-        // Fallback store with full restaurant structure
-        const base = getRestaurantData(id);
-        localStorage.setItem(storageKey, JSON.stringify({ ...base, status: nextStatus }));
+    try {
+      const res = await fetch(`/api/restaurants/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) {
+        throw new Error("Failed to update status");
       }
+      showToast(`${name} is now ${nextStatus === "ACTIVE" ? "Active" : "Inactive"}`);
+    } catch {
+      setRestaurantList((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, status: currentStatus } : r))
+      );
+      showToast(`Failed to update status for ${name}`);
     }
+  };
 
-    showToast(`${name} is now ${nextStatus === "ACTIVE" ? "Active" : "Inactive"}`);
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/restaurants/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        throw new Error("Failed to delete restaurant");
+      }
+      setRestaurantList((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+      showToast(`Deleted "${deleteTarget.name}" successfully`);
+      setDeleteTarget(null);
+    } catch {
+      showToast(`Failed to delete "${deleteTarget.name}"`);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const filteredRestaurants = restaurantList.filter(restaurant => {
@@ -155,6 +181,13 @@ export default function RestaurantsClient({ restaurants }: { restaurants: Restau
           Add Restaurant
         </Link>
       </div>
+
+      {/* Database Error Banner */}
+      {dbError && (
+        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 dark:text-red-400 text-sm">
+          <strong>Database Error:</strong> {dbError}
+        </div>
+      )}
 
       {/* Filters & Search */}
       <div className="bg-white/80 dark:bg-slate-900/40 backdrop-blur-md p-4 rounded-xl border border-slate-200 dark:border-slate-700/50 shadow-sm dark:shadow-[0_8px_32px_rgba(0,0,0,0.2)] flex flex-col sm:flex-row gap-4 justify-between items-stretch sm:items-center relative z-20 transition-colors">
@@ -256,6 +289,14 @@ export default function RestaurantsClient({ restaurants }: { restaurants: Restau
                   >
                     {restaurant.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget({ id: restaurant.id, name: restaurant.name })}
+                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition-colors cursor-pointer"
+                    title="Delete Restaurant"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             ))
@@ -330,6 +371,14 @@ export default function RestaurantsClient({ restaurants }: { restaurants: Restau
                         >
                           {restaurant.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ id: restaurant.id, name: restaurant.name })}
+                          className="p-1.5 text-red-500 dark:text-red-400 hover:bg-red-500/10 rounded-lg border border-transparent hover:border-red-500/20 transition-colors cursor-pointer"
+                          title="Delete Restaurant"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                         <Link 
                           href={`/super-admin/restaurants/${restaurant.id}`}
                           className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-colors"
@@ -362,6 +411,36 @@ export default function RestaurantsClient({ restaurants }: { restaurants: Restau
           </div>
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Delete Restaurant</h3>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Are you sure you want to delete <span className="font-semibold text-slate-900 dark:text-white">{deleteTarget.name}</span>? This will permanently remove the restaurant, its branches, admin user, theme, and POS connection from PostgreSQL.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 text-sm font-semibold rounded-lg bg-red-600 hover:bg-red-500 text-white transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

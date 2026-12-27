@@ -1,5 +1,7 @@
 import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import bcrypt from "bcryptjs";
+import { prisma } from "@/lib/prisma";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -7,23 +9,42 @@ export const authOptions: NextAuthOptions = {
       name: "Credentials",
       credentials: {
         email: { label: "Email/Username", type: "text" },
-        password: { label: "Password", type: "password" }
+        password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
           throw new Error("Missing credentials");
         }
 
-        // Allow ANY email and password for UI testing!
+        const identifier = credentials.email.trim();
+        const user = await prisma.user.findFirst({
+          where: {
+            OR: [
+              { email: { equals: identifier, mode: "insensitive" } },
+              { username: { equals: identifier, mode: "insensitive" } },
+            ],
+          },
+        });
+
+        if (!user) {
+          throw new Error("Invalid email/username or password");
+        }
+
+        const isValid = await bcrypt.compare(credentials.password, user.password);
+        if (!isValid) {
+          throw new Error("Invalid email/username or password");
+        }
+
         return {
-          id: "super-admin-mock",
-          email: credentials.email,
-          role: "SUPER_ADMIN", // Give them full access to see the UI
-          mustChangePassword: false,
-          restaurantId: null,
+          id: user.id,
+          email: user.email,
+          name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || user.email,
+          role: user.role,
+          mustChangePassword: user.mustChangePassword,
+          restaurantId: user.restaurantId,
         };
-      }
-    })
+      },
+    }),
   ],
   session: {
     strategy: "jwt",
@@ -49,7 +70,7 @@ export const authOptions: NextAuthOptions = {
         session.user.restaurantId = token.restaurantId as string | null;
       }
       return session;
-    }
+    },
   },
   secret: process.env.NEXTAUTH_SECRET || "fallback_secret_for_development_only",
 };

@@ -1,4 +1,5 @@
 'use client';
+import { logoutAdmin } from '@/lib/logout-admin';
 
 import { useState, useEffect, useRef } from 'react';
 import { Menu, Sun, Moon, Bell, User, Settings, LogOut } from 'lucide-react';
@@ -6,7 +7,7 @@ import { useTheme } from 'next-themes';
 import Breadcrumb from './Breadcrumb';
 import Link from 'next/link';
 
-export default function Header({ onMobileMenuToggle }: { onMobileMenuToggle: () => void }) {
+export default function Header({ onMobileMenuToggle, adminName, adminEmail }: { onMobileMenuToggle: () => void; adminName: string; adminEmail: string }) {
   const { theme, setTheme, systemTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -69,27 +70,14 @@ export default function Header({ onMobileMenuToggle }: { onMobileMenuToggle: () 
             className="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded-xl hover:bg-white/40 dark:hover:bg-white/10 transition-colors relative"
           >
             <Bell className="w-5 h-5" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-gray-900" />
           </button>
           
           {showNotifications && (
             <div className="absolute right-0 mt-2 w-80 glass-dropdown rounded-2xl overflow-hidden animate-slideDown shadow-xl border border-white/20 dark:border-white/10">
               <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
                 <h3 className="font-bold text-gray-900 dark:text-white">Notifications</h3>
-                <span className="text-xs text-orange-500 font-medium cursor-pointer hover:underline">Mark all read</span>
               </div>
-              <div className="max-h-64 overflow-y-auto">
-                <div className="p-4 border-b border-white/10 dark:border-white/5 hover:bg-white/40 dark:hover:bg-white/5 cursor-pointer transition-colors">
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">New order received</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Table T-01 placed an order (Order #421)</p>
-                  <p className="text-[10px] text-gray-400 mt-2">Just now</p>
-                </div>
-                <div className="p-4 border-b border-white/10 dark:border-white/5 hover:bg-white/40 dark:hover:bg-white/5 cursor-pointer transition-colors">
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">Low stock alert</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Lion Lager is running low (5 left)</p>
-                  <p className="text-[10px] text-gray-400 mt-2">15m ago</p>
-                </div>
-              </div>
+              <p className="p-4 text-sm text-gray-500 dark:text-gray-400">Live notifications are unavailable.</p>
             </div>
           )}
         </div>
@@ -106,15 +94,15 @@ export default function Header({ onMobileMenuToggle }: { onMobileMenuToggle: () 
               <User className="w-5 h-5" />
             </div>
             <span className="hidden sm:block text-sm font-medium text-gray-700 dark:text-gray-200">
-              Admin
+              {adminName}
             </span>
           </button>
 
           {showProfileMenu && (
             <div className="absolute right-0 mt-3 w-56 glass-dropdown rounded-2xl overflow-hidden animate-slideDown shadow-xl border border-white/20 dark:border-white/10">
               <div className="p-4 border-b border-white/20 dark:border-white/10">
-                <p className="text-sm font-bold text-gray-900 dark:text-white">Admin User</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">admin@qroder.com</p>
+                <p className="text-sm font-bold text-gray-900 dark:text-white">{adminName}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{adminEmail}</p>
               </div>
               <div className="p-2 space-y-1">
                 <Link 
@@ -136,10 +124,7 @@ export default function Header({ onMobileMenuToggle }: { onMobileMenuToggle: () 
               </div>
               <div className="p-2 border-t border-white/20 dark:border-white/10">
                 <button 
-                  onClick={() => {
-                    // Logic to handle logout
-                    window.location.href = '/adminlogin';
-                  }}
+                  onClick={logoutAdmin}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-500/10 dark:hover:bg-red-500/20 rounded-xl transition-colors"
                 >
                   <LogOut className="w-4 h-4" />

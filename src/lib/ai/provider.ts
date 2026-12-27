@@ -1,21 +1,23 @@
 import https from "node:https";
 import dns from "node:dns";
 import net from "node:net";
+import { GEMINI_CONFIG } from "./config";
 import { MemoryPatch } from "./types";
 
-// Fix Node.js v20 Undici / dual-stack IPv6 SYN blackhole hangs on macOS & Sri Lanka ISPs
+// Prefer IPv4 to avoid Node 20 IPv6 connection stalls on dual-stack networks.
 try {
   dns.setDefaultResultOrder("ipv4first");
   if (typeof net.setDefaultAutoSelectFamily === "function") {
     net.setDefaultAutoSelectFamily(false);
   }
 } catch {
-  // Ignore if unsupported in runtime
+  // Ignore if unsupported in runtime.
 }
 
+// Disable keepAlive so idle sockets dropped between chat turns don't hang until timeout.
 const ipv4HttpsAgent = new https.Agent({
   keepAlive: false,
-  maxSockets: 12,
+  maxSockets: GEMINI_CONFIG.maxSockets,
   family: 4,
 });
 
@@ -50,78 +52,14 @@ export interface ProviderChatMessage {
   content: string;
 }
 
-const GEMINI_PRIMARY_TIMEOUT_MS = 12_000;
-const GEMINI_FALLBACK_TIMEOUT_MS = 10_000;
-
-// Google AI Studio Gemini API OpenAPI-subset responseSchema
-export const GEMINI_RESPONSE_SCHEMA = {
-  type: "OBJECT",
-  required: ["reply", "suggestedItemIds", "isOutOfScope", "quickChips", "clientAction"],
-  properties: {
-    reply: { type: "STRING" },
-    suggestedItemIds: {
-      type: "ARRAY",
-      items: { type: "INTEGER" },
-    },
-    isOutOfScope: { type: "BOOLEAN" },
-    memoryPatch: {
-      type: "OBJECT",
-      properties: {
-        partySize: { type: "INTEGER", nullable: true },
-        pendingOrder: { type: "STRING", nullable: true },
-        newNotes: { type: "ARRAY", items: { type: "STRING" } },
-        upsertGuests: {
-          type: "ARRAY",
-          items: {
-            type: "OBJECT",
-            required: ["id"],
-            properties: {
-              id: { type: "STRING" },
-              label: { type: "STRING" },
-              allergies: { type: "ARRAY", items: { type: "STRING" } },
-              dislikes: { type: "ARRAY", items: { type: "STRING" } },
-              likes: { type: "ARRAY", items: { type: "STRING" } },
-              notes: { type: "ARRAY", items: { type: "STRING" } },
-              unsafeDishIds: { type: "ARRAY", items: { type: "INTEGER" } },
-              spice: { type: "STRING" },
-              dietary: { type: "ARRAY", items: { type: "STRING" } },
-            },
-          },
-        },
-        addSharedPrefs: {
-          type: "ARRAY",
-          items: { type: "STRING" },
-        },
-        budgetLimit: { type: "NUMBER", nullable: true },
-      },
-    },
-    quickChips: {
-      type: "ARRAY",
-      items: { type: "STRING" },
-    },
-    clientAction: {
-      type: "OBJECT",
-      required: ["type"],
-      properties: {
-        type: { type: "STRING" },
-        route: { type: "STRING" },
-        items: {
-          type: "ARRAY",
-          items: {
-            type: "OBJECT",
-            required: ["mealId", "portionIdx", "quantity", "guestId"],
-            properties: {
-              mealId: { type: "INTEGER" },
-              portionIdx: { type: "INTEGER" },
-              quantity: { type: "INTEGER" },
-              guestId: { type: "STRING" },
-            },
-          },
-        },
-      },
-    },
-  },
-};
+function safeParseJson(rawText: string): Record<string, unknown> | null {
+  try {
+    const parsed = JSON.parse(rawText);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
 
 function tryParseAssistantJson(candidate: string): LLMJsonOutput | null {
   try {
@@ -357,22 +295,25 @@ async function callGeminiFlash(
   systemPrompt: string,
   conversationMessages: ProviderChatMessage[],
   catalogTitles: { id: number; title: string }[],
-  timeoutMs = GEMINI_PRIMARY_TIMEOUT_MS
+  timeoutMs: number = GEMINI_CONFIG.primaryTimeoutMs
 ): Promise<{ data: LLMJsonOutput | null; providerUsed: string }> {
   try {
-    const contents = conversationMessages.map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
+    const contents = conversationMessages.map((message) => ({
+      role: message.role === "assistant" ? "model" : "user",
+      parts: [{ text: message.content }],
     }));
 
     const isGemini3Or4 = /gemini-[34]/i.test(model);
     const isGemini25 = /gemini-2\.5/i.test(model);
 
-    // Pure responseMimeType: "application/json" avoids Google's 5-12s cold nested responseSchema
-    // grammar-compilation stall while still strictly guaranteeing valid JSON output.
+    // responseMimeType enforces JSON without the cold-start delay of a nested responseSchema.
     const generationConfig: Record<string, unknown> = {
-      temperature: 0.45,
-      maxOutputTokens: isGemini3Or4 ? 3072 : isGemini25 ? 2048 : 1500,
+      temperature: GEMINI_CONFIG.temperature,
+      maxOutputTokens: isGemini3Or4
+        ? GEMINI_CONFIG.maxOutputTokensGen34
+        : isGemini25
+          ? GEMINI_CONFIG.maxOutputTokensGen25
+          : GEMINI_CONFIG.maxOutputTokensDefault,
       responseMimeType: "application/json",
     };
 
@@ -382,7 +323,7 @@ async function callGeminiFlash(
       generationConfig.thinkingConfig = { thinkingBudget: 0 };
     }
 
-    const res = await postJsonOverIPv4(
+    const response = await postJsonOverIPv4(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         "Content-Type": "application/json",
@@ -396,25 +337,32 @@ async function callGeminiFlash(
       timeoutMs
     );
 
-    if (!res.ok) {
+    if (!response.ok) {
       console.warn(
-        `[AIProvider] Gemini (${model}) HTTP ${res.status} (${res.timings}): ${res.bodyText.slice(0, 280)}`
+        `[AIProvider] Gemini (${model}) HTTP ${response.status} (${response.timings}): ${response.bodyText.slice(0, 280)}`
       );
       return { data: null, providerUsed: "offline-fallback" };
     }
 
-    console.info(`[AIProvider] Gemini (${model}) OK (${res.timings})`);
-    const json = JSON.parse(res.bodyText);
+    console.info(`[AIProvider] Gemini (${model}) OK (${response.timings})`);
+    const json = safeParseJson(response.bodyText);
+    if (!json) {
+      console.warn(`[AIProvider] Gemini (${model}) returned invalid JSON body.`);
+      return { data: null, providerUsed: "offline-fallback" };
+    }
+
+    const candidates = Array.isArray(json.candidates) ? json.candidates : [];
+    const firstCandidate = candidates[0] as { content?: { parts?: unknown[] } } | undefined;
     const rawParts: Array<{ text?: string; thought?: boolean }> = Array.isArray(
-      json?.candidates?.[0]?.content?.parts
+      firstCandidate?.content?.parts
     )
-      ? json.candidates[0].content.parts
+      ? (firstCandidate.content.parts as Array<{ text?: string; thought?: boolean }>)
       : [];
 
-    // Skip internal chain-of-thought (`thought: true`) parts emitted by Gemini 2.5 / 3 / 4 models
+    // Skip internal reasoning parts emitted by Gemini thinking models.
     const nonThoughtText = rawParts
-      .filter((p) => !p?.thought && typeof p?.text === "string")
-      .map((p) => p.text!)
+      .filter((part) => !part?.thought && typeof part?.text === "string")
+      .map((part) => part.text!)
       .join("\n")
       .trim();
     const fallbackPartText =
@@ -446,13 +394,14 @@ export async function callConfiguredLLM(
     return { data: null, providerUsed: "offline-fallback" };
   }
 
-  const primaryModel = process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen";
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.5-flash-lite";
+  const primaryModel = process.env.GEMINI_MODEL?.trim() || GEMINI_CONFIG.defaultPrimaryModel;
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() || GEMINI_CONFIG.defaultFallbackModel;
   const geminiChain = Array.from(new Set([primaryModel, fallbackModel].filter(Boolean)));
 
   for (let i = 0; i < geminiChain.length; i++) {
     const candidateModel = geminiChain[i];
-    const candidateTimeout = i === 0 ? GEMINI_PRIMARY_TIMEOUT_MS : GEMINI_FALLBACK_TIMEOUT_MS;
+    const candidateTimeout =
+      i === 0 ? GEMINI_CONFIG.primaryTimeoutMs : GEMINI_CONFIG.fallbackTimeoutMs;
     const attempt = await callGeminiFlash(
       geminiKey,
       candidateModel,

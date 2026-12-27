@@ -1,5 +1,6 @@
 import { ALL_ITEMS, MenuItem } from "@/lib/data";
 import { prisma } from "@/lib/db";
+import { AI_DEFAULTS, AI_LIMITS, withTimeout } from "./config";
 
 export interface ActiveOfferSummary {
   offerId: string;
@@ -21,30 +22,12 @@ interface CacheEntry {
   data: LiveCatalog;
 }
 
-const CATALOG_TTL_MS = 60_000;
-const DB_TIMEOUT_MS = 6_000;
-
 const catalogCache = new Map<string, CacheEntry>();
 const inFlightRefresh = new Map<string, Promise<void>>();
 
 export function clearCatalogCache(): void {
   catalogCache.clear();
   inFlightRefresh.clear();
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("DB timeout")), ms);
-    promise
-      .then((val) => {
-        clearTimeout(timer);
-        resolve(val);
-      })
-      .catch((err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-  });
 }
 
 async function fetchCatalogFromSupabase(restaurantId: string): Promise<LiveCatalog> {
@@ -65,7 +48,8 @@ async function fetchCatalogFromSupabase(restaurantId: string): Promise<LiveCatal
       }),
       prisma.offer.findMany(),
     ]),
-    DB_TIMEOUT_MS
+    AI_LIMITS.catalogDbTimeoutMs,
+    "Catalog DB query"
   );
 
   const activeOffers: ActiveOfferSummary[] = (dbOffers || []).map((o) => ({
@@ -151,7 +135,7 @@ function triggerBackgroundRefresh(restaurantId: string): void {
       if (fresh.source === "supabase" || !existing || existing.data.source !== "supabase") {
         catalogCache.set(restaurantId, {
           fetchedAt: now,
-          expiresAt: now + CATALOG_TTL_MS,
+          expiresAt: now + AI_LIMITS.catalogTtlMs,
           data: fresh,
         });
       }
@@ -166,29 +150,29 @@ function triggerBackgroundRefresh(restaurantId: string): void {
   inFlightRefresh.set(restaurantId, refreshPromise);
 }
 
-export async function getLiveMenuCatalog(restaurantId = "le-bistro"): Promise<LiveCatalog> {
-  const key = restaurantId || "le-bistro";
+export async function getLiveMenuCatalog(
+  restaurantId: string = AI_DEFAULTS.restaurantId
+): Promise<LiveCatalog> {
+  const key = restaurantId || AI_DEFAULTS.restaurantId;
   const now = Date.now();
   const cached = catalogCache.get(key);
 
-  // 1. Fresh cache hit
   if (cached && now < cached.expiresAt) {
     return cached.data;
   }
 
-  // 2. Stale-While-Revalidate: serve previous cached catalog immediately while refreshing in background
+  // Serve cached menu immediately while refreshing in the background.
   if (cached) {
     triggerBackgroundRefresh(key);
     return cached.data;
   }
 
-  // 3. Cold cache: await Supabase (up to 6s timeout)
   try {
     const fresh = await fetchCatalogFromSupabase(key);
     const doneAt = Date.now();
     catalogCache.set(key, {
       fetchedAt: doneAt,
-      expiresAt: doneAt + CATALOG_TTL_MS,
+      expiresAt: doneAt + AI_LIMITS.catalogTtlMs,
       data: fresh,
     });
     return fresh;

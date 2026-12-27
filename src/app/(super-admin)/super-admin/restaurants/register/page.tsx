@@ -21,10 +21,13 @@ import {
   X,
   Layers
 } from "lucide-react";
+import { createRestaurant } from "./actions";
 import { BrandingStep } from "./BrandingStep";
 
 export default function RegisterRestaurantPage() {
   const router = useRouter();
+  const [operatorEmail, setOperatorEmail] = useState("");
+  const [operatorPassword, setOperatorPassword] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -176,6 +179,27 @@ export default function RegisterRestaurantPage() {
 
   const handleNext = () => {
     setError("");
+    if (currentStep === 1 && !formData.restaurant.name.trim()) {
+      setError("Please enter the restaurant name before continuing.");
+      return;
+    }
+    if (currentStep === 2) {
+      if (!formData.admin.email.trim()) {
+        setError("Please enter the admin email address before continuing.");
+        return;
+      }
+      if (!formData.admin.password) {
+        setError("Please enter an initial admin password before continuing.");
+        return;
+      }
+      if (
+        formData.admin.confirmPassword &&
+        formData.admin.password !== formData.admin.confirmPassword
+      ) {
+        setError("Admin passwords do not match.");
+        return;
+      }
+    }
     setCurrentStep(prev => prev + 1);
   };
 
@@ -187,10 +211,46 @@ export default function RegisterRestaurantPage() {
   const handleSubmit = async () => {
     setIsLoading(true);
     setError("");
+
+    if (!formData.restaurant.name.trim()) {
+      setError("Restaurant name is required.");
+      setIsLoading(false);
+      return;
+    }
+
+    if (!formData.admin.email.trim() || !formData.admin.password) {
+      setError("Admin email and password are required.");
+      setIsLoading(false);
+      return;
+    }
+
+    if (
+      formData.admin.confirmPassword &&
+      formData.admin.password !== formData.admin.confirmPassword
+    ) {
+      setError("Admin passwords do not match.");
+      setIsLoading(false);
+      return;
+    }
+
     try {
-      // Save new restaurant into localStorage so it immediately appears in the dashboard
-      if (typeof window !== "undefined") {
-        const generatedId = `mock-${Date.now()}`;
+      if (formData.admin.password !== formData.admin.confirmPassword) {
+        setError("The initial passwords do not match.");
+        return;
+      }
+      const result = await createRestaurant({
+        name: formData.restaurant.name, slug: formData.restaurant.slug,
+        address: formData.branch.address, city: formData.branch.city, phone: formData.restaurant.phone,
+        adminName: [formData.admin.firstName, formData.admin.lastName].join(" ").trim(),
+        username: formData.admin.username, email: formData.admin.email, password: formData.admin.password,
+      }, operatorEmail, operatorPassword);
+      if (!result.restaurantId) {
+        setError(result.error || "Account creation failed.");
+        return;
+      }
+      setOperatorPassword("");
+      try {
+        const generatedId = result.restaurantId;
         const newRestaurantData = {
           id: generatedId,
           name: formData.restaurant.name || "New Restaurant",
@@ -229,12 +289,32 @@ export default function RegisterRestaurantPage() {
         };
 
         localStorage.setItem(`restaurant_details_${generatedId}`, JSON.stringify(newRestaurantData));
+      } catch {
+        // Account creation already succeeded even if browser storage is unavailable.
       }
-
-      await new Promise(resolve => setTimeout(resolve, 800)); // fake loading delay
-      router.push("/super-admin/restaurants");
+      setFormData(prev => ({ ...prev, admin: { ...prev.admin, password: "", confirmPassword: "" } }));
+      setSuccessData({ restaurantId: result.restaurantId, restaurantCode: result.restaurantId });
     } catch (e: any) {
       setError("Failed to submit form: " + e.message);
+      const res = await fetch("/api/restaurants", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        setError(result.error || "Failed to create restaurant.");
+        return;
+      }
+
+      setSuccessData({
+        restaurantId: result.restaurantId,
+        restaurantCode: result.restaurantCode,
+      });
+      router.refresh();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Unknown error";
+      setError("Failed to submit form: " + msg);
     } finally {
       setIsLoading(false);
     }
@@ -252,7 +332,7 @@ export default function RegisterRestaurantPage() {
           </div>
         </div>
         <h2 className="text-3xl font-bold text-white mb-2 drop-shadow-md">Restaurant Registered Successfully!</h2>
-        <p className="text-slate-300 mb-8">The restaurant and initial branch have been configured.</p>
+        <p className="text-slate-300 mb-8">Give the admin their username and initial password privately. They will choose a new password at /adminlogin.</p>
         
         <div className="bg-slate-950/60 border border-slate-700 p-6 rounded-lg text-left space-y-4 mb-8 shadow-[inset_0_2px_10px_rgba(0,0,0,0.3)]">
           <div className="grid grid-cols-2 gap-4">
@@ -275,19 +355,28 @@ export default function RegisterRestaurantPage() {
           </div>
         </div>
 
-        <div className="flex gap-4 justify-center">
+        <div className="flex flex-wrap gap-4 justify-center">
+          <button 
+            onClick={() => {
+              router.push("/super-admin/restaurants");
+              router.refresh();
+            }}
+            className="px-6 py-2 bg-orange-500 hover:bg-orange-400 text-slate-950 rounded-lg font-bold transition-all shadow-[0_0_15px_rgba(249,115,22,0.4)] hover:shadow-[0_0_25px_rgba(249,115,22,0.8)] border border-orange-400/50 cursor-pointer"
+          >
+            View All Restaurants
+          </button>
           <button 
             onClick={() => router.push(`/super-admin/restaurants/${successData.restaurantId}`)}
-            className="px-6 py-2 bg-orange-500 hover:bg-orange-400 text-slate-950 rounded-lg font-bold transition-all shadow-[0_0_15px_rgba(249,115,22,0.4)] hover:shadow-[0_0_25px_rgba(249,115,22,0.8)] border border-orange-400/50"
+            className="px-6 py-2 bg-slate-800/60 hover:bg-slate-700 text-slate-200 rounded-lg font-medium transition-colors border border-slate-600 shadow-[0_4px_12px_rgba(0,0,0,0.1)] cursor-pointer"
           >
-            View Restaurant
+            View Details
           </button>
           <button 
             onClick={() => {
               setSuccessData(null);
               setCurrentStep(1);
             }}
-            className="px-6 py-2 bg-slate-800/60 hover:bg-slate-700 text-slate-200 rounded-lg font-medium transition-colors border border-slate-600 shadow-[0_4px_12px_rgba(0,0,0,0.1)]"
+            className="px-6 py-2 bg-slate-800/60 hover:bg-slate-700 text-slate-200 rounded-lg font-medium transition-colors border border-slate-600 shadow-[0_4px_12px_rgba(0,0,0,0.1)] cursor-pointer"
           >
             Register Another
           </button>
@@ -924,6 +1013,25 @@ export default function RegisterRestaurantPage() {
           </div>
         )}
       </div>
+
+      {currentStep === 7 && (
+        <fieldset className="space-y-3 rounded-lg border p-4">
+          <legend>Confirm your super-admin account</legend>
+          <label className="block">Super-admin email
+            <input type="email" autoComplete="username" className="glass-input block p-2" value={operatorEmail} onChange={e => setOperatorEmail(e.target.value)} />
+          </label>
+          <label className="block">Super-admin password
+            <input type="password" autoComplete="current-password" className="glass-input block p-2" value={operatorPassword} onChange={e => setOperatorPassword(e.target.value)} />
+          </label>
+        </fieldset>
+      )}
+      {/* Bottom Error Banner (visible near Submit button) */}
+      {error && (
+        <div className="bg-red-500/10 p-3.5 sm:p-4 rounded-xl border border-red-500/30 shadow-[0_0_15px_rgba(239,68,68,0.1)] backdrop-blur-sm flex items-center gap-2.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-red-500 flex-shrink-0" />
+          <span className="text-red-600 dark:text-slate-200 text-sm font-medium">{error}</span>
+        </div>
+      )}
 
       {/* Navigation Buttons */}
       <div className="flex justify-between items-center pt-4">

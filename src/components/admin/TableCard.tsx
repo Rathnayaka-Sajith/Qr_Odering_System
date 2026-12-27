@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { RestaurantTable } from '@/lib/admin-mock-data';
+import { RestaurantTable } from '@/lib/admin-data';
 import { 
   SlidersHorizontal, QrCode, Printer, MoreHorizontal, X,
   Umbrella, Utensils, Sofa, Wine, DoorOpen,
@@ -69,7 +69,7 @@ export default function TableCard({ table, onEdit, onDownloadQR, onPrintQR, onVi
               {getIcon()}
             </div>
             <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
-              {table.location} &bull; {table.subLocation}
+              {table.location}
             </p>
           </div>
         </div>

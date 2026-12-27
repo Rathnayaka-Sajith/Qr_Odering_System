@@ -1,6 +1,6 @@
 'use client';
 
-import { AdminMenuItem } from '@/lib/admin-mock-data';
+import { AdminMenuItem } from '@/lib/admin-data';
 import SoldOutToggle from './SoldOutToggle';
 import { Pencil, Trash2, ImageIcon } from 'lucide-react';
 

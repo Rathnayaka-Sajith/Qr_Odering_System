@@ -1,4 +1,5 @@
 import { ALL_ITEMS, MenuItem } from "@/lib/data";
+import { AI_DEFAULTS, AI_LIMITS } from "./config";
 
 export function resolveMealIdFromTitle(rawTitle: string): number | undefined {
   const lower = rawTitle.trim().toLowerCase();
@@ -74,7 +75,7 @@ export const DEFAULT_TABLE_MEMORY: TableAIMemory = {
   partySize: null,
   pendingOrder: null,
   waiterNotes: [],
-  guests: [{ id: "g1", label: "Guest 1" }],
+  guests: [{ id: AI_DEFAULTS.primaryGuestId, label: AI_DEFAULTS.primaryGuestLabel }],
   sharedPrefs: [],
   budgetLimit: null,
   orderedItems: [],
@@ -121,10 +122,10 @@ export function buildSparseGuest(raw: {
   const label =
     typeof raw.label === "string" && raw.label.trim()
       ? raw.label.trim()
-      : id === "g2"
-        ? "Guest 2"
-        : id === "g1"
-          ? "Guest 1"
+      : id === AI_DEFAULTS.secondaryGuestId
+        ? AI_DEFAULTS.secondaryGuestLabel
+        : id === AI_DEFAULTS.primaryGuestId
+          ? AI_DEFAULTS.primaryGuestLabel
           : id;
 
   const profile: GuestProfile = { id, label };
@@ -191,11 +192,13 @@ export function normalizeTableMemory(raw: unknown): TableAIMemory {
     );
 
   if (guests.length === 0) {
-    guests.push({ id: "g1", label: "Guest 1" });
+    guests.push({ id: AI_DEFAULTS.primaryGuestId, label: AI_DEFAULTS.primaryGuestLabel });
   }
 
   const waiterNotes = Array.isArray(obj.waiterNotes)
-    ? Array.from(new Set(obj.waiterNotes.map((n) => String(n).trim()).filter(Boolean))).slice(-25)
+    ? Array.from(new Set(obj.waiterNotes.map((note) => String(note).trim()).filter(Boolean))).slice(
+        -AI_LIMITS.maxWaiterNotes
+      )
     : [];
 
   return {
@@ -272,10 +275,12 @@ export function applyMemoryPatch(current: TableAIMemory, patch?: MemoryPatch): T
     .map((n) => String(n).trim())
     .filter(Boolean);
 
-  const nextWaiterNotes = Array.from(new Set([...base.waiterNotes, ...incomingNotes])).slice(-25);
+  const nextWaiterNotes = Array.from(new Set([...base.waiterNotes, ...incomingNotes])).slice(
+    -AI_LIMITS.maxWaiterNotes
+  );
 
   const nextSharedPrefs = Array.isArray(patch.addSharedPrefs)
-    ? Array.from(new Set([...base.sharedPrefs, ...patch.addSharedPrefs.map((p) => p.trim()).filter(Boolean)]))
+    ? Array.from(new Set([...base.sharedPrefs, ...patch.addSharedPrefs.map((pref) => pref.trim()).filter(Boolean)]))
     : base.sharedPrefs;
 
   const nextBudget =
@@ -287,11 +292,11 @@ export function applyMemoryPatch(current: TableAIMemory, patch?: MemoryPatch): T
       : base.partySize;
 
   if (nextPartySize && nextPartySize > 1) {
-    const cappedPartySize = Math.min(nextPartySize, 20);
+    const cappedPartySize = Math.min(nextPartySize, AI_LIMITS.maxPartySize);
     for (let i = 1; i <= cappedPartySize; i++) {
-      const gid = `g${i}`;
-      if (!nextGuests.some((g) => g.id === gid)) {
-        nextGuests.push({ id: gid, label: `Guest ${i}` });
+      const guestId = `g${i}`;
+      if (!nextGuests.some((guest) => guest.id === guestId)) {
+        nextGuests.push({ id: guestId, label: `Guest ${i}` });
       }
     }
   }

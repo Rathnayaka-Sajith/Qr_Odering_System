@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import { MenuItem } from "@/lib/data";
+import { AI_DEFAULTS, BILLING_CONFIG } from "@/lib/ai/config";
 import {
   DEFAULT_TABLE_MEMORY,
   OrderedItemRecord,
@@ -48,8 +49,6 @@ interface AIAssistantSharedState {
   resetSession: () => void;
 }
 
-const DEFAULT_SESSION_ID = "ORD-7548214";
-
 const DEFAULT_INITIAL_MESSAGES: ChatMessage[] = [
   {
     id: "1",
@@ -61,12 +60,12 @@ const DEFAULT_INITIAL_MESSAGES: ChatMessage[] = [
 const AIAssistantContext = createContext<AIAssistantSharedState | undefined>(undefined);
 
 export function AIAssistantProvider({ children }: { children: ReactNode }) {
-  const [sessionId, setSessionId] = useState<string>(DEFAULT_SESSION_ID);
-  const [guestId, setGuestId] = useState<string>("g1");
+  const [sessionId, setSessionId] = useState<string>(AI_DEFAULTS.sessionId);
+  const [guestId, setGuestId] = useState<string>(AI_DEFAULTS.primaryGuestId);
   const [messages, setMessages] = useState<ChatMessage[]>(DEFAULT_INITIAL_MESSAGES);
   const [lastViewedMeal, setLastViewedMeal] = useState<MenuItem | null>(null);
   const [pendingMealToOpen, setPendingMealToOpen] = useState<MenuItem | null>(null);
-  const [tipPercent, setTipPercent] = useState<number>(7);
+  const [tipPercent, setTipPercent] = useState<number>(BILLING_CONFIG.defaultTipPercent);
   const [paymentState, setPaymentState] = useState<
     "idle" | "processing" | "success" | "failure" | "cancelled"
   >("idle");
@@ -102,7 +101,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
 
   // Resolve optional ?session= / ?guest= from URL and hydrate from Supabase OrderSession
   useEffect(() => {
-    let activeSession = DEFAULT_SESSION_ID;
+    let activeSession: string = AI_DEFAULTS.sessionId;
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const urlSession = params.get("session")?.trim();
@@ -131,7 +130,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
         title: item.title,
         price: item.price,
         quantity: item.quantity,
-        guestId: item.guestId || guestId || "g1",
+        guestId: item.guestId || guestId || AI_DEFAULTS.primaryGuestId,
         orderedAt: nowIso,
       }));
 
@@ -140,17 +139,16 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
         orderedItems: [...prev.orderedItems, ...newRecords],
       }));
 
-      // Persist orderedItems directly into Supabase OrderSession.aiMemory
       fetch("/api/ai-assistant", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sessionId,
-          items: cartItems.map((c) => ({
-            title: c.title,
-            price: c.price,
-            quantity: c.quantity,
-            guestId: c.guestId || guestId || "g1",
+          items: cartItems.map((cartItem) => ({
+            title: cartItem.title,
+            price: cartItem.price,
+            quantity: cartItem.quantity,
+            guestId: cartItem.guestId || guestId || AI_DEFAULTS.primaryGuestId,
           })),
         }),
       }).catch((err) => {

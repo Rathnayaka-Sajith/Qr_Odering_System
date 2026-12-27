@@ -3,9 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 // Assuming dbFields exists in this location based on requirements
-import { dbFields } from '@/lib/admin-mock-data';
+import { dbFields } from '@/lib/admin-data';
 
-const fields = dbFields.map((f: any) => ({
+const fields = dbFields.map((f) => ({
   id: f.field.toLowerCase().replace(/\s+/g, '_'),
   label: f.field,
   required: f.required
@@ -25,7 +25,7 @@ export default function ColumnMapper({ csvHeaders, onMappingComplete }: ColumnMa
     
     fields.forEach(field => {
       // Find a matching header (case insensitive, partial match)
-      const match = csvHeaders.find(h => h.toLowerCase().includes(field.id.toLowerCase()));
+      const match = csvHeaders.find(h => h.toLowerCase().replace(/\s+/g, '_') === field.id);
       if (match) {
         initialMapping[field.id] = match;
       }
@@ -36,13 +36,7 @@ export default function ColumnMapper({ csvHeaders, onMappingComplete }: ColumnMa
 
   // Check if mapping is complete (all required fields are mapped)
   useEffect(() => {
-    const isComplete = fields
-      .filter(f => f.required)
-      .every(f => mapping[f.id]);
-      
-    if (isComplete) {
-      onMappingComplete(mapping);
-    }
+    onMappingComplete(mapping);
   }, [mapping, onMappingComplete]);
 
   const handleSelect = (fieldId: string, headerName: string) => {

@@ -6,6 +6,13 @@ import { ALL_ITEMS, MenuItem } from "@/lib/data";
 import { useCart } from "@/app/(customer)/CartContext";
 import { useAIAssistant, ChatMessage } from "@/context/AIAssistantContext";
 import { usePathname, useParams, useRouter } from "next/navigation";
+import {
+  AI_DEFAULTS,
+  AI_LIMITS,
+  BILLING_CONFIG,
+  CURRY_SIDE_DISH_IDS,
+  PLAIN_BASE_DISH_IDS,
+} from "@/lib/ai/config";
 import { resolveMealIdFromTitle } from "@/lib/ai/types";
 
 interface AppContext {
@@ -24,9 +31,6 @@ interface AIAssistantModalProps {
   currentContext?: AppContext;
   originPos?: { x: number; y: number } | null;
 }
-
-const PLAIN_BASE_IDS = new Set([2, 3, 5]);
-const CURRY_SIDE_IDS = new Set([7, 8, 9, 11]);
 
 export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentContext, originPos }: AIAssistantModalProps) {
   const [inputText, setInputText] = useState("");
@@ -131,8 +135,8 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
         ...orderedItems.map((o) => o.mealId ?? resolveMealIdFromTitle(o.title)).filter((id): id is number => id !== undefined),
       ])
     );
-    const hasPlainBase = pickedIds.some((id) => PLAIN_BASE_IDS.has(id));
-    const hasCurry = pickedIds.some((id) => CURRY_SIDE_IDS.has(id));
+    const hasPlainBase = pickedIds.some((id) => PLAIN_BASE_DISH_IDS.has(id));
+    const hasCurry = pickedIds.some((id) => CURRY_SIDE_DISH_IDS.has(id));
     const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
     if (hasCoconutRestriction) {
@@ -186,12 +190,12 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
     abortControllerRef.current = controller;
 
     try {
-      const restaurantId = (params?.restaurantId as string) || "le-bistro";
-      const sessionId = sharedAI?.sessionId || "ORD-7548214";
-      const guestId = sharedAI?.guestId || "g1";
+      const restaurantId = (params?.restaurantId as string) || AI_DEFAULTS.restaurantId;
+      const sessionId = sharedAI?.sessionId || AI_DEFAULTS.sessionId;
+      const guestId = sharedAI?.guestId || AI_DEFAULTS.primaryGuestId;
       const activeDishId = currentContext?.selectedMeal?.id ?? null;
 
-      // Lean payload: server loads authoritative memory & last 16 turns from Supabase OrderSession
+      // Send only lean session IDs and live cart; server loads memory and history from Supabase.
       const response = await fetch("/api/ai-assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -205,11 +209,11 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
             sessionId,
             guestId,
             restaurantId,
-            tableNumber: 12,
+            tableNumber: AI_DEFAULTS.tableNumber,
             currentRoute: getCurrentRoute(),
             activeCategory: currentContext?.activeCategory || "All",
             searchQuery: currentContext?.searchQuery || "",
-            cartItemCount: cart.reduce((sum, i) => sum + i.quantity, 0),
+            cartItemCount: cart.reduce((sum, item) => sum + item.quantity, 0),
             activeDishId,
             selectedPortionIdx: currentContext?.selectedPortionIdx ?? 0,
             modalQuantity: currentContext?.modalQuantity ?? 1,
@@ -221,7 +225,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
               quantity: item.quantity,
               guestId: item.guestId || guestId,
             })),
-            tipPercent: sharedAI?.tipPercent ?? 7,
+            tipPercent: sharedAI?.tipPercent ?? BILLING_CONFIG.defaultTipPercent,
             paymentState: sharedAI?.paymentState ?? "idle",
             paymentError: sharedAI?.paymentError ?? "",
           },
@@ -260,15 +264,21 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
               : [];
 
         for (const actionItem of itemsToAdd) {
-          const meal = ALL_ITEMS.find(i => i.id === Number(actionItem.mealId));
+          const meal = ALL_ITEMS.find((item) => item.id === Number(actionItem.mealId));
           if (meal) {
-            const pIdx = Number(actionItem.portionIdx || 0);
-            const portion = meal.portions[pIdx] || meal.portions[0];
-            const qty = Number(actionItem.quantity || 1);
+            const portionIndex = Math.max(
+              0,
+              Math.min(meal.portions.length - 1, Number(actionItem.portionIdx || 0))
+            );
+            const portion = meal.portions[portionIndex] || meal.portions[0];
+            const quantity = Math.max(
+              1,
+              Math.min(AI_LIMITS.maxCartItemQuantity, Number(actionItem.quantity || 1))
+            );
             const targetGuestId = actionItem.guestId || guestId;
-            for (let i = 0; i < qty; i++) {
+            for (let i = 0; i < quantity; i++) {
               addToCart({
-                id: parseInt(`${meal.id}${pIdx}`),
+                id: parseInt(`${meal.id}${portionIndex}`, 10),
                 title: `${meal.title} (${portion.name})`,
                 price: portion.price,
                 image: meal.image,
@@ -278,9 +288,9 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
           }
         }
       } else if (data.clientAction && data.clientAction.type === "NAVIGATE" && data.clientAction.route) {
-        const rId = (params?.restaurantId as string) || "le-bistro";
+        const restaurantId = (params?.restaurantId as string) || AI_DEFAULTS.restaurantId;
         handleClose();
-        router.push(`/${rId}/${data.clientAction.route}`);
+        router.push(`/${restaurantId}/${data.clientAction.route}`);
       }
 
       setMessages(prev => [
@@ -301,8 +311,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
         {
           id: (Date.now() + 1).toString(),
           role: "ai",
-          text: "Here are some of our signature Sri Lankan dishes you can explore right now!",
-          suggestions: ALL_ITEMS.slice(0, 2),
+          text: "Sorry, I couldn't reach the assistant right now. Please try sending your message again.",
         },
       ]);
     } finally {

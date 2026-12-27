@@ -1,16 +1,17 @@
 'use client';
 
+import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
+
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { mockDashboardStats } from '@/lib/admin-mock-data';
 import { useNav } from '@/context/NavContext';
 import { 
   LayoutDashboard, 
   Grid3X3, 
   ShoppingCart, 
   UtensilsCrossed, 
-  DollarSign, 
+  Banknote, 
   ArrowUpRight, 
   ArrowDownRight,
   Upload,
@@ -20,7 +21,52 @@ import {
 export default function DashboardPage() {
   const router = useRouter();
   const { collapseNav, restoreNav } = useNav();
-  const statIcons = [Grid3X3, ShoppingCart, UtensilsCrossed, DollarSign];
+  const statIcons = [Grid3X3, ShoppingCart, UtensilsCrossed, Banknote];
+  const [statsCards, setStatsCards] = useState<{ label: string; value: string }[]>([]);
+  const [statsError, setStatsError] = useState('');
+  const [tablesDetailedData, setTablesDetailedData] = useState<{ total: number; occupied: string[]; available: string[]; reserved: string[] }>({
+    total: 0, occupied: [], available: [], reserved: [],
+  });
+  const [activeOrdersData, setActiveOrdersData] = useState<{ id: string; table: string; status: string; time: string }[]>([]);
+  const [revenueData, setRevenueData] = useState<{ id: string; amount: string; method: string; time: string }[]>([]);
+  const todayRevenue = statsCards.find(s => s.label === "Today's Revenue")?.value;
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/stats')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        if (!data?.stats) throw new Error('Statistics unavailable');
+        setStatsCards([
+          { label: 'Total Tables', value: String(data.stats.totalTables) },
+          { label: 'Active Orders', value: String(data.stats.activeOrders) },
+          { label: 'Menu Items', value: String(data.stats.menuItems) },
+          { label: "Today's Revenue", value: data.stats.todayRevenue },
+        ]);
+        if (data.tablesDetailed) setTablesDetailedData(data.tablesDetailed);
+        if (data.activeOrders) setActiveOrdersData(data.activeOrders);
+        if (data.transactions) setRevenueData(data.transactions);
+      })
+      .catch(() => { if (active) setStatsError('Dashboard totals could not be loaded. Refresh to try again.'); });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const [greeting, setGreeting] = useState(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  });
+
+  useEffect(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) setGreeting('Good morning');
+    else if (hour < 18) setGreeting('Good afternoon');
+    else setGreeting('Good evening');
+  }, []);
 
   const [showTablesPopup, setShowTablesPopup] = useState(false);
   const [showOrdersPopup, setShowOrdersPopup] = useState(false);
@@ -37,28 +83,6 @@ export default function DashboardPage() {
     }
   }, [isAnyPopupOpen, collapseNav, restoreNav]);
 
-  // Mock data for popups
-  const tablesDetailedData = {
-    total: 24,
-    occupied: ['Table 4', 'Table 7', 'Table 12', 'Table 15', 'Patio 2', 'Patio 3', 'Booth 1', 'Booth 2'],
-    available: ['Table 1', 'Table 2', 'Table 3', 'Table 5', 'Table 6', 'Table 8', 'Table 9', 'Table 10', 'Table 11', 'Table 14', 'Patio 1', 'Patio 4', 'Booth 3', 'Booth 4'],
-    reserved: ['Table 13', 'Booth 5']
-  };
-
-  const activeOrdersData = [
-    { id: 'ORD-1029', table: 'Table 4', status: 'Preparing', time: '10 min ago' },
-    { id: 'ORD-1030', table: 'Table 7', status: 'Ready', time: '2 min ago' },
-    { id: 'ORD-1031', table: 'Table 12', status: 'Received', time: 'Just now' },
-    { id: 'ORD-1032', table: 'Patio 2', status: 'Preparing', time: '15 min ago' },
-  ];
-
-  const revenueData = Array.from({ length: 15 }).map((_, i) => ({
-    id: `TXN-${9000 + i}`,
-    amount: (Math.random() * 50 + 15).toFixed(2),
-    method: Math.random() > 0.4 ? 'Card' : 'Cash',
-    time: `${Math.floor(Math.random() * 12 + 1)}:${Math.floor(Math.random() * 50 + 10)} PM`
-  }));
-
   const handleStatClick = (index: number) => {
     if (index === 0) setShowTablesPopup(true);
     if (index === 1) setShowOrdersPopup(true);
@@ -68,19 +92,17 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-8 animate-fadeIn">
+      {statsError && <p role="alert">{statsError}</p>}
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
-          Good evening, Admin
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight" suppressHydrationWarning>
+          {greeting}, Admin
         </h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Here's what's happening with your restaurant today.
-        </p>
       </div>
 
+      {!statsError && statsCards.length === 0 && <AdminSkeleton view="dashboard" />}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {mockDashboardStats.map((stat, index) => {
+        {statsCards.map((stat, index) => {
           const Icon = statIcons[index] || LayoutDashboard;
-          const isPositive = stat.change.startsWith('+');
 
           return (
             <button 
@@ -131,14 +153,14 @@ export default function DashboardPage() {
           </Link>
 
           <Link 
-            href="/dashboard/menu-sync"
+            href="/dashboard/import"
             className="glass-card rounded-2xl hover:scale-[1.02] p-5 group flex items-center gap-4 cursor-pointer"
           >
             <div className="w-10 h-10 rounded-xl bg-orange-500/10 dark:bg-orange-500/20 border border-orange-500/20 flex items-center justify-center group-hover:bg-orange-500/20 dark:group-hover:bg-orange-500/30 transition-colors">
               <Upload className="w-5 h-5 text-gray-500 dark:text-gray-400 group-hover:text-orange-500 transition-colors" />
             </div>
             <span className="font-medium text-gray-700 dark:text-gray-200 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
-              Menu Sync
+              Import
             </span>
           </Link>
         </div>
@@ -267,7 +289,7 @@ export default function DashboardPage() {
           <div className="glass-modal rounded-3xl w-full max-w-md border border-white/20 dark:border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-scaleIn">
             <div className="px-6 py-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center bg-white/30 dark:bg-white/5">
               <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <DollarSign className="w-5 h-5 text-orange-500" />
+                <Banknote className="w-5 h-5 text-orange-500" />
                 Today's Revenue
               </h3>
               <button 
@@ -279,7 +301,7 @@ export default function DashboardPage() {
             </div>
             <div className="p-6 bg-orange-500/10 dark:bg-orange-500/20 flex flex-col items-center justify-center border-b border-white/20 dark:border-white/10 backdrop-blur-md">
               <span className="text-sm font-medium text-orange-600 dark:text-orange-400 mb-1">Total Collections</span>
-              <span className="text-4xl font-bold text-gray-900 dark:text-white">$1,248.50</span>
+              <span className="text-4xl font-bold text-gray-900 dark:text-white">{todayRevenue}</span>
             </div>
             <div className="p-4 overflow-y-auto space-y-2">
               {revenueData.map((tx, i) => (
@@ -290,14 +312,14 @@ export default function DashboardPage() {
                         ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/20' 
                         : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                     }`}>
-                      {tx.method === 'Card' ? 'CC' : '$$'}
+                      {tx.method}
                     </div>
                     <div>
                       <p className="font-medium text-gray-900 dark:text-white">{tx.id}</p>
                       <p className="text-xs text-gray-500 dark:text-gray-400">{tx.time}</p>
                     </div>
                   </div>
-                  <span className="font-bold text-gray-900 dark:text-white">+${tx.amount}</span>
+                  <span className="font-bold text-gray-900 dark:text-white">+Rs. {tx.amount}</span>
                 </div>
               ))}
             </div>
