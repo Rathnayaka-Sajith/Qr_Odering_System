@@ -1,5 +1,6 @@
 import type { PaymentMethod, PaymentStatus } from '@/generated/prisma/enums';
 
+/** Human-readable display labels for each kitchen order status. */
 export const orderStatusLabels = {
   PLACED: 'Order placed',
   CONFIRMED: 'Confirmed',
@@ -11,6 +12,7 @@ export const orderStatusLabels = {
 
 export type OrderStatus = keyof typeof orderStatusLabels;
 
+/** Valid forward transitions in the admin kitchen workflow. */
 export const nextOrderStatus: Partial<Record<OrderStatus, OrderStatus>> = {
   PLACED: 'CONFIRMED',
   CONFIRMED: 'PREPARING',
@@ -18,6 +20,7 @@ export const nextOrderStatus: Partial<Record<OrderStatus, OrderStatus>> = {
   PREPARED: 'SERVED',
 };
 
+/** Order summary shape returned by `/api/admin/orders`. */
 export type AdminOrder = {
   id: string;
   table: number;

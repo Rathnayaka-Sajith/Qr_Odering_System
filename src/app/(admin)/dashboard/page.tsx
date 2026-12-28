@@ -18,18 +18,39 @@ import {
   X
 } from 'lucide-react';
 
+type StatKey = 'tables' | 'orders' | 'menu' | 'revenue';
+
+interface StatCardItem {
+  key: StatKey;
+  label: string;
+  value: string;
+}
+
+const STAT_ICONS: Record<StatKey, typeof Grid3X3> = {
+  tables: Grid3X3,
+  orders: ShoppingCart,
+  menu: UtensilsCrossed,
+  revenue: Banknote,
+};
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const { collapseNav, restoreNav } = useNav();
-  const statIcons = [Grid3X3, ShoppingCart, UtensilsCrossed, Banknote];
-  const [statsCards, setStatsCards] = useState<{ label: string; value: string }[]>([]);
+  const [statsCards, setStatsCards] = useState<StatCardItem[]>([]);
   const [statsError, setStatsError] = useState('');
   const [tablesDetailedData, setTablesDetailedData] = useState<{ total: number; occupied: string[]; available: string[]; reserved: string[] }>({
     total: 0, occupied: [], available: [], reserved: [],
   });
   const [activeOrdersData, setActiveOrdersData] = useState<{ id: string; table: string; status: string; time: string }[]>([]);
   const [revenueData, setRevenueData] = useState<{ id: string; amount: string; method: string; time: string }[]>([]);
-  const todayRevenue = statsCards.find(s => s.label === "Today's Revenue")?.value;
+  const todayRevenue = statsCards.find(s => s.key === 'revenue')?.value;
 
   useEffect(() => {
     let active = true;
@@ -39,10 +60,10 @@ export default function DashboardPage() {
         if (!active) return;
         if (!data?.stats) throw new Error('Statistics unavailable');
         setStatsCards([
-          { label: 'Total Tables', value: String(data.stats.totalTables) },
-          { label: 'Active Orders', value: String(data.stats.activeOrders) },
-          { label: 'Menu Items', value: String(data.stats.menuItems) },
-          { label: "Today's Revenue", value: data.stats.todayRevenue },
+          { key: 'tables', label: 'Total Tables', value: String(data.stats.totalTables) },
+          { key: 'orders', label: 'Active Orders', value: String(data.stats.activeOrders) },
+          { key: 'menu', label: 'Menu Items', value: String(data.stats.menuItems) },
+          { key: 'revenue', label: "Today's Revenue", value: data.stats.todayRevenue },
         ]);
         if (data.tablesDetailed) setTablesDetailedData(data.tablesDetailed);
         if (data.activeOrders) setActiveOrdersData(data.activeOrders);
@@ -54,19 +75,7 @@ export default function DashboardPage() {
     };
   }, []);
 
-  const [greeting, setGreeting] = useState(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
-  });
-
-  useEffect(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) setGreeting('Good morning');
-    else if (hour < 18) setGreeting('Good afternoon');
-    else setGreeting('Good evening');
-  }, []);
+  const [greeting] = useState(getGreeting);
 
   const [showTablesPopup, setShowTablesPopup] = useState(false);
   const [showOrdersPopup, setShowOrdersPopup] = useState(false);
@@ -83,11 +92,11 @@ export default function DashboardPage() {
     }
   }, [isAnyPopupOpen, collapseNav, restoreNav]);
 
-  const handleStatClick = (index: number) => {
-    if (index === 0) setShowTablesPopup(true);
-    if (index === 1) setShowOrdersPopup(true);
-    if (index === 2) router.push('/dashboard/menu');
-    if (index === 3) setShowRevenuePopup(true);
+  const handleStatClick = (key: StatKey) => {
+    if (key === 'tables') setShowTablesPopup(true);
+    if (key === 'orders') setShowOrdersPopup(true);
+    if (key === 'menu') router.push('/dashboard/menu');
+    if (key === 'revenue') setShowRevenuePopup(true);
   };
 
   return (
@@ -101,13 +110,13 @@ export default function DashboardPage() {
 
       {!statsError && statsCards.length === 0 && <AdminSkeleton view="dashboard" />}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {statsCards.map((stat, index) => {
-          const Icon = statIcons[index] || LayoutDashboard;
+        {statsCards.map((stat) => {
+          const Icon = STAT_ICONS[stat.key] || LayoutDashboard;
 
           return (
             <button 
-              key={index}
-              onClick={() => handleStatClick(index)}
+              key={stat.key}
+              onClick={() => handleStatClick(stat.key)}
               className="text-left glass-card p-6 hover:scale-[1.03] focus:outline-none focus:ring-2 focus:ring-orange-500/50 rounded-2xl cursor-pointer"
             >
               <div className="flex items-start justify-between">

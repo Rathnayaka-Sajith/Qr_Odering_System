@@ -1,6 +1,12 @@
 import type { AvailabilityStatus, TableStatus as PrismaTableStatus } from '@/generated/prisma/enums';
 import type { AdminMenuItem, RestaurantTable, TableStatus } from '@/lib/admin-data';
 
+export const DEFAULT_TABLE_SEATS = 4;
+export const DEFAULT_TABLE_SHAPE = 'Square';
+export const DEFAULT_TABLE_LOCATION = 'Main Hall';
+export const DEFAULT_MENU_CATEGORY = 'Main Course';
+
+/** Maps a Prisma `TableStatus` enum value to the lowercase admin UI status. */
 export function mapPrismaTableStatus(status: PrismaTableStatus): TableStatus {
   switch (status) {
     case 'OCCUPIED':
@@ -13,6 +19,7 @@ export function mapPrismaTableStatus(status: PrismaTableStatus): TableStatus {
   }
 }
 
+/** Maps an admin UI table status string to the corresponding Prisma `TableStatus` enum. */
 export function mapUiTableStatus(status?: string): PrismaTableStatus {
   switch ((status || '').toLowerCase()) {
     case 'occupied':
@@ -27,6 +34,7 @@ export function mapUiTableStatus(status?: string): PrismaTableStatus {
   }
 }
 
+/** Infers a table card icon key from the table's dining zone/location label. */
 export function inferTypeIcon(location: string): RestaurantTable['typeIcon'] {
   const loc = location.toLowerCase();
   if (loc.includes('patio') || loc.includes('outdoor')) return 'umbrella';
@@ -36,6 +44,7 @@ export function inferTypeIcon(location: string): RestaurantTable['typeIcon'] {
   return 'utensils';
 }
 
+/** Transforms a database `RestaurantTable` record into the admin UI `RestaurantTable` shape. */
 export function mapDbTableToUi(t: {
   TableID: string;
   TableNumber: number;
@@ -60,6 +69,7 @@ export function mapDbTableToUi(t: {
   };
 }
 
+/** Transforms a database `MenuItem` record into the admin UI `AdminMenuItem` shape. */
 export function mapDbMenuToUi(m: {
   ItemID: string;
   Name: string;
@@ -73,13 +83,14 @@ export function mapDbMenuToUi(m: {
     id: m.ItemID,
     name: m.Name,
     description: m.Description || '',
-    category: m.Category || 'Main Course',
+    category: m.Category || DEFAULT_MENU_CATEGORY,
     price: Number(m.Price),
     image: m.ImageURL || '',
     soldOut: m.AvailabilityStatus === 'SOLD_OUT',
   };
 }
 
+/** Extracts a positive integer table number from a table name (e.g. `"Table 12"` -> `12`). */
 export function parseTableNumber(name?: string): number | null {
   if (!name) return null;
   const match = name.match(/\d+/);

@@ -16,6 +16,7 @@ export default function MenuManagementPage() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<AdminMenuItem | null>(null);
+  const [actionError, setActionError] = useState('');
   const { collapseNav, restoreNav } = useNav();
 
   useEffect(() => {
@@ -63,35 +64,46 @@ export default function MenuManagementPage() {
   };
 
   const handleDelete = async (item: AdminMenuItem) => {
-    if (confirm(`Are you sure you want to delete "${item.name}"?`)) {
-      try {
-        const res = await fetch(`/api/admin/menu/${item.id}`, { method: 'DELETE' });
-        if (res.ok) {
-          setItems((prev) => prev.filter((i) => i.id !== item.id));
-        }
-      } catch (err) {
-        console.error('Failed to delete menu item:', err);
+    if (!confirm(`Are you sure you want to delete "${item.name}"?`)) return;
+    setActionError('');
+    try {
+      const res = await fetch(`/api/admin/menu/${item.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setActionError(data.error || `Could not delete "${item.name}".`);
+        return;
       }
+      setItems((prev) => prev.filter((i) => i.id !== item.id));
+    } catch {
+      setActionError(`Network error while deleting "${item.name}".`);
     }
   };
 
   const handleToggleSoldOut = async (item: AdminMenuItem) => {
     const nextSoldOut = !item.soldOut;
+    setActionError('');
     setItems((prev) =>
       prev.map((i) => (i.id === item.id ? { ...i, soldOut: nextSoldOut } : i))
     );
     try {
-      await fetch(`/api/admin/menu/${item.id}`, {
+      const res = await fetch(`/api/admin/menu/${item.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ soldOut: nextSoldOut }),
       });
-    } catch (err) {
-      console.error('Failed to toggle soldOut:', err);
+      if (!res.ok) {
+        throw new Error('Request failed');
+      }
+    } catch {
+      setItems((prev) =>
+        prev.map((i) => (i.id === item.id ? { ...i, soldOut: item.soldOut } : i))
+      );
+      setActionError(`Could not update availability for "${item.name}".`);
     }
   };
 
   const handleSave = async (data: Partial<AdminMenuItem>) => {
+    setActionError('');
     try {
       if (editingItem) {
         const res = await fetch(`/api/admin/menu/${editingItem.id}`, {
@@ -99,23 +111,27 @@ export default function MenuManagementPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data),
         });
-        if (res.ok) {
-          const result = await res.json();
-          setItems((prev) => prev.map((i) => (i.id === editingItem.id ? result.item : i)));
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setActionError(result.error || 'Failed to update menu item.');
+          return;
         }
+        setItems((prev) => prev.map((i) => (i.id === editingItem.id ? result.item : i)));
       } else {
         const res = await fetch('/api/admin/menu', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data),
         });
-        if (res.ok) {
-          const result = await res.json();
-          setItems((prev) => [...prev, result.item]);
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setActionError(result.error || 'Failed to create menu item.');
+          return;
         }
+        setItems((prev) => [...prev, result.item]);
       }
-    } catch (err) {
-      console.error('Failed to save menu item:', err);
+    } catch {
+      setActionError('Network error while saving menu item.');
     }
     setIsModalOpen(false);
     setEditingItem(null);
@@ -145,6 +161,7 @@ export default function MenuManagementPage() {
         </button>
       </div>
 
+      {actionError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{actionError}</p>}
       {loadState === 'loading' && <AdminSkeleton view="menu" />}
       {loadState === 'error' && <p role="alert">Could not load menu items. Refresh to try again.</p>}
       {loadState === 'ready' && (
