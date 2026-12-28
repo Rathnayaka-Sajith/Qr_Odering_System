@@ -29,6 +29,15 @@ export async function PATCH(
       return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
     }
 
+    let parsedSeats: number | undefined;
+    if (body.seats !== undefined && body.seats !== '') {
+      const seatCount = Number(body.seats);
+      if (!Number.isInteger(seatCount) || seatCount < 1) {
+        return NextResponse.json({ error: 'Seats must be a whole number of at least 1.' }, { status: 400 });
+      }
+      parsedSeats = seatCount;
+    }
+
     const parsedNumber = parseTableNumber(body.name);
 
     const updated = await prisma.restaurantTable.update({
@@ -36,7 +45,7 @@ export async function PATCH(
       data: {
         ...(parsedNumber ? { TableNumber: parsedNumber } : {}),
         ...(body.status !== undefined ? { Status: mapUiTableStatus(body.status) } : {}),
-        ...(body.seats !== undefined ? { Seats: Number(body.seats) > 0 ? Number(body.seats) : DEFAULT_TABLE_SEATS } : {}),
+        ...(parsedSeats !== undefined ? { Seats: parsedSeats } : {}),
         ...(body.shape !== undefined ? { Shape: body.shape || DEFAULT_TABLE_SHAPE } : {}),
         ...(body.location !== undefined ? { Location: body.location || DEFAULT_TABLE_LOCATION } : {}),
       },

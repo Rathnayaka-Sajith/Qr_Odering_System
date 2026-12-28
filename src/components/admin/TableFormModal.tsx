@@ -8,7 +8,7 @@ interface TableFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   table?: RestaurantTable | null;
-  onSave: (table: Partial<RestaurantTable>) => void;
+  onSave: (table: Partial<RestaurantTable>) => Promise<boolean> | void;
 }
 
 export default function TableFormModal({ isOpen, onClose, table, onSave }: TableFormModalProps) {
@@ -18,8 +18,12 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
   const [shape, setShape] = useState('Rectangle');
   const [status, setStatus] = useState<TableStatus>('available');
   const [location, setLocation] = useState('');
+  const [validationError, setValidationError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    setValidationError('');
+    setSaving(false);
     if (table) {
       setName(table.name);
       setTypeIcon(table.typeIcon);
@@ -62,21 +66,35 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
 
   if (!isOpen) return null;
 
-  const handleSave = () => {
-    onSave({
-      id: table?.id,
-      name,
-      typeIcon,
-      seats: parseInt(seats) || 0,
-      shape,
-      status,
-      location,
-      subLocation: table?.subLocation || '',
-      qrCodeUrl: table?.qrCodeUrl || '/qr/placeholder.png',
-      qrCodeLabel: table?.qrCodeLabel || 'ORDER & PAY',
-      paymentStatus: table?.paymentStatus || 'Pay-At-Table: Enabled'
-    });
-    onClose();
+  const handleSave = async () => {
+    if (saving) return;
+    const parsedSeats = seats.trim() === '' ? 4 : Number(seats);
+    if (!Number.isInteger(parsedSeats) || parsedSeats < 1) {
+      setValidationError('Seats must be a whole number of at least 1.');
+      return;
+    }
+    setValidationError('');
+    setSaving(true);
+    try {
+      const result = await onSave({
+        id: table?.id,
+        name: name.trim(),
+        typeIcon,
+        seats: parsedSeats,
+        shape,
+        status,
+        location: location.trim(),
+        subLocation: table?.subLocation || '',
+        qrCodeUrl: table?.qrCodeUrl || '',
+        qrCodeLabel: table?.qrCodeLabel || 'ORDER & PAY',
+        paymentStatus: table?.paymentStatus || 'Pay-At-Table: Enabled',
+      });
+      if (result !== false) {
+        onClose();
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -181,6 +199,11 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
         </div>
 
         {/* Footer */}
+        {validationError && (
+          <p role="alert" className="px-6 pb-2 text-sm text-red-600 dark:text-red-400">
+            {validationError}
+          </p>
+        )}
         <div className="p-4 sm:p-6 border-t border-white/20 dark:border-white/10 flex gap-3 bg-white/30 dark:bg-white/5">
           <button 
             type="button"
@@ -191,10 +214,11 @@ export default function TableFormModal({ isOpen, onClose, table, onSave }: Table
           </button>
           <button 
             type="button"
-            onClick={handleSave}
-            className="flex-1 px-4 py-2.5 bg-orange-500 hover:bg-orange-600 active:scale-[0.98] hover:scale-[1.02] text-white rounded-2xl font-medium shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all duration-200"
+            onClick={() => void handleSave()}
+            disabled={saving}
+            className="flex-1 px-4 py-2.5 bg-orange-500 hover:bg-orange-600 active:scale-[0.98] hover:scale-[1.02] text-white rounded-2xl font-medium shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all duration-200 disabled:opacity-60"
           >
-            {table ? 'Save Changes' : 'Add Table'}
+            {saving ? 'Saving...' : table ? 'Save Changes' : 'Add Table'}
           </button>
         </div>
       </div>

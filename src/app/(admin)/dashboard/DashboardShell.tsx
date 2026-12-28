@@ -4,6 +4,7 @@ import { useState, useRef, useCallback } from 'react';
 import Sidebar from '@/components/admin/Sidebar';
 import Header from '@/components/admin/Header';
 import { NavContext } from '@/context/NavContext';
+import './admin-theme.css';
 
 export interface AdminThemeColors {
   primary: string;
@@ -53,7 +54,7 @@ export default function DashboardShell({
   return (
     <NavContext.Provider value={{ collapseNav, restoreNav }}>
       <div
-        data-admin-theme
+        data-admin-theme={theme ? 'custom' : 'default'}
         style={
           {
             '--admin-primary': primary,
@@ -63,37 +64,6 @@ export default function DashboardShell({
         }
         className="flex h-screen bg-gradient-to-br from-gray-100 via-orange-50/30 to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950"
       >
-        {theme && (
-          <style>{`
-            [data-admin-theme] aside {
-              border-color: ${primary}33 !important;
-              background: linear-gradient(180deg, ${secondary}ee 0%, #0b1120f5 100%) !important;
-            }
-            [data-admin-theme] aside a[aria-current="page"],
-            [data-admin-theme] aside .bg-orange-500\\/10,
-            [data-admin-theme] aside .bg-orange-600 {
-              background-color: ${primary}28 !important;
-              border-color: ${accent}66 !important;
-              color: #ffffff !important;
-            }
-            [data-admin-theme] .bg-orange-500,
-            [data-admin-theme] .bg-orange-600 {
-              background-color: ${primary} !important;
-            }
-            [data-admin-theme] .hover\\:bg-orange-600:hover,
-            [data-admin-theme] .hover\\:bg-orange-400:hover {
-              background-color: ${accent} !important;
-            }
-            [data-admin-theme] .text-orange-500,
-            [data-admin-theme] .text-orange-400,
-            [data-admin-theme] .text-orange-600 {
-              color: ${accent} !important;
-            }
-            [data-admin-theme] .border-orange-500 {
-              border-color: ${primary} !important;
-            }
-          `}</style>
-        )}
         <Sidebar
           collapsed={sidebarCollapsed}
           onToggle={() => {
