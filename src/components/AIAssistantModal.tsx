@@ -1,13 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { X, ArrowUp } from "lucide-react";
 import { ALL_ITEMS, MenuItem } from "@/lib/data";
-import {
-  ANIMATION_TIMINGS_MS,
-  DEFAULT_RESTAURANT_ID,
-} from "@/lib/customer-config";
 import { useCart } from "@/app/(customer)/CartContext";
 import { useAIAssistant, ChatMessage } from "@/context/AIAssistantContext";
 import { usePathname, useParams, useRouter } from "next/navigation";
@@ -34,12 +29,6 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
   const [isTyping, setIsTyping] = useState(false);
   const [visible, setVisible] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const messageIdRef = useRef(1);
-
-  const nextMessageId = () => {
-    messageIdRef.current += 1;
-    return `msg-${messageIdRef.current}`;
-  };
 
   const { cart, addToCart } = useCart();
   const sharedAI = useAIAssistant();
@@ -92,7 +81,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
   const handleClose = () => {
     onStartClose();        // FAB starts fading in right now
     setVisible(false);    // chat starts shrinking right now
-    setTimeout(onClose, ANIMATION_TIMINGS_MS.AI_MODAL_CLOSE); // unmount after animation completes
+    setTimeout(onClose, 500); // unmount after animation completes
   };
 
   const getQuickChips = () => {
@@ -125,7 +114,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
     if (!text.trim() || isTyping) return;
 
     const trimmed = text.trim();
-    const userMsg: ChatMessage = { id: nextMessageId(), role: "user", text: trimmed };
+    const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", text: trimmed };
     const updatedHistory = [...messages, userMsg];
 
     setMessages(prev => [...prev, userMsg]);
@@ -133,12 +122,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
     setIsTyping(true);
 
     try {
-      const restaurantId = (params?.restaurantId as string) || DEFAULT_RESTAURANT_ID;
-      const urlTableParam = new URLSearchParams(window.location.search).get("table");
-      const parsedTableNumber =
-        urlTableParam && Number.isInteger(Number(urlTableParam)) && Number(urlTableParam) > 0
-          ? Number(urlTableParam)
-          : null;
+      const restaurantId = (params?.restaurantId as string) || "le-bistro";
       const response = await fetch("/api/ai-assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -147,7 +131,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
           history: updatedHistory.slice(-8).map(m => ({ role: m.role, text: m.text })),
           context: {
             restaurantId,
-            tableNumber: parsedTableNumber,
+            tableNumber: 12,
             currentRoute: getCurrentRoute(),
             activeCategory: currentContext?.activeCategory || "All",
             searchQuery: currentContext?.searchQuery || "",
@@ -197,7 +181,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
           }
         }
       } else if (data.clientAction && data.clientAction.type === "NAVIGATE" && data.clientAction.route) {
-        const restaurantId = (params?.restaurantId as string) || DEFAULT_RESTAURANT_ID;
+        const restaurantId = (params?.restaurantId as string) || "le-bistro";
         handleClose();
         const currentQuery = new URLSearchParams(window.location.search);
         const table = currentQuery.get("table");
@@ -211,7 +195,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
       setMessages(prev => [
         ...prev,
         {
-          id: nextMessageId(),
+          id: (Date.now() + 1).toString(),
           role: "ai",
           text: data.reply || "Here are some great options from our menu!",
           suggestions: Array.isArray(data.suggestions) && data.suggestions.length > 0 ? data.suggestions : undefined,
@@ -221,7 +205,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
       setMessages(prev => [
         ...prev,
         {
-          id: nextMessageId(),
+          id: (Date.now() + 1).toString(),
           role: "ai",
           text: "Here are some of our signature Sri Lankan dishes you can explore right now!",
           suggestions: ALL_ITEMS.slice(0, 2),
@@ -296,14 +280,7 @@ export function AIAssistantModal({ onClose, onStartClose, onSelectMeal, currentC
                       >
                         <div className="absolute inset-0 bg-[#eec777]/10 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none"></div>
                         <div className="h-20 w-full relative">
-                          <Image
-                            src={item.image}
-                            alt={item.title}
-                            fill
-                            sizes="160px"
-                            className="object-cover"
-                            unoptimized
-                          />
+                          <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
                           <div className="absolute top-1.5 right-1.5 bg-black/80 px-1.5 py-0.5 rounded border border-[#eec777]/30 z-20">
                             <span className="text-[#eec777] text-[10px] font-bold">Rs. {item.portions[0].price}</span>
                           </div>

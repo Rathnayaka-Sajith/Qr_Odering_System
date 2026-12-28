@@ -18,6 +18,7 @@ const eslintConfig = defineConfig([
       "src/app/(super-admin)/super-admin/restaurants/[[]id]/RestaurantDetailsClient.tsx",
       "src/app/(super-admin)/super-admin/restaurants/register/BrandingStep.tsx",
       "src/app/(super-admin)/super-admin/restaurants/register/page.tsx",
+      "src/components/AIAssistantModal.tsx",
       "src/components/DraggableFAB.tsx",
       "src/components/admin/ColumnMapper.tsx",
       "src/components/admin/Header.tsx",

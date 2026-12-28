@@ -7,19 +7,7 @@ import { ArrowLeft, Gift, LogIn, Home, CheckCircle2, Clock } from "lucide-react"
 import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { orderStatusLabels } from "@/lib/admin-orders";
 import { loadCustomerOrder, type CustomerOrder } from "@/lib/customer-checkout";
-import { LOYALTY_CONFIG, POLL_INTERVALS_MS } from "@/lib/customer-config";
 
-const PAYMENT_STATUS_LABELS = {
-  PAID: "Paid",
-  PENDING: "Unpaid",
-  REFUNDED: "Refunded",
-  FAILED: "Payment failed",
-  CANCELLED: "Payment cancelled",
-} as const;
-
-/**
- * Displays live kitchen status, bill breakdown, and loyalty prompt for a placed order.
- */
 export default function OrderTrackingPage() {
   const { restaurantId, orderId } = useParams<{
     restaurantId: string;
@@ -46,7 +34,7 @@ export default function OrderTrackingPage() {
             (item) => !["SERVED", "CANCELLED"].includes(item.status)
           )
         ) {
-          timer = setTimeout(refresh, POLL_INTERVALS_MS.ORDER_STATUS);
+          timer = setTimeout(refresh, 5000);
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -65,16 +53,20 @@ export default function OrderTrackingPage() {
 
   const online = order?.bill?.method === "PAYHERE";
   const paymentStatus = order?.bill?.status;
+  const labels = {
+    PAID: "Paid",
+    PENDING: "Unpaid",
+    REFUNDED: "Refunded",
+    FAILED: "Payment failed",
+    CANCELLED: "Payment cancelled",
+  };
 
   const menuHref = `/${restaurantId}/menu${
     order?.table ? `?table=${order.table}` : ""
   }`;
   const earnedPoints = order?.bill
-    ? Math.max(
-        LOYALTY_CONFIG.MIN_POINTS,
-        Math.floor(Number(order.bill.amount) / LOYALTY_CONFIG.CURRENCY_PER_POINT)
-      )
-    : LOYALTY_CONFIG.FALLBACK_POINTS;
+    ? Math.max(10, Math.floor(Number(order.bill.amount) / 10))
+    : 25;
 
   return (
     <div className="min-h-full bg-[#111111] pb-12 font-sans text-white flex flex-col">
@@ -192,7 +184,7 @@ export default function OrderTrackingPage() {
                     </span>
                   </p>
                   <p className="mt-1 text-xs text-gray-400">
-                    {online ? "Card" : "Cash"} · {PAYMENT_STATUS_LABELS[order.bill.status]}
+                    {online ? "Card" : "Cash"} · {labels[order.bill.status]}
                   </p>
                   {online && paymentStatus === "PENDING" && (
                     <p className="mt-2 text-xs text-gray-400">

@@ -39,20 +39,12 @@ export const TIP_OPTIONS = [0, 5, 7, 10, 15] as const;
 export const DEFAULT_TIP_PERCENT = 7;
 export const MAX_TIP_PERCENT = 30;
 
-/** Loyalty points calculation constants for order status prompts. */
-export const LOYALTY_CONFIG = {
-  MIN_POINTS: 10,
-  FALLBACK_POINTS: 25,
-  CURRENCY_PER_POINT: 10,
-} as const;
-
 /** Polling and auto-refresh intervals in milliseconds. */
 export const POLL_INTERVALS_MS = {
   GREETING_CLOCK: 60_000,
   MENU_CART_BADGE: 8_000,
   SHARED_CART: 4_000,
   CHECKOUT_CART: 5_000,
-  ORDER_STATUS: 5_000,
   CAROUSEL_AUTO_ADVANCE: 4_000,
   CAROUSEL_RESUME_DELAY: 4_000,
 } as const;
@@ -62,7 +54,6 @@ export const ANIMATION_TIMINGS_MS = {
   WELCOME_FADE_OUT: 2_400,
   WELCOME_REDIRECT: 2_900,
   MODAL_CLOSE: 280,
-  AI_MODAL_CLOSE: 500,
   AUTH_REDIRECT: 2_000,
 } as const;
 

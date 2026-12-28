@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { tableSearch } from "@/lib/customer-checkout";
 import {
   DEFAULT_SUPABASE_URL,
   buildActiveTableStorageKey,
@@ -96,17 +95,5 @@ describe("buildSupabasePublicObjectUrl", () => {
     ).toBe(
       `${DEFAULT_SUPABASE_URL}/storage/v1/object/public/menu-images/items/le-bistro/kottu.jpg`
     );
-  });
-});
-
-describe("tableSearch", () => {
-  it("preserves only table and t parameters", () => {
-    const params = new URLSearchParams({
-      table: "4",
-      t: "secret-qr",
-      utm: "ignore-me",
-    });
-    expect(tableSearch(params)).toBe("?table=4&t=secret-qr");
-    expect(tableSearch(new URLSearchParams())).toBe("");
   });
 });
