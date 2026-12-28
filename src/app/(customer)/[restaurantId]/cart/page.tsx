@@ -18,12 +18,23 @@ import {
 import { useCart } from "../../CartContext";
 import { tableSearch } from "@/lib/customer-checkout";
 import {
+  CART_LIMITS,
+  DEFAULT_FALLBACK_IMAGE,
+  POLL_INTERVALS_MS,
+  safeParseJson,
+} from "@/lib/customer-config";
+import { useActiveTable } from "@/hooks/useActiveTable";
+import {
   getOrCreateGuestIdentity,
   updateGuestDisplayName,
   type TableCartResponse,
 } from "@/lib/guest-identity";
 import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 
+/**
+ * Displays the live shared table cart grouped by diner, allowing the current
+ * guest to update their display name and adjust their own item quantities.
+ */
 export default function CartPage() {
   const { restaurantId } = useParams<{ restaurantId: string }>();
   const params = useSearchParams();
@@ -32,8 +43,12 @@ export default function CartPage() {
   const urlToken = params.get("t");
 
   const { cart, updateQuantity, getCartTotal, ready } = useCart();
-  const [resolvedTable, setResolvedTable] = useState<string | null>(urlTable);
-  const [resolvedToken, setResolvedToken] = useState<string | null>(urlToken);
+  const { resolvedTable, effectiveQuery } = useActiveTable({
+    restaurantId,
+    urlTable,
+    urlToken,
+    urlQuery,
+  });
 
   const [guestToken, setGuestToken] = useState("");
   const [guestName, setGuestName] = useState("Guest");
@@ -44,78 +59,21 @@ export default function CartPage() {
   const [tableCart, setTableCart] = useState<TableCartResponse | null>(null);
   const [loadingShared, setLoadingShared] = useState(true);
   const [mutatingItemId, setMutatingItemId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
-    const id = getOrCreateGuestIdentity();
-    setGuestToken(id.guestToken);
-    setGuestName(id.guestName);
-    setNameInput(id.guestName === "Guest" ? "" : id.guestName);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      const id = getOrCreateGuestIdentity();
+      setGuestToken(id.guestToken);
+      setGuestName(id.guestName);
+      setNameInput(id.guestName === "Guest" ? "" : id.guestName);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
-
-  // Resolve active table from URL, sessionStorage, or backend API
-  useEffect(() => {
-    if (urlTable) {
-      setResolvedTable(urlTable);
-      setResolvedToken(urlToken);
-      return;
-    }
-
-    try {
-      const cached = sessionStorage.getItem(`qmenu_active_table_${restaurantId}`);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed?.tableNumber != null) {
-          setResolvedTable(String(parsed.tableNumber));
-          if (parsed.qrCodeString) {
-            try {
-              setResolvedToken(
-                new URL(parsed.qrCodeString, "https://qmenu.lk").searchParams.get("t")
-              );
-            } catch {
-              // ignore
-            }
-          }
-          return;
-        }
-      }
-    } catch {
-      // ignore
-    }
-
-    const controller = new AbortController();
-    fetch(`/api/customer-restaurant?restaurantId=${encodeURIComponent(restaurantId)}`, {
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!controller.signal.aborted && data?.activeTable?.tableNumber != null) {
-          setResolvedTable(String(data.activeTable.tableNumber));
-          if (data.activeTable.qrCodeString) {
-            try {
-              setResolvedToken(
-                new URL(
-                  data.activeTable.qrCodeString,
-                  "https://qmenu.lk"
-                ).searchParams.get("t")
-              );
-            } catch {
-              // ignore
-            }
-          }
-          try {
-            sessionStorage.setItem(
-              `qmenu_active_table_${restaurantId}`,
-              JSON.stringify(data.activeTable)
-            );
-          } catch {
-            // ignore
-          }
-        }
-      })
-      .catch(() => {});
-
-    return () => controller.abort();
-  }, [restaurantId, urlTable, urlToken]);
 
   const fetchSharedCart = useCallback(
     async (signal?: AbortSignal) => {
@@ -126,8 +84,8 @@ export default function CartPage() {
           { signal }
         );
         if (res.ok) {
-          const data: TableCartResponse = await res.json();
-          if (!signal?.aborted) {
+          const data = await safeParseJson<TableCartResponse>(res);
+          if (data && !signal?.aborted) {
             setTableCart(data);
             if (data.currentGuestName && data.currentGuestName !== "Guest") {
               setGuestName(data.currentGuestName);
@@ -135,7 +93,7 @@ export default function CartPage() {
           }
         }
       } catch {
-        // keep existing state on transient errors
+        // Keep existing state on transient polling errors.
       } finally {
         if (!signal?.aborted) setLoadingShared(false);
       }
@@ -143,14 +101,16 @@ export default function CartPage() {
     [restaurantId, resolvedTable, guestToken]
   );
 
-  // Initial load + live 4s polling so other guests' items appear in real time
+  // Initial load + live polling so other guests' items appear in real time
   useEffect(() => {
     if (!resolvedTable || !guestToken) return;
     const controller = new AbortController();
-    void fetchSharedCart(controller.signal);
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) void fetchSharedCart(controller.signal);
+    });
     const interval = setInterval(() => {
       void fetchSharedCart(controller.signal);
-    }, 4000);
+    }, POLL_INTERVALS_MS.SHARED_CART);
 
     return () => {
       controller.abort();
@@ -161,10 +121,14 @@ export default function CartPage() {
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingName(true);
+    setActionError(null);
     try {
       const updated = await updateGuestDisplayName(nameInput || "Guest");
       setGuestName(updated.displayName);
       setIsEditingName(false);
+      if (!updated.synced && updated.error) {
+        setActionError(updated.error);
+      }
       await fetchSharedCart();
     } finally {
       setSavingName(false);
@@ -176,7 +140,8 @@ export default function CartPage() {
     currentQty: number,
     delta: number
   ) => {
-    const nextQty = Math.min(50, Math.max(0, currentQty + delta));
+    const nextQty = Math.min(CART_LIMITS.MAX_QUANTITY, Math.max(0, currentQty + delta));
+    setActionError(null);
     updateQuantity(itemId, delta);
 
     if (!resolvedTable || !guestToken) return;
@@ -193,22 +158,18 @@ export default function CartPage() {
           quantity: nextQty,
         }),
       });
-      if (res.ok) {
-        const data: TableCartResponse = await res.json();
+      const data = await safeParseJson<TableCartResponse & { error?: string }>(res);
+      if (res.ok && data) {
         setTableCart(data);
+      } else {
+        setActionError(data?.error || "Could not update item quantity. Please try again.");
       }
+    } catch {
+      setActionError("Network error while updating item quantity.");
     } finally {
       setMutatingItemId(null);
     }
   };
-
-  const effectiveQuery = (() => {
-    if (urlQuery) return urlQuery;
-    if (!resolvedTable) return "";
-    const qs = new URLSearchParams({ table: resolvedTable });
-    if (resolvedToken) qs.set("t", resolvedToken);
-    return `?${qs.toString()}`;
-  })();
 
   const sharedGroups = tableCart?.groups ?? [];
   const hasSharedItems = (tableCart?.totalItems ?? 0) > 0;
@@ -224,7 +185,7 @@ export default function CartPage() {
           itemId: c.id,
           title: c.title,
           price: c.price,
-          image: c.image || "/restaurant-logo.png",
+          image: c.image || DEFAULT_FALLBACK_IMAGE,
           quantity: c.quantity,
           subtotal: c.price * c.quantity,
           availabilityStatus: "AVAILABLE",
@@ -292,7 +253,7 @@ export default function CartPage() {
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 placeholder="Your name..."
-                maxLength={40}
+                maxLength={CART_LIMITS.MAX_NAME_INPUT_LENGTH}
                 className="w-28 bg-[#111] border border-[#eec777]/60 rounded-lg px-2 py-1 text-xs text-white outline-none"
               />
               <button
@@ -306,6 +267,16 @@ export default function CartPage() {
             </form>
           )}
         </div>
+
+        {/* Action Error Feedback */}
+        {actionError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300"
+          >
+            {actionError}
+          </div>
+        )}
 
         {/* Group Title */}
         <h2 className="text-2xl font-bold mb-6">{groupName}</h2>
@@ -350,7 +321,7 @@ export default function CartPage() {
                   >
                     <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-[#1e1e1e] border border-[#333] shrink-0">
                       <Image
-                        src={item.image || "/restaurant-logo.png"}
+                        src={item.image || DEFAULT_FALLBACK_IMAGE}
                         alt={item.title}
                         fill
                         sizes="80px"
@@ -389,7 +360,8 @@ export default function CartPage() {
                           <button
                             type="button"
                             disabled={
-                              mutatingItemId === item.itemId || item.quantity >= 50
+                              mutatingItemId === item.itemId ||
+                              item.quantity >= CART_LIMITS.MAX_QUANTITY
                             }
                             aria-label={`Add one ${item.title}`}
                             onClick={() =>
@@ -433,7 +405,7 @@ export default function CartPage() {
                   >
                     <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-[#1e1e1e] border border-[#333] shrink-0">
                       <Image
-                        src={item.image || "/restaurant-logo.png"}
+                        src={item.image || DEFAULT_FALLBACK_IMAGE}
                         alt={item.title}
                         fill
                         sizes="80px"

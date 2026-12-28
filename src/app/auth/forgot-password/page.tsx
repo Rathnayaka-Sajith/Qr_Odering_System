@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Mail, Lock, KeyRound, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ANIMATION_TIMINGS_MS, safeParseJson } from "@/lib/customer-config";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -25,17 +26,21 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({ email, newPassword }),
       });
 
-      const data = await res.json();
+      const data = await safeParseJson<{ message?: string }>(res);
 
       if (!res.ok) {
-        setError(data.message || "Failed to reset password");
+        setError(
+          res.status === 404
+            ? "Account service is currently unavailable. Please try again later."
+            : data?.message || "Failed to reset password"
+        );
       } else {
         setSuccess(true);
         setTimeout(() => {
           router.push("/auth/signin");
-        }, 2000);
+        }, ANIMATION_TIMINGS_MS.AUTH_REDIRECT);
       }
-    } catch (err) {
+    } catch {
       setError("An unexpected error occurred");
     } finally {
       setIsLoading(false);

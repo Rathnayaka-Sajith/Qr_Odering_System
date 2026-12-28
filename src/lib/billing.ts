@@ -1,3 +1,6 @@
+import { MAX_TIP_PERCENT } from "@/lib/customer-config";
+
+/** Default tax rate applied when `applyTax` is enabled during checkout (10%). */
 export const DEFAULT_TAX_RATE = 0.1;
 
 export interface OfferRecord {
@@ -25,10 +28,15 @@ export interface NextOfferHint {
   discountType: string;
 }
 
+/** Rounds a numeric amount to two decimal places using epsilon-safe rounding. */
 export function round2(amount: number): number {
   return Math.round((amount + Number.EPSILON) * 100) / 100;
 }
 
+/**
+ * Extracts a numeric minimum spend threshold from an offer's criteria text
+ * (e.g., `"Spend above Rs. 3000"` -> `3000`). Returns `0` when absent/invalid.
+ */
 export function parseMinSpend(criteria: string | null | undefined): number {
   if (!criteria) return 0;
   const match = criteria.match(/(?:above|over|min(?:imum)?|Rs\.?)\s*(?:Rs\.?\s*)?(\d+(?:\.\d+)?)/i);
@@ -37,6 +45,10 @@ export function parseMinSpend(criteria: string | null | undefined): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
+/**
+ * Calculates the discount amount for an offer against the given subtotal.
+ * Caps percentage discounts at 100% and fixed/loyalty discounts at `subtotal`.
+ */
 export function calculateOfferDiscount(
   offer: OfferRecord,
   subtotal: number
@@ -53,6 +65,10 @@ export function calculateOfferDiscount(
   return 0;
 }
 
+/**
+ * Evaluates available offers for a cart subtotal and item list.
+ * Returns the highest-value eligible offer or the closest threshold hint.
+ */
 export function evaluateOffers(
   offers: OfferRecord[],
   subtotal: number,
@@ -97,6 +113,10 @@ export function evaluateOffers(
   return { eligibleOffer: best, nextOffer: best ? null : nextHint };
 }
 
+/**
+ * Computes the complete bill breakdown (tip, tax, clamped discount, and final total).
+ * Invalid or out-of-range tip percentages safely fall back to `0`.
+ */
 export function computeBillBreakdown(input: {
   subtotal: number;
   tipPercent: number;
@@ -105,7 +125,9 @@ export function computeBillBreakdown(input: {
 }) {
   const subtotal = round2(Math.max(0, input.subtotal));
   const safeTipPercent =
-    Number.isInteger(input.tipPercent) && input.tipPercent >= 0 && input.tipPercent <= 30
+    Number.isInteger(input.tipPercent) &&
+    input.tipPercent >= 0 &&
+    input.tipPercent <= MAX_TIP_PERCENT
       ? input.tipPercent
       : 0;
   const tipAmount = round2(subtotal * (safeTipPercent / 100));

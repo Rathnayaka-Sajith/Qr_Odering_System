@@ -2,6 +2,13 @@
 
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
+import {
+  DEFAULT_RESTAURANT_ID,
+  POLL_INTERVALS_MS,
+  STORAGE_BUCKETS,
+  buildSupabasePublicObjectUrl,
+  safeParseJson,
+} from "@/lib/customer-config";
 
 interface BannerItem {
   id: string | number;
@@ -11,38 +18,49 @@ interface BannerItem {
   action: string;
 }
 
-const SUPABASE_BANNERS_BASE = `${(
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  "https://lambfeiqtmkkpkzqniub.supabase.co"
-).replace(/\/$/, "")}/storage/v1/object/public/banners`;
-
 const DEFAULT_PROMOS: BannerItem[] = [
   {
     id: 1,
-    image: `${SUPABASE_BANNERS_BASE}/le-bistro/banner-offer.jpg`,
+    image: buildSupabasePublicObjectUrl(
+      STORAGE_BUCKETS.BANNERS,
+      `${DEFAULT_RESTAURANT_ID}/banner-offer.jpg`
+    ),
     tag: "Special Offer",
     title: "Spend Rs. 3000\nsave Rs. 500",
     action: "Browse offer"
   },
   {
     id: 2,
-    image: `${SUPABASE_BANNERS_BASE}/le-bistro/banner-ribs.jpg`,
+    image: buildSupabasePublicObjectUrl(
+      STORAGE_BUCKETS.BANNERS,
+      `${DEFAULT_RESTAURANT_ID}/banner-ribs.jpg`
+    ),
     tag: "New Arrival",
     title: "Try Our New\nSignature Sawan",
     action: "Order Now"
   },
   {
     id: 3,
-    image: `${SUPABASE_BANNERS_BASE}/le-bistro/banner-pizza.jpg`,
+    image: buildSupabasePublicObjectUrl(
+      STORAGE_BUCKETS.BANNERS,
+      `${DEFAULT_RESTAURANT_ID}/banner-pizza.jpg`
+    ),
     tag: "Happy Hour",
     title: "20% Off All\nMeals Till 5 P.M",
     action: "Claim Deal"
   }
 ];
 
-export function PromoCarousel({ restaurantId = "le-bistro" }: { restaurantId?: string }) {
+/**
+ * Auto-advancing promotional banner carousel loaded from `/api/banners`.
+ */
+export function PromoCarousel({
+  restaurantId = DEFAULT_RESTAURANT_ID,
+}: {
+  restaurantId?: string;
+}) {
   const [promos, setPromos] = useState<BannerItem[]>(
-    restaurantId === "le-bistro" ? DEFAULT_PROMOS : []
+    restaurantId === DEFAULT_RESTAURANT_ID ? DEFAULT_PROMOS : []
   );
   const [currentIndex, setCurrentIndex] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -56,19 +74,19 @@ export function PromoCarousel({ restaurantId = "le-bistro" }: { restaurantId?: s
     fetch(`/api/banners?restaurantId=${encodeURIComponent(restaurantId)}`, {
       signal: controller.signal,
     })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => (res.ok ? safeParseJson<{ banners?: BannerItem[] }>(res) : null))
       .then((data) => {
         if (!controller.signal.aborted && Array.isArray(data?.banners)) {
           if (data.banners.length > 0) {
             setPromos(data.banners);
             setCurrentIndex(0);
-          } else if (restaurantId !== "le-bistro") {
+          } else if (restaurantId !== DEFAULT_RESTAURANT_ID) {
             setPromos([]);
           }
         }
       })
       .catch(() => {
-        // keep initial fallback for le-bistro
+        // Keep initial fallback banners for the default demo restaurant.
       });
     return () => controller.abort();
   }, [restaurantId]);
@@ -87,7 +105,7 @@ export function PromoCarousel({ restaurantId = "le-bistro" }: { restaurantId?: s
         }
         return next;
       });
-    }, 4000);
+    }, POLL_INTERVALS_MS.CAROUSEL_AUTO_ADVANCE);
     return () => clearInterval(timer);
   }, [promos.length]);
 
@@ -138,7 +156,9 @@ export function PromoCarousel({ restaurantId = "le-bistro" }: { restaurantId?: s
       });
     }
 
-    setTimeout(() => { isUserScrolling.current = false; }, 4000);
+    setTimeout(() => {
+      isUserScrolling.current = false;
+    }, POLL_INTERVALS_MS.CAROUSEL_RESUME_DELAY);
   };
 
   if (promos.length === 0) return null;
@@ -151,7 +171,9 @@ export function PromoCarousel({ restaurantId = "le-bistro" }: { restaurantId?: s
         onScroll={handleScroll}
         onTouchStart={() => { isUserScrolling.current = true; }}
         onTouchEnd={() => { 
-           setTimeout(() => { isUserScrolling.current = false; }, 4000);
+          setTimeout(() => {
+            isUserScrolling.current = false;
+          }, POLL_INTERVALS_MS.CAROUSEL_RESUME_DELAY);
         }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}

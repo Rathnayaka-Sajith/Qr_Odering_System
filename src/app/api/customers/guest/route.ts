@@ -1,23 +1,27 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { CART_LIMITS } from "@/lib/customer-config";
+import { guestSessionSchema, sanitizeDisplayName } from "@/lib/customer-validators";
 
-function sanitizeDisplayName(name: unknown): string | null {
-  if (typeof name !== "string") return null;
-  const trimmed = name.trim().replace(/\s+/g, " ").slice(0, 60);
-  return trimmed.length > 0 ? trimmed : null;
-}
-
+/**
+ * `POST /api/customers/guest`
+ * Initializes or updates a guest customer session used for shared table carts.
+ */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json().catch(() => ({}));
+    const rawBody = await request.json().catch(() => ({}));
+    const parsed = guestSessionSchema.safeParse(rawBody);
+    const body = parsed.success ? parsed.data : {};
+
     const existingToken =
-      typeof body?.guestToken === "string" && body.guestToken.trim().length >= 8
-        ? body.guestToken.trim().slice(0, 200)
+      typeof body.guestToken === "string" &&
+      body.guestToken.trim().length >= CART_LIMITS.MIN_GUEST_TOKEN_LENGTH
+        ? body.guestToken.trim().slice(0, CART_LIMITS.MAX_GUEST_TOKEN_LENGTH)
         : null;
-    const requestedName = sanitizeDisplayName(body?.displayName);
+    const requestedName = sanitizeDisplayName(body.displayName);
     const deviceInfo =
-      typeof body?.deviceInfo === "string"
+      typeof body.deviceInfo === "string"
         ? body.deviceInfo.slice(0, 255)
         : request.headers.get("user-agent")?.slice(0, 255) ?? null;
 

@@ -5,6 +5,7 @@ import { ArrowLeft, Mail, Lock, LogIn, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
+import { DEFAULT_RESTAURANT_ID } from "@/lib/customer-config";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -28,10 +29,13 @@ export default function SignInPage() {
       if (res?.error) {
         setError("Invalid email or password");
       } else {
-        router.push("/le-bistro/menu");
+        const searchParams = new URLSearchParams(window.location.search);
+        const restaurantId =
+          searchParams.get("restaurantId")?.trim() || DEFAULT_RESTAURANT_ID;
+        router.push(`/${encodeURIComponent(restaurantId)}/menu`);
         router.refresh();
       }
-    } catch (err) {
+    } catch {
       setError("An unexpected error occurred");
     } finally {
       setIsLoading(false);
@@ -109,7 +113,7 @@ export default function SignInPage() {
           </form>
 
           <div className="mt-8 text-center text-sm text-gray-400">
-            Don't have an account?{" "}
+            Don&apos;t have an account?{" "}
             <Link href="/auth/register" className="font-bold text-[#eec777] hover:underline">Register here</Link>
           </div>
         </div>

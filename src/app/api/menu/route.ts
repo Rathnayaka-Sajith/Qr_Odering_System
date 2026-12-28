@@ -2,22 +2,32 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { mapDbMenuItem } from "@/lib/menu-mapper";
 import { CATEGORIES } from "@/lib/data";
+import { menuQuerySchema } from "@/lib/customer-validators";
 
+/**
+ * `GET /api/menu`
+ * Returns the mapped menu items, ordered categories, and distinct tags for a restaurant.
+ */
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
-    const restaurantId = searchParams.get("restaurantId");
-    const search = searchParams.get("search")?.trim() || "";
-    const tag = searchParams.get("tag")?.trim() || "";
-    const category = searchParams.get("category")?.trim() || "";
-    const includeSoldOut = searchParams.get("includeSoldOut") !== "false";
+    const parsedQuery = menuQuerySchema.safeParse({
+      restaurantId: searchParams.get("restaurantId") ?? "",
+      search: searchParams.get("search") ?? "",
+      tag: searchParams.get("tag") ?? "",
+      category: searchParams.get("category") ?? "",
+      includeSoldOut: searchParams.get("includeSoldOut") !== "false",
+    });
 
-    if (!restaurantId) {
+    if (!parsedQuery.success) {
       return NextResponse.json(
         { error: "restaurantId query parameter is required" },
         { status: 400 }
       );
     }
+
+    const { restaurantId, search, tag, category, includeSoldOut } =
+      parsedQuery.data;
 
     const restaurant = await prisma.restaurant.findUnique({
       where: { RestaurantID: restaurantId },

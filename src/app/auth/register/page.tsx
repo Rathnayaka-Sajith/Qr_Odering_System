@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Mail, Lock, UserPlus, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ANIMATION_TIMINGS_MS, safeParseJson } from "@/lib/customer-config";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -26,17 +27,21 @@ export default function RegisterPage() {
         body: JSON.stringify({ name, email, password }),
       });
 
-      const data = await res.json();
+      const data = await safeParseJson<{ message?: string }>(res);
 
       if (!res.ok) {
-        setError(data.message || "Registration failed");
+        setError(
+          res.status === 404
+            ? "Account service is currently unavailable. Please try again later."
+            : data?.message || "Registration failed"
+        );
       } else {
         setSuccess(true);
         setTimeout(() => {
           router.push("/auth/signin");
-        }, 2000);
+        }, ANIMATION_TIMINGS_MS.AUTH_REDIRECT);
       }
-    } catch (err) {
+    } catch {
       setError("An unexpected error occurred");
     } finally {
       setIsLoading(false);
