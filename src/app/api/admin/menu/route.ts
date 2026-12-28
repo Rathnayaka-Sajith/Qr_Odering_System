@@ -1,7 +1,7 @@
 import { currentAdmin, unauthorized } from '@/lib/admin-session';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { mapDbMenuToUi } from '@/lib/admin-api';
+import { DEFAULT_MENU_CATEGORY, mapDbMenuToUi } from '@/lib/admin-api';
 
 export async function GET() {
   try {
@@ -26,7 +26,10 @@ export async function POST(request: NextRequest) {
   try {
     const admin = await currentAdmin();
     if (!admin) return unauthorized();
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+    }
     const restaurantId = admin.RestaurantID;
 
     const price = Number(body.price);
@@ -44,7 +47,7 @@ export async function POST(request: NextRequest) {
         Description: body.description ? String(body.description).trim() : null,
         Price: price,
         AvailabilityStatus: body.soldOut ? 'SOLD_OUT' : 'AVAILABLE',
-        Category: body.category || 'Main Course',
+        Category: body.category || DEFAULT_MENU_CATEGORY,
         ImageURL: body.image || null,
       },
     });
