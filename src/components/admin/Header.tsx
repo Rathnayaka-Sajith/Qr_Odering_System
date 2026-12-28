@@ -37,47 +37,7 @@ export default function Header({ onMobileMenuToggle, adminName, adminEmail }: { 
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    const handleSubmitComplaint = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setComplaintError('');
-    setComplaintSuccess('');
-    if (!complaintSubject.trim()) {
-      setComplaintError('Please enter a subject.');
-      return;
-    }
-
-    setSubmittingComplaint(true);
-    try {
-      const res = await fetch('/api/admin/complaints', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject: complaintSubject.trim(),
-          priority: complaintPriority,
-          description: complaintDescription.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setComplaintError(data.error || 'Failed to send complaint.');
-        return;
-      }
-      setComplaintSuccess(`Submitted (${data.ticketCode}) to Super Admin.`);
-      setComplaintSubject('');
-      setComplaintDescription('');
-      setComplaintPriority('Medium');
-      setTimeout(() => {
-        setShowComplaintModal(false);
-        setComplaintSuccess('');
-      }, 1500);
-    } catch {
-      setComplaintError('Network error while sending complaint.');
-    } finally {
-      setSubmittingComplaint(false);
-    }
-  };
-
-  return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   const toggleDarkMode = () => {

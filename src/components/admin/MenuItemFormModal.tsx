@@ -5,33 +5,13 @@ import { AdminMenuItem } from '@/lib/admin-data';
 import { X, Plus, UtensilsCrossed } from 'lucide-react';
 import ImageUploadZone from './ImageUploadZone';
 import { SkeletonBlock, SkeletonStatus } from './AdminSkeleton';
+import { convertImageToPng } from '@/lib/image-utils';
 
 interface MenuItemFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   item?: AdminMenuItem | null;
   onSave: (item: Partial<AdminMenuItem>) => void;
-}
-
-async function convertImageToPng(file: File): Promise<Blob> {
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('Image conversion unavailable.');
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!png) throw new Error('Image conversion failed.');
-    return png;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
 }
 
 export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: MenuItemFormModalProps) {
@@ -135,9 +115,14 @@ export default function MenuItemFormModal({ isOpen, onClose, item, onSave }: Men
   const addVariant = () => setVariants([...variants, { name: '', price: 0 }]);
   const removeVariant = (index: number) => setVariants(variants.filter((_, i) => i !== index));
   const updateVariant = (index: number, field: 'name' | 'price', value: string | number) => {
-    const newVariants = [...variants];
-    newVariants[index] = { ...newVariants[index], [field]: value } as any;
-    setVariants(newVariants);
+    setVariants((prev) =>
+      prev.map((variant, i) => {
+        if (i !== index) return variant;
+        return field === 'name'
+          ? { ...variant, name: String(value) }
+          : { ...variant, price: Number(value) || 0 };
+      })
+    );
   };
 
   const addModifier = () => setModifiers([...modifiers, '']);
