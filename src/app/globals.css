@@ -402,3 +402,28 @@ input:-webkit-autofill:active {
     -webkit-text-fill-color: white !important;
     transition: background-color 5000s ease-in-out 0s;
 }
+
+/* ── Customer Welcome Splash Animations ── */
+
+.animate-reveal {
+  animation: reveal 2.2s ease-in-out forwards;
+  animation-delay: 0.3s;
+  opacity: 0;
+}
+
+.animate-spoon {
+  animation: spoonMove 2.2s ease-in-out forwards;
+  animation-delay: 0.3s;
+  opacity: 0;
+}
+
+@keyframes reveal {
+  0% { clip-path: inset(0 100% 0 0); opacity: 1; }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+
+@keyframes spoonMove {
+  0% { left: 0%; opacity: 1; transform: translate(-50%, -50%) rotate(0deg); }
+  50% { transform: translate(-50%, -50%) rotate(15deg); }
+  100% { left: 100%; opacity: 1; transform: translate(-50%, -50%) rotate(0deg); }
+}

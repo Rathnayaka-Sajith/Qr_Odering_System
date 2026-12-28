@@ -1,11 +1,12 @@
-import { Sparkles } from "lucide-react";
-
 interface CategoryFilterProps {
   categories: string[];
   activeCategory: string;
   onSelect: (category: string) => void;
 }
 
+/**
+ * Horizontal scrollable pill bar for filtering menu items by category.
+ */
 export function CategoryFilter({ categories, activeCategory, onSelect }: CategoryFilterProps) {
   return (
     <div className="flex gap-2.5 overflow-x-auto py-1 scrollbar-hide mb-6 relative z-10">

@@ -1,5 +1,6 @@
 import type { PaymentMethod, PaymentStatus } from '@/generated/prisma/enums';
 import type { OrderStatus } from '@/lib/admin-orders';
+import { safeParseJson } from '@/lib/customer-config';
 
 export type CustomerMenuItem = {
   id: string;
@@ -34,6 +35,9 @@ export type CustomerOrder = {
   }[];
 };
 
+/**
+ * Builds a query string preserving only `table` and `t` QR verification parameters.
+ */
 export function tableSearch(params: { get(name: string): string | null }) {
   const result = new URLSearchParams();
   for (const key of ['table', 't']) {
@@ -43,17 +47,21 @@ export function tableSearch(params: { get(name: string): string | null }) {
   return result.size ? `?${result}` : '';
 }
 
+/** Reads the checkout token stored in `sessionStorage` for a placed order. */
 export function orderToken(orderId: string) {
   return sessionStorage.getItem(`qmenu-order:${orderId}`);
 }
 
+/**
+ * Fetches a customer order using the checkout token persisted in the placing tab.
+ */
 export async function loadCustomerOrder(orderId: string, signal?: AbortSignal): Promise<CustomerOrder> {
   const token = orderToken(orderId);
   if (!token) throw new Error('Open this order in the tab where you placed it.');
   const response = await fetch(`/api/orders?id=${encodeURIComponent(orderId)}`, {
     headers: { 'x-checkout-token': token }, signal,
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Could not load the order.');
+  const data = await safeParseJson<CustomerOrder & { error?: string }>(response);
+  if (!response.ok || !data) throw new Error(data?.error || 'Could not load the order.');
   return data;
 }

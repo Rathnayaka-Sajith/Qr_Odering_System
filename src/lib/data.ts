@@ -1,3 +1,9 @@
+import {
+  DEFAULT_RESTAURANT_ID,
+  STORAGE_BUCKETS,
+  buildSupabasePublicObjectUrl,
+} from "@/lib/customer-config";
+
 export interface Portion {
   name: string;
   price: number;
@@ -49,18 +55,18 @@ export interface MenuItem {
 }
 
 export const CATEGORIES = [
-  "All", 
-  "Rice & Curry", 
-  "Kottu & Roti", 
-  "Hoppers & Traditional", 
-  "Curries & Sides", 
+  "All",
+  "Rice & Curry",
+  "Kottu & Roti",
+  "Hoppers & Traditional",
+  "Curries & Sides",
   "Desserts"
 ];
 
-const SUPABASE_MEAL_IMAGES_BASE = `${(
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  "https://lambfeiqtmkkpkzqniub.supabase.co"
-).replace(/\/$/, "")}/storage/v1/object/public/menu-images/items/le-bistro`;
+const SUPABASE_MEAL_IMAGES_BASE = buildSupabasePublicObjectUrl(
+  STORAGE_BUCKETS.MENU_IMAGES,
+  `items/${DEFAULT_RESTAURANT_ID}`
+);
 
 export const ALL_ITEMS: MenuItem[] = [
   {

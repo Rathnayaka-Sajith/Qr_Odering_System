@@ -1,4 +1,5 @@
 import type { EvaluatedOffer, NextOfferHint } from "@/lib/billing";
+import { CART_LIMITS, safeParseJson } from "@/lib/customer-config";
 
 const TOKEN_KEY = "qmenu_guest_token";
 const NAME_KEY = "qmenu_guest_name";
@@ -37,6 +38,10 @@ export interface TableCartResponse {
   nextOffer: NextOfferHint | null;
 }
 
+/**
+ * Returns the browser's persistent guest token and display name, generating
+ * and storing a new UUID token if none exists yet.
+ */
 export function getOrCreateGuestIdentity(): {
   guestToken: string;
   guestName: string;
@@ -65,10 +70,14 @@ export function getOrCreateGuestIdentity(): {
   return { guestToken, guestName };
 }
 
+/**
+ * Updates the guest's display name locally and syncs it with `/api/customers/guest`.
+ * Reports `synced: false` with an error message when the server update fails.
+ */
 export async function updateGuestDisplayName(
   displayName: string
-): Promise<{ guestToken: string; displayName: string }> {
-  const cleanName = displayName.trim().slice(0, 60) || "Guest";
+): Promise<{ guestToken: string; displayName: string; synced: boolean; error?: string }> {
+  const cleanName = displayName.trim().slice(0, CART_LIMITS.MAX_GUEST_NAME_LENGTH) || "Guest";
   const { guestToken } = getOrCreateGuestIdentity();
 
   try {
@@ -77,25 +86,45 @@ export async function updateGuestDisplayName(
     // ignore storage errors
   }
 
-  const res = await fetch("/api/customers/guest", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ guestToken, displayName: cleanName }),
-  });
+  try {
+    const res = await fetch("/api/customers/guest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ guestToken, displayName: cleanName }),
+    });
 
-  if (res.ok) {
-    const data = await res.json();
-    try {
-      if (data.guestToken) localStorage.setItem(TOKEN_KEY, data.guestToken);
-      if (data.displayName) localStorage.setItem(NAME_KEY, data.displayName);
-    } catch {
-      // ignore
+    const data = await safeParseJson<{
+      guestToken?: string;
+      displayName?: string;
+      error?: string;
+    }>(res);
+
+    if (res.ok && data) {
+      try {
+        if (data.guestToken) localStorage.setItem(TOKEN_KEY, data.guestToken);
+        if (data.displayName) localStorage.setItem(NAME_KEY, data.displayName);
+      } catch {
+        // ignore storage errors
+      }
+      return {
+        guestToken: data.guestToken || guestToken,
+        displayName: data.displayName || cleanName,
+        synced: true,
+      };
     }
+
     return {
-      guestToken: data.guestToken || guestToken,
-      displayName: data.displayName || cleanName,
+      guestToken,
+      displayName: cleanName,
+      synced: false,
+      error: data?.error || "Could not save your name to the table session.",
+    };
+  } catch {
+    return {
+      guestToken,
+      displayName: cleanName,
+      synced: false,
+      error: "Unable to reach the server to save your name.",
     };
   }
-
-  return { guestToken, displayName: cleanName };
 }

@@ -2,9 +2,18 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { DEFAULT_TAX_RATE, evaluateOffers, round2 } from "@/lib/billing";
+import { CART_LIMITS, DEFAULT_FALLBACK_IMAGE } from "@/lib/customer-config";
+import {
+  sanitizeDisplayName,
+  tableCartAddSchema,
+  tableCartDeleteQuerySchema,
+  tableCartGetQuerySchema,
+  tableCartPatchSchema,
+} from "@/lib/customer-validators";
 
 const noStore = { "Cache-Control": "no-store" };
 
+/** Looks up a restaurant table record by restaurant ID and table number. */
 async function resolveTable(restaurantId: string, tableNumber: number) {
   return prisma.restaurantTable.findUnique({
     where: {
@@ -17,13 +26,17 @@ async function resolveTable(restaurantId: string, tableNumber: number) {
   });
 }
 
+/**
+ * Finds an existing guest customer by token (updating their display name when changed),
+ * or creates a new guest customer record if none exists.
+ */
 async function ensureGuestCustomer(guestToken: string, guestName?: string | null) {
   const existing = await prisma.guestCustomer.findUnique({
     where: { GuestToken: guestToken },
     select: { CustomerID: true, GuestToken: true, DisplayName: true },
   });
+  const cleanName = sanitizeDisplayName(guestName);
   if (existing) {
-    const cleanName = guestName?.trim().slice(0, 60);
     if (cleanName && cleanName !== existing.DisplayName) {
       await prisma.$transaction([
         prisma.guestCustomer.update({
@@ -40,7 +53,7 @@ async function ensureGuestCustomer(guestToken: string, guestName?: string | null
     return existing;
   }
 
-  const displayName = guestName?.trim().slice(0, 60) || "Guest";
+  const displayName = cleanName || "Guest";
   const created = await prisma.customer.create({
     data: {
       CustomerType: "GUEST",
@@ -64,6 +77,10 @@ async function ensureGuestCustomer(guestToken: string, guestName?: string | null
   };
 }
 
+/**
+ * Builds the aggregated shared table cart payload grouped by diner, including
+ * subtotal, tax rate, and evaluated promotional offers.
+ */
 async function buildTableCartPayload(
   restaurantId: string,
   tableId: string,
@@ -174,7 +191,7 @@ async function buildTableCartPayload(
       itemId: row.ItemID,
       title: row.MenuItem.Name,
       price,
-      image: row.MenuItem.ImageURL || "/restaurant-logo.png",
+      image: row.MenuItem.ImageURL || DEFAULT_FALLBACK_IMAGE,
       quantity: row.Quantity,
       subtotal: lineSubtotal,
       availabilityStatus: row.MenuItem.AvailabilityStatus,
@@ -188,7 +205,13 @@ async function buildTableCartPayload(
       if (a.isCurrentUser !== b.isCurrentUser) return a.isCurrentUser ? -1 : 1;
       return a.firstCreatedAt.getTime() - b.firstCreatedAt.getTime();
     })
-    .map(({ firstCreatedAt: _ts, ...g }) => g);
+    .map(({ customerId, guestName, isCurrentUser, items, guestSubtotal }) => ({
+      customerId,
+      guestName,
+      isCurrentUser,
+      items,
+      guestSubtotal,
+    }));
 
   const hostLabel =
     firstHostName && firstHostName !== "Guest"
@@ -215,19 +238,28 @@ async function buildTableCartPayload(
   };
 }
 
+/**
+ * `GET /api/table-cart`
+ * Returns the live shared cart for a restaurant table.
+ */
 export async function GET(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams;
-    const restaurantId = sp.get("restaurantId")?.trim();
-    const tableNum = Number(sp.get("table"));
-    const guestToken = sp.get("guestToken")?.trim() || null;
+    const parsed = tableCartGetQuerySchema.safeParse({
+      restaurantId: sp.get("restaurantId") ?? "",
+      table: sp.get("table"),
+      guestToken: sp.get("guestToken") ?? undefined,
+    });
 
-    if (!restaurantId || !Number.isInteger(tableNum) || tableNum <= 0) {
+    if (!parsed.success) {
       return NextResponse.json(
         { error: "Valid restaurantId and table are required" },
         { status: 400, headers: noStore }
       );
     }
+
+    const { restaurantId, table: tableNum } = parsed.data;
+    const guestToken = parsed.data.guestToken || null;
 
     const table = await resolveTable(restaurantId, tableNum);
     if (!table || table.Status === "INACTIVE") {
@@ -254,30 +286,30 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/**
+ * `POST /api/table-cart`
+ * Adds or increments/decrements an item in the shared table cart for a guest.
+ */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => null);
-    const restaurantId =
-      typeof body?.restaurantId === "string" ? body.restaurantId.trim() : "";
-    const tableNum = Number(body?.table);
-    const guestToken =
-      typeof body?.guestToken === "string" && body.guestToken.trim().length >= 8
-        ? body.guestToken.trim().slice(0, 200)
-        : randomUUID();
-    const guestName =
-      typeof body?.guestName === "string" ? body.guestName.trim() : undefined;
-    const itemId = typeof body?.itemId === "string" ? body.itemId.trim() : "";
-    const delta =
-      typeof body?.deltaQuantity === "number" && Number.isInteger(body.deltaQuantity)
-        ? body.deltaQuantity
-        : 1;
+    const parsed = tableCartAddSchema.safeParse(body);
 
-    if (!restaurantId || !Number.isInteger(tableNum) || tableNum <= 0 || !itemId) {
+    if (!parsed.success) {
       return NextResponse.json(
         { error: "restaurantId, table, and itemId are required" },
         { status: 400, headers: noStore }
       );
     }
+
+    const { restaurantId, table: tableNum, itemId, deltaQuantity: delta } =
+      parsed.data;
+    const rawGuestToken = parsed.data.guestToken?.trim() ?? "";
+    const guestToken =
+      rawGuestToken.length >= CART_LIMITS.MIN_GUEST_TOKEN_LENGTH
+        ? rawGuestToken.slice(0, CART_LIMITS.MAX_GUEST_TOKEN_LENGTH)
+        : randomUUID();
+    const guestName = parsed.data.guestName?.trim();
 
     const [table, menuItem] = await Promise.all([
       resolveTable(restaurantId, tableNum),
@@ -323,7 +355,7 @@ export async function POST(request: NextRequest) {
         });
       }
     } else {
-      const clampedQty = Math.min(50, nextQty);
+      const clampedQty = Math.min(CART_LIMITS.MAX_QUANTITY, nextQty);
       if (existingItem) {
         await prisma.tableCartItem.update({
           where: { CartItemID: existingItem.CartItemID },
@@ -363,30 +395,24 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/**
+ * `PATCH /api/table-cart`
+ * Sets an absolute quantity for a guest's item in the shared table cart (removes it when `<= 0`).
+ */
 export async function PATCH(request: NextRequest) {
   try {
     const body = await request.json().catch(() => null);
-    const restaurantId =
-      typeof body?.restaurantId === "string" ? body.restaurantId.trim() : "";
-    const tableNum = Number(body?.table);
-    const guestToken =
-      typeof body?.guestToken === "string" ? body.guestToken.trim() : "";
-    const itemId = typeof body?.itemId === "string" ? body.itemId.trim() : "";
-    const quantity = Number(body?.quantity);
+    const parsed = tableCartPatchSchema.safeParse(body);
 
-    if (
-      !restaurantId ||
-      !Number.isInteger(tableNum) ||
-      tableNum <= 0 ||
-      !guestToken ||
-      !itemId ||
-      !Number.isInteger(quantity)
-    ) {
+    if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid cart update request" },
         { status: 400, headers: noStore }
       );
     }
+
+    const { restaurantId, table: tableNum, guestToken, itemId, quantity } =
+      parsed.data;
 
     const [table, guest] = await Promise.all([
       resolveTable(restaurantId, tableNum),
@@ -420,14 +446,17 @@ export async function PATCH(request: NextRequest) {
             ItemID: itemId,
           },
         },
-        update: { Quantity: Math.min(50, quantity), GuestName: guest.DisplayName },
+        update: {
+          Quantity: Math.min(CART_LIMITS.MAX_QUANTITY, quantity),
+          GuestName: guest.DisplayName,
+        },
         create: {
           RestaurantID: restaurantId,
           TableID: table.TableID,
           CustomerID: guest.CustomerID,
           GuestName: guest.DisplayName,
           ItemID: itemId,
-          Quantity: Math.min(50, quantity),
+          Quantity: Math.min(CART_LIMITS.MAX_QUANTITY, quantity),
         },
       });
     }
@@ -448,20 +477,29 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+/**
+ * `DELETE /api/table-cart`
+ * Removes one item (or all items for a guest) from a table's shared cart.
+ */
 export async function DELETE(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams;
-    const restaurantId = sp.get("restaurantId")?.trim();
-    const tableNum = Number(sp.get("table"));
-    const guestToken = sp.get("guestToken")?.trim();
-    const itemId = sp.get("itemId")?.trim() || null;
+    const parsed = tableCartDeleteQuerySchema.safeParse({
+      restaurantId: sp.get("restaurantId") ?? "",
+      table: sp.get("table"),
+      guestToken: sp.get("guestToken") ?? "",
+      itemId: sp.get("itemId") ?? undefined,
+    });
 
-    if (!restaurantId || !Number.isInteger(tableNum) || tableNum <= 0 || !guestToken) {
+    if (!parsed.success) {
       return NextResponse.json(
         { error: "restaurantId, table, and guestToken are required" },
         { status: 400, headers: noStore }
       );
     }
+
+    const { restaurantId, table: tableNum, guestToken } = parsed.data;
+    const itemId = parsed.data.itemId || null;
 
     const [table, guest] = await Promise.all([
       resolveTable(restaurantId, tableNum),

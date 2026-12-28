@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import type { OrderSessionSelect } from "@/generated/prisma/models/OrderSession";
 import { checkoutTokenHash, payHereConfig } from "@/lib/customer-order-access";
 import { computeBillBreakdown, evaluateOffers, round2 } from "@/lib/billing";
+import { CART_LIMITS, extractQrToken } from "@/lib/customer-config";
+import { createOrderPayloadSchema } from "@/lib/customer-validators";
 
 const noStore = { "Cache-Control": "private, no-store" };
 
@@ -75,6 +77,10 @@ function response(
   );
 }
 
+/**
+ * `GET /api/orders?id=<orderId>`
+ * Loads an order by ID when accompanied by its matching `x-checkout-token` header.
+ */
 export async function GET(request: Request) {
   const token = checkoutTokenHash(request.headers.get("x-checkout-token"));
   const orderId = new URL(request.url).searchParams.get("id");
@@ -101,78 +107,44 @@ export async function GET(request: Request) {
   }
 }
 
+/**
+ * `POST /api/orders`
+ * Validates and persists a customer order (from the shared table cart or explicit items)
+ * with idempotent replay via `x-checkout-token` and server-verified pricing/totals.
+ */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const token = checkoutTokenHash(request.headers.get("x-checkout-token"));
-  const {
-    restaurantId,
-    table,
-    qr = null,
-    method,
-    items,
-    expectedAmount,
-    tipPercent = 0,
-    applyTax = false,
-    offerId = null,
-    includeTableCart = false,
-    guestToken = null,
-    guestName = null,
-  } = body ?? {};
+  const parsedBody = createOrderPayloadSchema.safeParse(body);
 
-  if (
-    !token ||
-    typeof restaurantId !== "string" ||
-    !restaurantId ||
-    restaurantId.length > 64 ||
-    !Number.isInteger(table) ||
-    table <= 0 ||
-    table > 2147483647 ||
-    (qr !== null && (typeof qr !== "string" || qr.length > 128)) ||
-    !["CASH", "PAYHERE"].includes(method) ||
-    typeof expectedAmount !== "string" ||
-    !/^\d{1,8}\.\d{2}$/.test(expectedAmount) ||
-    !Number.isInteger(tipPercent) ||
-    tipPercent < 0 ||
-    tipPercent > 30 ||
-    typeof applyTax !== "boolean"
-  ) {
+  if (!token || !parsedBody.success) {
     return NextResponse.json(
       { error: "Scan a table QR code and add menu items before placing an order." },
       { status: 400 }
     );
   }
 
-  // Validate explicit items array when not submitting purely from shared table cart
+  const {
+    restaurantId,
+    table,
+    qr,
+    method,
+    items,
+    expectedAmount,
+    tipPercent,
+    applyTax,
+    offerId,
+    includeTableCart,
+    guestToken,
+    guestName,
+  } = parsedBody.data;
+
+  // Build explicit quantity map when items are supplied in the payload
   const explicitQuantities = new Map<string, number>();
-  if (Array.isArray(items) && items.length > 0) {
-    if (items.length > 50) {
-      return NextResponse.json(
-        { error: "Too many items in one order." },
-        { status: 400 }
-      );
-    }
+  if (items && items.length > 0) {
     for (const item of items) {
-      if (
-        typeof item?.id !== "string" ||
-        !item.id ||
-        item.id.length > 64 ||
-        explicitQuantities.has(item.id) ||
-        !Number.isInteger(item.quantity) ||
-        item.quantity < 1 ||
-        item.quantity > 50
-      ) {
-        return NextResponse.json(
-          { error: "The cart contains an invalid item or quantity." },
-          { status: 400 }
-        );
-      }
       explicitQuantities.set(item.id, item.quantity);
     }
-  } else if (!includeTableCart) {
-    return NextResponse.json(
-      { error: "Add menu items before placing an order." },
-      { status: 400 }
-    );
   }
 
   const replay = async () => {
@@ -204,8 +176,9 @@ export async function POST(request: Request) {
 
     // Run initial read-only lookups in parallel before opening the write transaction
     const cleanGuestToken =
-      typeof guestToken === "string" && guestToken.trim().length >= 8
-        ? guestToken.trim().slice(0, 200)
+      typeof guestToken === "string" &&
+      guestToken.trim().length >= CART_LIMITS.MIN_GUEST_TOKEN_LENGTH
+        ? guestToken.trim().slice(0, CART_LIMITS.MAX_GUEST_TOKEN_LENGTH)
         : null;
 
     const [tableRecord, availableOffers, existingGuest] = await Promise.all([
@@ -243,8 +216,7 @@ export async function POST(request: Request) {
     if (
       !tableRecord ||
       tableRecord.Status === "INACTIVE" ||
-      new URL(tableRecord.QRCodeString, "https://qmenu.lk").searchParams.get("t") !==
-        qr
+      extractQrToken(tableRecord.QRCodeString) !== qr
     ) {
       return NextResponse.json(
         { error: "This table link is invalid. Scan your table QR code again." },
@@ -344,7 +316,7 @@ export async function POST(request: Request) {
 
           const cleanName =
             typeof guestName === "string" && guestName.trim()
-              ? guestName.trim().slice(0, 60)
+              ? guestName.trim().slice(0, CART_LIMITS.MAX_GUEST_NAME_LENGTH)
               : "Guest";
 
           orderLines = menu.map((item) => {
@@ -393,7 +365,7 @@ export async function POST(request: Request) {
 
         if (
           billCalc.finalAmount < 0 ||
-          billCalc.finalAmount > 99999999.99 ||
+          billCalc.finalAmount > CART_LIMITS.MAX_ORDER_TOTAL ||
           (method === "PAYHERE" && billCalc.finalAmount === 0)
         ) {
           return NextResponse.json(
@@ -423,7 +395,7 @@ export async function POST(request: Request) {
                   GuestToken: cleanGuestToken || randomUUID(),
                   DisplayName:
                     typeof guestName === "string" && guestName.trim()
-                      ? guestName.trim().slice(0, 60)
+                      ? guestName.trim().slice(0, CART_LIMITS.MAX_GUEST_NAME_LENGTH)
                       : "Guest",
                 },
               },

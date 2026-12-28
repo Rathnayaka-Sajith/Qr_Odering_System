@@ -15,15 +15,25 @@ import {
 } from "lucide-react";
 import { useCart } from "../../CartContext";
 import { tableSearch, type CustomerOrder } from "@/lib/customer-checkout";
-import { computeBillBreakdown } from "@/lib/billing";
+import { DEFAULT_TAX_RATE, computeBillBreakdown } from "@/lib/billing";
+import {
+  ANIMATION_TIMINGS_MS,
+  DEFAULT_TIP_PERCENT,
+  POLL_INTERVALS_MS,
+  TIP_OPTIONS,
+  safeParseJson,
+} from "@/lib/customer-config";
+import { useActiveTable } from "@/hooks/useActiveTable";
 import {
   getOrCreateGuestIdentity,
   type TableCartResponse,
 } from "@/lib/guest-identity";
 import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 
-const TIP_OPTIONS = [0, 5, 7, 10, 15] as const;
-
+/**
+ * Checkout page displaying grouped table orders, tip selection, automatic
+ * promotion/tax breakdown, and Pay at Table or PayHere card submission.
+ */
 export default function CheckoutPage() {
   const { restaurantId } = useParams<{ restaurantId: string }>();
   const params = useSearchParams();
@@ -34,20 +44,33 @@ export default function CheckoutPage() {
   const urlTable = params.get("table");
   const urlToken = params.get("t");
 
-  const [resolvedTable, setResolvedTable] = useState<number | null>(
-    urlTable && Number.isInteger(Number(urlTable)) && Number(urlTable) > 0
-      ? Number(urlTable)
-      : null
-  );
-  const [resolvedToken, setResolvedToken] = useState<string | null>(urlToken);
-  const [restaurantName, setRestaurantName] = useState("");
+  const {
+    resolvedTable: resolvedTableStr,
+    resolvedToken,
+    restaurantName,
+    effectiveQuery,
+  } = useActiveTable({
+    restaurantId,
+    urlTable,
+    urlToken,
+    urlQuery,
+    fetchRestaurantName: true,
+  });
+
+  const resolvedTable =
+    resolvedTableStr &&
+    Number.isInteger(Number(resolvedTableStr)) &&
+    Number(resolvedTableStr) > 0
+      ? Number(resolvedTableStr)
+      : null;
+
   const [guestToken, setGuestToken] = useState("");
   const [guestName, setGuestName] = useState("Guest");
 
   const [tableCart, setTableCart] = useState<TableCartResponse | null>(null);
   const [loadingShared, setLoadingShared] = useState(true);
 
-  const [tipPercent, setTipPercent] = useState<number>(7);
+  const [tipPercent, setTipPercent] = useState<number>(DEFAULT_TIP_PERCENT);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isClosingModal, setIsClosingModal] = useState(false);
   const [pending, setPending] = useState<"CASH" | "PAYHERE" | null>(null);
@@ -55,44 +78,17 @@ export default function CheckoutPage() {
   const inFlight = useRef(false);
 
   useEffect(() => {
-    const id = getOrCreateGuestIdentity();
-    setGuestToken(id.guestToken);
-    setGuestName(id.guestName);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      const id = getOrCreateGuestIdentity();
+      setGuestToken(id.guestToken);
+      setGuestName(id.guestName);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
-
-  // Resolve restaurant name + active table
-  useEffect(() => {
-    const controller = new AbortController();
-    const restParams = new URLSearchParams({ restaurantId });
-    if (urlTable) restParams.set("table", urlTable);
-
-    fetch(`/api/customer-restaurant?${restParams.toString()}`, {
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (controller.signal.aborted || !data) return;
-        if (data.restaurant?.name) setRestaurantName(data.restaurant.name);
-        if (!urlTable && data.activeTable?.tableNumber != null) {
-          setResolvedTable(Number(data.activeTable.tableNumber));
-          if (data.activeTable.qrCodeString) {
-            try {
-              setResolvedToken(
-                new URL(
-                  data.activeTable.qrCodeString,
-                  "https://qmenu.lk"
-                ).searchParams.get("t")
-              );
-            } catch {
-              // ignore
-            }
-          }
-        }
-      })
-      .catch(() => {});
-
-    return () => controller.abort();
-  }, [restaurantId, urlTable]);
 
   const loadTableCart = useCallback(
     async (signal?: AbortSignal) => {
@@ -103,8 +99,8 @@ export default function CheckoutPage() {
           { signal }
         );
         if (res.ok) {
-          const data: TableCartResponse = await res.json();
-          if (!signal?.aborted) {
+          const data = await safeParseJson<TableCartResponse>(res);
+          if (data && !signal?.aborted) {
             setTableCart(data);
             if (data.currentGuestName && data.currentGuestName !== "Guest") {
               setGuestName(data.currentGuestName);
@@ -112,7 +108,7 @@ export default function CheckoutPage() {
           }
         }
       } catch {
-        // ignore transient error
+        // Ignore transient polling errors.
       } finally {
         if (!signal?.aborted) setLoadingShared(false);
       }
@@ -123,25 +119,19 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (resolvedTable === null || !guestToken) return;
     const controller = new AbortController();
-    void loadTableCart(controller.signal);
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) void loadTableCart(controller.signal);
+    });
     const interval = setInterval(() => {
       if (!inFlight.current) {
         void loadTableCart(controller.signal);
       }
-    }, 5000);
+    }, POLL_INTERVALS_MS.CHECKOUT_CART);
     return () => {
       controller.abort();
       clearInterval(interval);
     };
   }, [resolvedTable, guestToken, loadTableCart]);
-
-  const effectiveQuery = (() => {
-    if (urlQuery) return urlQuery;
-    if (!resolvedTable) return "";
-    const qs = new URLSearchParams({ table: String(resolvedTable) });
-    if (resolvedToken) qs.set("t", resolvedToken);
-    return `?${qs.toString()}`;
-  })();
 
   const validTable =
     resolvedTable !== null && Number.isInteger(resolvedTable) && resolvedTable > 0;
@@ -198,7 +188,7 @@ export default function CheckoutPage() {
     setIsClosingModal(true);
     setTimeout(() => {
       setIsPaymentModalOpen(false);
-    }, 280);
+    }, ANIMATION_TIMINGS_MS.MODAL_CLOSE);
   };
 
   async function checkout(method: "CASH" | "PAYHERE") {
@@ -243,15 +233,15 @@ export default function CheckoutPage() {
         body: payload,
       });
 
-      const data = await response.json();
-      if (!response.ok) {
+      const data = await safeParseJson<CustomerOrder & { error?: string }>(response);
+      if (!response.ok || !data) {
         if (response.status === 409) {
           void loadTableCart();
         }
-        throw new Error(data.error || "Could not place the order.");
+        throw new Error(data?.error || "Could not place the order.");
       }
 
-      const order = data as CustomerOrder;
+      const order = data;
       sessionStorage.setItem(`qmenu-order:${order.id}`, token);
       sessionStorage.removeItem(storageKey);
       clearCart();
@@ -430,7 +420,7 @@ export default function CheckoutPage() {
               )}
               <div className="flex justify-between items-center text-[15px]">
                 <span className="text-gray-400 flex items-center gap-1">
-                  Taxes (10%) <Info className="w-3.5 h-3.5 text-gray-500" />
+                  Taxes ({Math.round((tableCart?.taxRate ?? DEFAULT_TAX_RATE) * 100)}%) <Info className="w-3.5 h-3.5 text-gray-500" />
                 </span>
                 <span className="font-medium">Rs. {bill.taxAmount.toFixed(2)}</span>
               </div>

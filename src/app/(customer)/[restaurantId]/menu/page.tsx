@@ -5,9 +5,16 @@ import Image from "next/image";
 import { useParams, useSearchParams } from "next/navigation";
 import { UserPlus, Globe, Search, ShoppingBag, Grid2X2, X, AlertCircle } from "lucide-react";
 import { useCart } from "../../CartContext";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { MenuItem } from "@/lib/data";
 import { tableSearch } from "@/lib/customer-checkout";
+import {
+  POLL_INTERVALS_MS,
+  buildActiveTableStorageKey,
+  extractQrToken,
+  getSriLankaGreeting,
+  safeParseJson,
+} from "@/lib/customer-config";
 import { getOrCreateGuestIdentity } from "@/lib/guest-identity";
 import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { MenuItemCard } from "@/components/MenuItemCard";
@@ -18,12 +25,17 @@ import { AIAssistantModal } from "@/components/AIAssistantModal";
 import { DraggableFAB } from "@/components/DraggableFAB";
 import { useAIAssistant } from "@/context/AIAssistantContext";
 
+/**
+ * Customer menu browsing page with live category filtering, search,
+ * promotional banners, shared table cart badge sync, and AI assistant.
+ */
 export default function MenuPage() {
   const { restaurantId } = useParams<{ restaurantId: string }>();
   const searchParams = useSearchParams();
   const query = tableSearch(searchParams);
   const tableFromUrl = searchParams.get("table");
   const tableIdFromUrl = searchParams.get("tableId");
+  const tokenFromUrl = searchParams.get("t");
 
   const { addToCart, cart } = useCart();
   const sharedAI = useAIAssistant();
@@ -37,13 +49,12 @@ export default function MenuPage() {
       ? parseInt(tableFromUrl, 10)
       : null
   );
-  const [tableQrToken, setTableQrToken] = useState<string | null>(
-    searchParams.get("t")
-  );
+  const [tableQrToken, setTableQrToken] = useState<string | null>(tokenFromUrl);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<string[]>(["All"]);
   const [menuState, setMenuState] = useState<"loading" | "ready" | "error">("loading");
   const [menuError, setMenuError] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const [activeCategory, setActiveCategory] = useState("All");
   const [selectedMeal, setSelectedMeal] = useState<MenuItem | null>(null);
@@ -52,39 +63,17 @@ export default function MenuPage() {
   const [greeting, setGreeting] = useState("Good Evening");
 
   useEffect(() => {
+    let active = true;
     const updateGreeting = () => {
-      try {
-        const formatter = new Intl.DateTimeFormat("en-US", {
-          timeZone: "Asia/Colombo",
-          hour: "numeric",
-          hourCycle: "h23",
-        });
-        const hour = parseInt(formatter.format(new Date()), 10);
-        if (hour >= 5 && hour < 12) {
-          setGreeting("Good Morning");
-        } else if (hour >= 12 && hour < 17) {
-          setGreeting("Good Afternoon");
-        } else {
-          setGreeting("Good Evening");
-        }
-      } catch {
-        const now = new Date();
-        const utc = now.getTime() + now.getTimezoneOffset() * 60000;
-        const slDate = new Date(utc + 5.5 * 3600000);
-        const hour = slDate.getHours();
-        if (hour >= 5 && hour < 12) {
-          setGreeting("Good Morning");
-        } else if (hour >= 12 && hour < 17) {
-          setGreeting("Good Afternoon");
-        } else {
-          setGreeting("Good Evening");
-        }
-      }
+      if (active) setGreeting(getSriLankaGreeting());
     };
 
-    updateGreeting();
-    const interval = setInterval(updateGreeting, 60000);
-    return () => clearInterval(interval);
+    void Promise.resolve().then(updateGreeting);
+    const interval = setInterval(updateGreeting, POLL_INTERVALS_MS.GREETING_CLOCK);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, []);
 
   // Search state
@@ -107,6 +96,9 @@ export default function MenuPage() {
     const controller = new AbortController();
 
     const loadRestaurantAndMenu = async () => {
+      await Promise.resolve();
+      if (controller.signal.aborted) return;
+
       setMenuState("loading");
       setMenuError(null);
 
@@ -119,10 +111,10 @@ export default function MenuPage() {
         } else {
           try {
             const cached = sessionStorage.getItem(
-              `qmenu_active_table_${restaurantId}`
+              buildActiveTableStorageKey(restaurantId)
             );
             if (cached) {
-              const parsed = JSON.parse(cached);
+              const parsed = JSON.parse(cached) as { tableId?: string };
               if (parsed?.tableId) {
                 restParams.set("tableId", parsed.tableId);
               }
@@ -142,20 +134,28 @@ export default function MenuPage() {
         ]);
 
         const [restaurantData, menuData] = await Promise.all([
-          restaurantRes.json(),
-          menuRes.json(),
+          safeParseJson<{
+            error?: string;
+            restaurant?: { name?: string };
+            activeTable?: { tableNumber: number; qrCodeString?: string | null };
+          }>(restaurantRes),
+          safeParseJson<{
+            error?: string;
+            items?: MenuItem[];
+            categories?: string[];
+          }>(menuRes),
         ]);
 
         if (controller.signal.aborted) return;
 
-        if (!restaurantRes.ok) {
-          setMenuError(restaurantData.error || "Failed to load restaurant");
+        if (!restaurantRes.ok || !restaurantData) {
+          setMenuError(restaurantData?.error || "Failed to load restaurant");
           setMenuState("error");
           return;
         }
 
-        if (!menuRes.ok) {
-          setMenuError(menuData.error || "Failed to load menu");
+        if (!menuRes.ok || !menuData) {
+          setMenuError(menuData?.error || "Failed to load menu");
           setMenuState("error");
           return;
         }
@@ -165,20 +165,12 @@ export default function MenuPage() {
         }
         if (restaurantData.activeTable) {
           setTableNumber(restaurantData.activeTable.tableNumber);
-          if (!searchParams.get("t") && restaurantData.activeTable.qrCodeString) {
-            try {
-              const qrToken = new URL(
-                restaurantData.activeTable.qrCodeString,
-                "https://qmenu.lk"
-              ).searchParams.get("t");
-              setTableQrToken(qrToken);
-            } catch {
-              // ignore malformed qr url
-            }
+          if (!tokenFromUrl && restaurantData.activeTable.qrCodeString) {
+            setTableQrToken(extractQrToken(restaurantData.activeTable.qrCodeString));
           }
           try {
             sessionStorage.setItem(
-              `qmenu_active_table_${restaurantId}`,
+              buildActiveTableStorageKey(restaurantId),
               JSON.stringify(restaurantData.activeTable)
             );
           } catch {
@@ -205,10 +197,10 @@ export default function MenuPage() {
       }
     };
 
-    loadRestaurantAndMenu();
+    void loadRestaurantAndMenu();
 
     return () => controller.abort();
-  }, [restaurantId, tableFromUrl, tableIdFromUrl]);
+  }, [restaurantId, tableFromUrl, tableIdFromUrl, tokenFromUrl]);
 
   const filteredItems = menuItems.filter((item) => {
     const matchesCategory = activeCategory === "All" || item.category === activeCategory;
@@ -218,31 +210,43 @@ export default function MenuPage() {
     return matchesCategory && matchesSearch;
   });
 
-  const openModal = (meal: MenuItem, e?: React.MouseEvent) => {
-    if (e) {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = e.clientX || rect.left + rect.width / 2;
-      const y = e.clientY || rect.top + rect.height / 2;
-      setProductModalOrigin({ x, y });
-    } else {
-      setProductModalOrigin(null);
-    }
-    setSelectedMeal(meal);
-    sharedAI?.setLastViewedMeal(meal);
-    setSelectedPortionIdx(0);
-    setModalQuantity(1);
-  };
+  const openModal = useCallback(
+    (meal: MenuItem, e?: React.MouseEvent) => {
+      if (e) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = e.clientX || rect.left + rect.width / 2;
+        const y = e.clientY || rect.top + rect.height / 2;
+        setProductModalOrigin({ x, y });
+      } else {
+        setProductModalOrigin(null);
+      }
+      setSelectedMeal(meal);
+      sharedAI?.setLastViewedMeal(meal);
+      setSelectedPortionIdx(0);
+      setModalQuantity(1);
+    },
+    [sharedAI]
+  );
+
+  const pendingMealToOpen = sharedAI?.pendingMealToOpen ?? null;
+  const setPendingMealToOpen = sharedAI?.setPendingMealToOpen;
 
   useEffect(() => {
-    if (sharedAI?.pendingMealToOpen) {
+    if (!pendingMealToOpen || !setPendingMealToOpen) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
       const match = menuItems.find(
         (item) =>
-          item.title.toLowerCase() === sharedAI.pendingMealToOpen?.title.toLowerCase()
+          item.title.toLowerCase() === pendingMealToOpen.title.toLowerCase()
       );
       if (match) openModal(match);
-      sharedAI.setPendingMealToOpen(null);
-    }
-  }, [sharedAI?.pendingMealToOpen, menuItems]);
+      setPendingMealToOpen(null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [pendingMealToOpen, setPendingMealToOpen, menuItems, openModal]);
 
   const closeModal = () => {
     setSelectedMeal(null);
@@ -260,17 +264,19 @@ export default function MenuPage() {
         `/api/table-cart?restaurantId=${encodeURIComponent(restaurantId)}&table=${tableNumber}&guestToken=${encodeURIComponent(guestToken)}`,
         { signal: controller.signal }
       )
-        .then((res) => (res.ok ? res.json() : null))
+        .then((res) => (res.ok ? safeParseJson<{ totalItems?: number }>(res) : null))
         .then((data) => {
           if (!controller.signal.aborted && typeof data?.totalItems === "number") {
             setSharedCartCount(data.totalItems);
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          // Badge sync is periodic; transient failures retry automatically.
+        });
     };
 
     syncCount();
-    const timer = setInterval(syncCount, 8000);
+    const timer = setInterval(syncCount, POLL_INTERVALS_MS.MENU_CART_BADGE);
     return () => {
       controller.abort();
       clearInterval(timer);
@@ -294,6 +300,7 @@ export default function MenuPage() {
 
     // Sync addition to live shared table cart in Supabase
     if (tableNumber != null) {
+      setSyncError(null);
       const { guestToken, guestName } = getOrCreateGuestIdentity();
       fetch("/api/table-cart", {
         method: "POST",
@@ -307,13 +314,24 @@ export default function MenuPage() {
           deltaQuantity: quantity,
         }),
       })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
+        .then(async (res) => {
+          const data = await safeParseJson<{ totalItems?: number; error?: string }>(res);
+          if (!res.ok) {
+            setSyncError(
+              data?.error ||
+                "Item saved locally, but could not sync to your table's shared cart."
+            );
+            return;
+          }
           if (typeof data?.totalItems === "number") {
             setSharedCartCount(data.totalItems);
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          setSyncError(
+            "Item saved locally, but could not sync to your table's shared cart."
+          );
+        });
     }
 
     closeModal();
@@ -428,6 +446,23 @@ export default function MenuPage() {
       </div>
 
       <div className="px-4 py-2">
+        {syncError && (
+          <div
+            role="alert"
+            className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200"
+          >
+            <span>{syncError}</span>
+            <button
+              type="button"
+              aria-label="Dismiss sync warning"
+              onClick={() => setSyncError(null)}
+              className="text-amber-300 hover:text-white shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Auto-Rolling Promotional Banner */}
         <PromoCarousel restaurantId={restaurantId} />
 

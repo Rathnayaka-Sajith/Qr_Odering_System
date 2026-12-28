@@ -1,4 +1,5 @@
 import { ALL_ITEMS, MenuItem, Portion } from "@/lib/data";
+import { DEFAULT_FALLBACK_IMAGE } from "@/lib/customer-config";
 
 export interface DbMenuItemWithRelations {
   ItemID: string;
@@ -24,6 +25,10 @@ export interface DbMenuItemWithRelations {
   }[];
 }
 
+/**
+ * Generates a deterministic positive numeric ID for a database `ItemID`.
+ * Preserves the suffix for `ITEM-<n>` IDs and hashes custom IDs otherwise.
+ */
 function stableNumericId(itemId: string, fallbackIndex: number): number {
   const numMatch = itemId.match(/^ITEM-(\d+)$/i);
   if (numMatch) {
@@ -36,6 +41,10 @@ function stableNumericId(itemId: string, fallbackIndex: number): number {
   return hash || fallbackIndex + 1;
 }
 
+/**
+ * Maps a Prisma `MenuItem` (with its tags and offers) into the UI `MenuItem` shape.
+ * Always treats the database `Price` as authoritative so displayed totals match server billing.
+ */
 export function mapDbMenuItem(
   dbItem: DbMenuItemWithRelations,
   index: number
@@ -77,7 +86,7 @@ export function mapDbMenuItem(
   // then fall back to local catalog image, then restaurant logo.
   const dbImageUrl = dbItem.ImageURL?.trim() || "";
   const resolvedImage =
-    dbImageUrl || catalogMatch?.image || "/restaurant-logo.png";
+    dbImageUrl || catalogMatch?.image || DEFAULT_FALLBACK_IMAGE;
 
   // Prefer explicit DB Category when set and non-default, otherwise use catalog match or DB Category
   const dbCategory = dbItem.Category?.trim() || "";

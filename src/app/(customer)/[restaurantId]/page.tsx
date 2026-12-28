@@ -3,13 +3,30 @@
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Utensils, AlertCircle } from "lucide-react";
+import {
+  ANIMATION_TIMINGS_MS,
+  DEFAULT_RESTAURANT_NAME,
+  WELCOME_BACKGROUND_IMAGE_URL,
+  buildActiveTableStorageKey,
+  safeParseJson,
+} from "@/lib/customer-config";
 
+interface WelcomeRestaurantResponse {
+  error?: string;
+  restaurant?: { name?: string };
+  activeTable?: { tableNumber?: number | null };
+}
+
+/**
+ * Splash welcome screen displayed after scanning a table QR code before
+ * transitioning to the restaurant's live menu.
+ */
 export default function WelcomePage() {
   const router = useRouter();
   const params = useParams();
   const restaurantId = params.restaurantId as string;
   const [isFadingOut, setIsFadingOut] = useState(false);
-  const [restaurantName, setRestaurantName] = useState("Colombo Bistro");
+  const [restaurantName, setRestaurantName] = useState(DEFAULT_RESTAURANT_NAME);
   const [tableNumber, setTableNumber] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -41,12 +58,12 @@ export default function WelcomePage() {
     const loadRestaurant = async () => {
       try {
         const res = await fetch(`/api/customer-restaurant?${apiParams.toString()}`);
-        const data = await res.json();
+        const data = await safeParseJson<WelcomeRestaurantResponse>(res);
 
         if (!isMounted) return;
 
-        if (!res.ok) {
-          setLoadError(data.error || "Restaurant or table not found");
+        if (!res.ok || !data) {
+          setLoadError(data?.error || "Restaurant or table not found");
           return;
         }
 
@@ -57,7 +74,7 @@ export default function WelcomePage() {
           setTableNumber(data.activeTable.tableNumber);
           try {
             sessionStorage.setItem(
-              `qmenu_active_table_${restaurantId}`,
+              buildActiveTableStorageKey(restaurantId),
               JSON.stringify(data.activeTable)
             );
           } catch {
@@ -67,11 +84,11 @@ export default function WelcomePage() {
 
         animTimer = setTimeout(() => {
           if (isMounted) setIsFadingOut(true);
-        }, 2400);
+        }, ANIMATION_TIMINGS_MS.WELCOME_FADE_OUT);
 
         navTimer = setTimeout(() => {
           if (isMounted) router.push(targetMenuUrl);
-        }, 2900);
+        }, ANIMATION_TIMINGS_MS.WELCOME_REDIRECT);
       } catch {
         if (isMounted) {
           setLoadError("Unable to connect to restaurant server.");
@@ -111,34 +128,12 @@ export default function WelcomePage() {
   return (
     <div className={`relative min-h-[100dvh] sm:min-h-full w-full bg-[#111111] flex flex-col justify-between items-center py-10 transition-opacity duration-500 ${isFadingOut ? 'opacity-0' : 'opacity-100'}`}>
       {/* Background Image */}
-      <div 
-        className="absolute inset-0 z-0 bg-cover bg-center" 
-        style={{ backgroundImage: "url('https://images.unsplash.com/photo-1544148103-0773bf10d330?q=80&w=1000&auto=format&fit=crop')" }}
+      <div
+        className="absolute inset-0 z-0 bg-cover bg-center"
+        style={{ backgroundImage: `url('${WELCOME_BACKGROUND_IMAGE_URL}')` }}
       >
         <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/70 to-[#111111]/40"></div>
       </div>
-
-      <style>{`
-        .animate-reveal {
-          animation: reveal 2.2s ease-in-out forwards;
-          animation-delay: 0.3s;
-          opacity: 0;
-        }
-        .animate-spoon {
-          animation: spoonMove 2.2s ease-in-out forwards;
-          animation-delay: 0.3s;
-          opacity: 0;
-        }
-        @keyframes reveal {
-          0% { clip-path: inset(0 100% 0 0); opacity: 1; }
-          100% { clip-path: inset(0 0 0 0); opacity: 1; }
-        }
-        @keyframes spoonMove {
-          0% { left: 0%; opacity: 1; transform: translate(-50%, -50%) rotate(0deg); }
-          50% { transform: translate(-50%, -50%) rotate(15deg); }
-          100% { left: 100%; opacity: 1; transform: translate(-50%, -50%) rotate(0deg); }
-        }
-      `}</style>
 
       {/* Top Section: Restaurant Logo & Name */}
       <div className="relative z-10 w-full px-8 text-center mt-12 animate-in fade-in slide-in-from-top-4 duration-700">
