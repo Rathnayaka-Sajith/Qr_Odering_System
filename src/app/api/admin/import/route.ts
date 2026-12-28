@@ -15,7 +15,10 @@ export async function POST(request: NextRequest) {
   try {
     const admin = await currentAdmin();
     if (!admin) return unauthorized();
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+    }
     const restaurantId = admin.RestaurantID;
     const rows: ImportRow[] = Array.isArray(body.items) ? body.items : [];
 

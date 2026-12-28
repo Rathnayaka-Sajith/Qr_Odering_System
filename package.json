@@ -9,6 +9,7 @@
     "lint": "eslint",
     "postinstall": "prisma generate",
     "test": "vitest run",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:email": "vitest run --config vitest.email.config.ts",
     "test:db:payments": "node scripts/setup-payments-test-db.mjs"
   },

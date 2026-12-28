@@ -1,3 +1,10 @@
+/**
+ * Uploads local meal and banner images to Supabase Storage buckets and updates
+ * `MenuItem.ImageURL` records for the target restaurant.
+ *
+ * Usage: `node scripts/sync-supabase-storage.mjs [restaurantId]`
+ * Or set `SEED_RESTAURANT_ID` in `.env.local` (defaults to `"le-bistro"`).
+ */
 import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
@@ -7,6 +14,10 @@ dotenv.config({ path: ".env.local" });
 dotenv.config();
 
 const DEFAULT_SUPABASE_URL = "https://lambfeiqtmkkpkzqniub.supabase.co";
+const targetRestaurantId =
+  process.argv[2]?.trim() ||
+  process.env.SEED_RESTAURANT_ID?.trim() ||
+  "le-bistro";
 const supabaseUrl = (
   process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL
 ).replace(/\/$/, "");
@@ -94,7 +105,7 @@ async function main() {
   const pool = new pg.Pool({ connectionString: databaseUrl });
 
   try {
-    console.log("1) Uploading le-bistro meal images to 'menu-images' bucket...");
+    console.log(`1) Uploading ${targetRestaurantId} meal images to 'menu-images' bucket...`);
     for (const entry of MEAL_ITEM_FILES) {
       const localPath = path.join(
         process.cwd(),
@@ -108,7 +119,7 @@ async function main() {
         continue;
       }
 
-      const objectPath = `items/le-bistro/${entry.file}`;
+      const objectPath = `items/${targetRestaurantId}/${entry.file}`;
       const publicUrl = await uploadToBucket(
         "menu-images",
         objectPath,
@@ -117,7 +128,7 @@ async function main() {
 
       await pool.query(
         'UPDATE "MenuItem" SET "ImageURL" = $1 WHERE "ItemID" = $2 AND "RestaurantID" = $3',
-        [publicUrl, entry.itemId, "le-bistro"]
+        [publicUrl, entry.itemId, targetRestaurantId]
       );
       console.log(`   ✔ ${entry.itemId} -> ${publicUrl}`);
     }
@@ -136,12 +147,12 @@ async function main() {
         continue;
       }
 
-      const objectPath = `le-bistro/${file}`;
+      const objectPath = `${targetRestaurantId}/${file}`;
       const publicUrl = await uploadToBucket("banners", objectPath, localPath);
       console.log(`   ✔ ${file} -> ${publicUrl}`);
     }
 
-    console.log("\nDone! All le-bistro meal images and banners are now in Supabase Storage.");
+    console.log(`\nDone! All ${targetRestaurantId} meal images and banners are now in Supabase Storage.`);
   } finally {
     await pool.end();
   }

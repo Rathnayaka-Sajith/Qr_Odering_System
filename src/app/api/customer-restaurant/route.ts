@@ -1,19 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { restaurantIdSchema } from "@/lib/customer-validators";
 
+/**
+ * `GET /api/customer-restaurant`
+ * Loads public restaurant details, contacts, active tables, and resolves the
+ * requested table for the customer QR ordering flow.
+ */
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
-    const restaurantId = searchParams.get("restaurantId")?.trim();
+    const parsedRestaurantId = restaurantIdSchema.safeParse(
+      searchParams.get("restaurantId") ?? ""
+    );
     const tableParam = searchParams.get("table");
     const tableIdParam = searchParams.get("tableId");
 
-    if (!restaurantId) {
+    if (!parsedRestaurantId.success) {
       return NextResponse.json(
         { error: "restaurantId query parameter is required" },
         { status: 400 }
       );
     }
+    const restaurantId = parsedRestaurantId.data;
 
     const restaurant = await prisma.restaurant.findUnique({
       where: { RestaurantID: restaurantId },

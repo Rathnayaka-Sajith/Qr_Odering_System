@@ -4,11 +4,14 @@ import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
 
 import { useState, useEffect } from 'react';
 import type { RestaurantTable } from '@/lib/admin-data';
+import { fetchAdminTables, saveAdminTable } from '@/lib/admin-client';
 import { downloadTableQr, tableQrImageUrl } from '@/lib/table-qr';
 import TableCard from '@/components/admin/TableCard';
 import TableFormModal from '@/components/admin/TableFormModal';
 import { useNav } from '@/context/NavContext';
 import { Plus, Search, Filter, ChevronDown, ChevronUp } from 'lucide-react';
+
+const TABLES_PER_PAGE = 9;
 
 type StatusFilter = 'all' | 'available' | 'occupied' | 'reserved';
 
@@ -18,19 +21,18 @@ export default function TablesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [zoneFilter, setZoneFilter] = useState<string>('All Zones');
+  const [currentPage, setCurrentPage] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTable, setEditingTable] = useState<RestaurantTable | null>(null);
   const { collapseNav, restoreNav } = useNav();
 
   useEffect(() => {
     let active = true;
-    fetch('/api/admin/tables')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!Array.isArray(data?.tables)) throw new Error('Invalid response');
+    fetchAdminTables()
+      .then((loadedTables) => {
         if (active) {
           setLoadState('ready');
-          setTables(data.tables);
+          setTables(loadedTables);
         }
       })
       .catch(() => { if (active) setLoadState('error'); });
@@ -43,6 +45,7 @@ export default function TablesPage() {
   const [viewingQR, setViewingQR] = useState<RestaurantTable | null>(null);
   const [downloadingQR, setDownloadingQR] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
   const isAnyModalOpen = isModalOpen || Boolean(viewingQR);
@@ -73,33 +76,19 @@ export default function TablesPage() {
     setIsModalOpen(true);
   };
 
-  const handleSave = async (updatedTable: Partial<RestaurantTable>) => {
+  const handleSave = async (updatedTable: Partial<RestaurantTable>): Promise<boolean> => {
+    setSaveError('');
     try {
-      if (editingTable) {
-        const res = await fetch(`/api/admin/tables/${editingTable.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updatedTable),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setTables((prev) => prev.map((t) => (t.id === editingTable.id ? data.table : t)));
-        }
-      } else {
-        const res = await fetch('/api/admin/tables', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updatedTable),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setTables((prev) => [...prev, data.table]);
-        }
-      }
+      const saved = await saveAdminTable(editingTable?.id, updatedTable);
+      setTables((prev) =>
+        editingTable ? prev.map((t) => (t.id === editingTable.id ? saved : t)) : [...prev, saved]
+      );
+      setIsModalOpen(false);
+      return true;
     } catch (err) {
-      console.error('Failed to save table:', err);
+      setSaveError(err instanceof Error ? err.message : 'Failed to save table.');
+      return false;
     }
-    setIsModalOpen(false);
   };
 
   const handleDownloadQR = async (table: RestaurantTable) => {
@@ -115,12 +104,16 @@ export default function TablesPage() {
     }
   };
 
-  const handlePrintQR = (id: string) => {
-    alert(`QR Code print simulated for Table ${id}`);
+  const handlePrintQR = () => {
+    window.print();
   };
 
-  // Restrict to 3 rows of 3 columns = 9 items max per page
-  const displayTables = filteredTables.slice(0, 9);
+  const totalPages = Math.max(1, Math.ceil(filteredTables.length / TABLES_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const displayTables = filteredTables.slice(
+    (safePage - 1) * TABLES_PER_PAGE,
+    safePage * TABLES_PER_PAGE
+  );
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -138,6 +131,7 @@ export default function TablesPage() {
         </button>
       </div>
 
+      {saveError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{saveError}</p>}
       {!viewingQR && downloadError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{downloadError}</p>}
       {loadState === 'loading' && <AdminSkeleton view="tables" />}
       {loadState === 'error' && <p role="alert">Could not load tables. Refresh to try again.</p>}
@@ -259,7 +253,7 @@ export default function TablesPage() {
                 onEdit={() => handleEdit(table)}
                 onDownloadQR={handleDownloadQR}
                 downloadingQR={downloadingQR}
-                onPrintQR={() => handlePrintQR(table.id)}
+                onPrintQR={handlePrintQR}
                 onViewQR={() => {
                   setDownloadError('');
                   setViewingQR(table);
@@ -267,6 +261,32 @@ export default function TablesPage() {
               />
             ))}
           </div>
+
+          {totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-between gap-4">
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Page {safePage} of {totalPages} ({filteredTables.length} tables)
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="glass-card rounded-xl px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-50 dark:text-gray-300"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="glass-card rounded-xl px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-50 dark:text-gray-300"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
 
           {filteredTables.length === 0 && (
             <div className="mt-12 text-center py-12 glass-card rounded-2xl border border-white/20 dark:border-white/10">

@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-
-const DEFAULT_SUPABASE_URL = "https://lambfeiqtmkkpkzqniub.supabase.co";
+import {
+  DEFAULT_RESTAURANT_ID,
+  STORAGE_BUCKETS,
+  buildSupabasePublicObjectUrl,
+  escapeSqlLikePattern,
+} from "@/lib/customer-config";
+import { restaurantIdSchema } from "@/lib/customer-validators";
 
 const BANNER_METADATA: Record<
   string,
@@ -27,20 +32,32 @@ const BANNER_METADATA: Record<
   },
 };
 
+/**
+ * `GET /api/banners`
+ * Lists promotional banner images stored in Supabase Storage under `<restaurantId>/`.
+ */
 export async function GET(request: NextRequest) {
   try {
-    const restaurantId =
-      request.nextUrl.searchParams.get("restaurantId")?.trim() || "le-bistro";
-    const baseUrl = (
-      process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL
-    ).replace(/\/$/, "");
+    const rawRestaurantId = request.nextUrl.searchParams.get("restaurantId");
+    const restaurantId = rawRestaurantId
+      ? restaurantIdSchema.safeParse(rawRestaurantId).data
+      : DEFAULT_RESTAURANT_ID;
+
+    if (!restaurantId) {
+      return NextResponse.json(
+        { error: "Invalid restaurantId query parameter" },
+        { status: 400 }
+      );
+    }
+
+    const likePrefix = `${escapeSqlLikePattern(restaurantId)}/%`;
 
     // Read banner files stored in the Supabase `banners` bucket under `<restaurantId>/...`
     const rows = await prisma.$queryRaw<Array<{ name: string }>>`
       SELECT name
       FROM storage.objects
-      WHERE bucket_id = 'banners'
-        AND name LIKE ${`${restaurantId}/%`}
+      WHERE bucket_id = ${STORAGE_BUCKETS.BANNERS}
+        AND name LIKE ${likePrefix} ESCAPE '\'
       ORDER BY created_at ASC, name ASC
     `;
 
@@ -51,7 +68,7 @@ export async function GET(request: NextRequest) {
         const meta = BANNER_METADATA[filename];
         return {
           id: row.name,
-          image: `${baseUrl}/storage/v1/object/public/banners/${row.name}`,
+          image: buildSupabasePublicObjectUrl(STORAGE_BUCKETS.BANNERS, row.name),
           tag: meta?.tag ?? "Featured",
           title: meta?.title ?? "Chef's Special\nOffer Today",
           action: meta?.action ?? "Explore Menu",
@@ -59,7 +76,13 @@ export async function GET(request: NextRequest) {
         };
       })
       .sort((a, b) => a.order - b.order)
-      .map(({ order: _order, ...banner }) => banner);
+      .map(({ id, image, tag, title, action }) => ({
+        id,
+        image,
+        tag,
+        title,
+        action,
+      }));
 
     return NextResponse.json(
       { restaurantId, banners },

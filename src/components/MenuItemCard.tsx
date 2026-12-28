@@ -6,6 +6,9 @@ interface MenuItemCardProps {
   onClick: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
 
+/**
+ * Displays a single menu item card with image, sold-out overlay, title, and base price.
+ */
 export function MenuItemCard({ item, onClick }: MenuItemCardProps) {
   const isSoldOut = item.availabilityStatus === "SOLD_OUT";
 

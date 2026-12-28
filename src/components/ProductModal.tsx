@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { X, Minus, Plus } from "lucide-react";
 import { MenuItem } from "@/lib/data";
+import { ANIMATION_TIMINGS_MS } from "@/lib/customer-config";
 import { useState, useEffect } from "react";
 
 interface ProductModalProps {
@@ -14,6 +15,10 @@ interface ProductModalProps {
   originPos?: { x: number; y: number } | null;
 }
 
+/**
+ * Origin-anchored modal for viewing meal details, selecting a portion, and
+ * choosing quantity before adding to the cart.
+ */
 export function ProductModal({ 
   meal, 
   onClose, 
@@ -45,7 +50,7 @@ export function ProductModal({
     setVisible(false);
     setTimeout(() => {
       onClose();
-    }, 280);
+    }, ANIMATION_TIMINGS_MS.MODAL_CLOSE);
   };
 
   const handleAddToCart = () => {
@@ -54,7 +59,7 @@ export function ProductModal({
     setVisible(false);
     setTimeout(() => {
       onAddToCart(selectedPortionIdx, quantity);
-    }, 280);
+    }, ANIMATION_TIMINGS_MS.MODAL_CLOSE);
   };
 
   const transformOrigin = originPos

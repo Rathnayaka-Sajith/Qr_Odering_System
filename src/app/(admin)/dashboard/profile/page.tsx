@@ -5,6 +5,7 @@ import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Lock, Mail, Save, AlertCircle } from 'lucide-react';
+import { fetchAdminProfile, updateAdminPassword, updateAdminProfileInfo } from '@/lib/admin-client';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -21,17 +22,16 @@ export default function ProfilePage() {
   
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [isSaved, setIsSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     let active = true;
-    fetch('/api/admin/profile')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data?.profile) throw new Error('Profile unavailable');
+    fetchAdminProfile()
+      .then((profile) => {
         if (active) {
           setLoadState('ready');
-          setName(data.profile.name || '');
-          setEmail(data.profile.email || '');
+          setName(profile.name || '');
+          setEmail(profile.email || '');
         }
       })
       .catch(() => { if (active) setLoadState('error'); });
@@ -42,46 +42,35 @@ export default function ProfilePage() {
 
   const handleUpdateInfo = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaveError('');
+    setIsSaved(false);
     try {
-      const res = await fetch('/api/admin/profile', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email }),
-      });
-      if (res.ok) {
-        router.refresh();
-        setIsSaved(true);
-        setTimeout(() => setIsSaved(false), 3000);
-      }
+      await updateAdminProfileInfo(name, email);
+      router.refresh();
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 3000);
     } catch (err) {
-      console.error('Failed to update profile:', err);
+      setSaveError(err instanceof Error ? err.message : 'Failed to update profile.');
     }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaveError('');
+    setIsSaved(false);
     if (newPassword !== confirmPassword) {
-      alert("Passwords don't match!");
+      setSaveError("Passwords don't match!");
       return;
     }
     try {
-      const res = await fetch('/api/admin/profile', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        alert(data.error || 'Failed to update password');
-        return;
-      }
+      await updateAdminPassword(currentPassword, newPassword);
       setIsSaved(true);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       setTimeout(() => setIsSaved(false), 3000);
     } catch (err) {
-      console.error('Failed to change password:', err);
+      setSaveError(err instanceof Error ? err.message : 'Failed to update password.');
     }
   };
 
@@ -97,7 +86,7 @@ export default function ProfilePage() {
         <div className="w-full md:w-64 bg-white/20 dark:bg-white/5 backdrop-blur-sm p-6 border-b md:border-b-0 md:border-r border-white/20 dark:border-white/10">
           <nav className="flex flex-row md:flex-col gap-2">
             <button
-              onClick={() => setActiveTab('info')}
+              onClick={() => { setActiveTab('info'); setSaveError(''); }}
               className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-all duration-300 ${
                 activeTab === 'info' 
                   ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25 hover:scale-[1.02]' 
@@ -108,7 +97,7 @@ export default function ProfilePage() {
               Profile Info
             </button>
             <button
-              onClick={() => setActiveTab('password')}
+              onClick={() => { setActiveTab('password'); setSaveError(''); }}
               className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-all duration-300 ${
                 activeTab === 'password' 
                   ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25 hover:scale-[1.02]' 
@@ -123,6 +112,11 @@ export default function ProfilePage() {
 
         {/* Content Area */}
         <div className="flex-1 p-8">
+          {saveError && (
+            <p role="alert" className="mb-4 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2.5 text-sm text-red-600 dark:text-red-400">
+              {saveError}
+            </p>
+          )}
           {activeTab === 'info' && loadState === 'loading' && <AdminSkeleton view="profile" />}
           {activeTab === 'info' && loadState === 'error' && <p role="alert">Could not load your profile. Refresh to try again.</p>}
           {activeTab === 'info' && loadState === 'ready' && (

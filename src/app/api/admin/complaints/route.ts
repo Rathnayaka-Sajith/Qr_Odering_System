@@ -27,8 +27,7 @@ export async function POST(req: Request) {
     });
 
     const restaurantName = restaurant?.Name || "Restaurant";
-    const count = await prisma.complaint.count();
-    const ticketCode = `CMP-${String(count + 1).padStart(3, "0")}`;
+    const ticketCode = `CMP-${Date.now().toString(36).toUpperCase().slice(-4)}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
 
     const created = await prisma.complaint.create({
       data: {

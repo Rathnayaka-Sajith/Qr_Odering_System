@@ -1,3 +1,9 @@
+import {
+  DEFAULT_RESTAURANT_ID,
+  STORAGE_BUCKETS,
+  buildSupabasePublicObjectUrl,
+} from "@/lib/customer-config";
+
 export interface Portion {
   name: string;
   price: number;
@@ -37,7 +43,7 @@ export interface MenuItem {
   // Enriched AI Ground-Truth Metadata
   spiceLevel?: SpiceLevel;
   dietary?: ("vegetarian" | "vegan" | "halal" | "gluten-free" | "dairy-free" | "pescatarian")[];
-  allergens?: ("gluten" | "eggs" | "dairy" | "nuts" | "seafood")[];
+  allergens?: ("gluten" | "eggs" | "dairy" | "nuts" | "seafood" | "coconut")[];
   ingredients?: string[];
   prepTimeMins?: number;
   calories?: string;
@@ -49,18 +55,18 @@ export interface MenuItem {
 }
 
 export const CATEGORIES = [
-  "All", 
-  "Rice & Curry", 
-  "Kottu & Roti", 
-  "Hoppers & Traditional", 
-  "Curries & Sides", 
+  "All",
+  "Rice & Curry",
+  "Kottu & Roti",
+  "Hoppers & Traditional",
+  "Curries & Sides",
   "Desserts"
 ];
 
-const SUPABASE_MEAL_IMAGES_BASE = `${(
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  "https://lambfeiqtmkkpkzqniub.supabase.co"
-).replace(/\/$/, "")}/storage/v1/object/public/menu-images/items/le-bistro`;
+const SUPABASE_MEAL_IMAGES_BASE = buildSupabasePublicObjectUrl(
+  STORAGE_BUCKETS.MENU_IMAGES,
+  `items/${DEFAULT_RESTAURANT_ID}`
+);
 
 export const ALL_ITEMS: MenuItem[] = [
   {
@@ -125,7 +131,7 @@ export const ALL_ITEMS: MenuItem[] = [
     image: `${SUPABASE_MEAL_IMAGES_BASE}/hoppers.jpg`,
     spiceLevel: "mild",
     dietary: ["halal", "gluten-free", "dairy-free", "vegetarian"],
-    allergens: ["eggs"], // Note: Plain is vegan/egg-free; Egg Hopper has egg
+    allergens: ["eggs", "coconut"], // Note: Plain is vegan/egg-free; Egg Hopper has egg; made with coconut milk
     ingredients: ["Fermented rice flour", "Fresh coconut milk", "Coconut water", "Pinch of sugar & salt", "Egg (only in Egg Hopper portion)"],
     prepTimeMins: 10,
     calories: "120 kcal (Plain) / 195 kcal (Egg)",
@@ -153,7 +159,7 @@ export const ALL_ITEMS: MenuItem[] = [
     image: `${SUPABASE_MEAL_IMAGES_BASE}/kiribath.jpg`,
     spiceLevel: "mild",
     dietary: ["vegetarian", "vegan", "halal", "gluten-free", "dairy-free"],
-    allergens: [],
+    allergens: ["coconut"],
     ingredients: ["White country rice", "Thick pure coconut milk", "Sea salt"],
     prepTimeMins: 12,
     calories: "480 kcal",
@@ -235,7 +241,7 @@ export const ALL_ITEMS: MenuItem[] = [
     image: `${SUPABASE_MEAL_IMAGES_BASE}/watalappam.jpg`,
     spiceLevel: "mild",
     dietary: ["vegetarian", "halal", "gluten-free", "dairy-free"],
-    allergens: ["eggs", "nuts"],
+    allergens: ["eggs", "nuts", "coconut"],
     ingredients: ["Thick coconut milk", "Pure kithul jaggery", "Eggs", "Roasted cashew nuts", "Cardamom", "Nutmeg", "Cloves"],
     prepTimeMins: 5,
     calories: "310 kcal",
@@ -263,7 +269,7 @@ export const ALL_ITEMS: MenuItem[] = [
     image: `${SUPABASE_MEAL_IMAGES_BASE}/pol-sambol.jpg`,
     spiceLevel: "fiery",
     dietary: ["vegetarian", "vegan", "halal", "gluten-free", "dairy-free"],
-    allergens: [],
+    allergens: ["coconut"],
     ingredients: ["Freshly grated coconut", "Crushed red chilies", "Red shallots", "Fresh lime juice", "Sea salt"],
     prepTimeMins: 5,
     calories: "180 kcal",
@@ -290,7 +296,7 @@ export const ALL_ITEMS: MenuItem[] = [
     image: `${SUPABASE_MEAL_IMAGES_BASE}/chicken-curry.jpg`,
     spiceLevel: "spicy",
     dietary: ["halal", "gluten-free", "dairy-free"],
-    allergens: [],
+    allergens: ["coconut"],
     ingredients: ["Tender chicken pieces", "Dark roasted Sri Lankan curry powder", "Coconut milk", "Ceylon cinnamon", "Cardamom", "Curry leaves", "Pandan leaf (rampe)", "Lemongrass", "Garlic & ginger"],
     prepTimeMins: 12,
     calories: "420 kcal",
@@ -318,7 +324,7 @@ export const ALL_ITEMS: MenuItem[] = [
     image: `${SUPABASE_MEAL_IMAGES_BASE}/dhal-curry.jpg`,
     spiceLevel: "mild",
     dietary: ["vegetarian", "vegan", "halal", "gluten-free", "dairy-free"],
-    allergens: [],
+    allergens: ["coconut"],
     ingredients: ["Red masoor lentils", "Coconut milk", "Turmeric", "Tempered mustard seeds", "Curry leaves", "Garlic", "Green chili (mild)", "Onions"],
     prepTimeMins: 8,
     calories: "260 kcal",
@@ -372,7 +378,7 @@ export const ALL_ITEMS: MenuItem[] = [
     image: `${SUPABASE_MEAL_IMAGES_BASE}/fish-curry.jpg`,
     spiceLevel: "spicy",
     dietary: ["pescatarian", "halal", "gluten-free", "dairy-free"],
-    allergens: ["seafood"],
+    allergens: ["seafood", "coconut"],
     ingredients: ["Fresh firm reef fish", "Goraka (garcinia cambogia)", "Roasted chili & coriander spices", "Fenugreek", "Curry leaves", "Garlic", "Coconut milk"],
     prepTimeMins: 14,
     calories: "360 kcal",
@@ -407,7 +413,7 @@ export const ALL_ITEMS: MenuItem[] = [
     image: `${SUPABASE_MEAL_IMAGES_BASE}/rice-and-curry.jpg`,
     spiceLevel: "medium",
     dietary: ["halal", "dairy-free"], // Note: Vegetable portion is vegetarian & vegan
-    allergens: ["gluten"], // Papadam may contain trace gluten/lentil flour; Chicken/Fish portion has seafood if fish chosen
+    allergens: ["gluten", "coconut"], // Papadam may contain trace gluten; includes pol sambol & dhal curry made with coconut
     ingredients: ["Steamed rice", "Dhal curry (parippu)", "Seasonal vegetable curries", "Pol sambol", "Crispy papadam", "Chicken or Fish curry (in Chicken/Fish portion)"],
     prepTimeMins: 12,
     calories: "650–820 kcal",
