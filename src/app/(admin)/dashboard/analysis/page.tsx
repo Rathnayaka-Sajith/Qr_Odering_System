@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Calendar as CalendarIcon } from 'lucide-react';
-import { CartesianGrid, LineChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { fetchAdminOrderAnalysis } from '@/lib/admin-client';
 
 const dateInputFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -10,7 +11,6 @@ const dateInputFormat = new Intl.DateTimeFormat('en-CA', {
 const axisDateFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC', month: 'short', day: 'numeric',
 });
-const emptyOrders: { date: number; orders: number }[] = [];
 const dayInMs = 24 * 60 * 60 * 1000;
 
 export default function AnalysisPage() {
@@ -23,9 +23,33 @@ export default function AnalysisPage() {
   });
   const [startDate, setStartDate] = useState(range.start);
   const [endDate, setEndDate] = useState(range.end);
+  const [ordersSeries, setOrdersSeries] = useState<{ date: number; orders: number }[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const start = Date.parse(range.start);
   const end = Date.parse(range.end);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchAdminOrderAnalysis(range.start, range.end, controller.signal)
+      .then((series) => {
+        if (!controller.signal.aborted) {
+          setOrdersSeries(series);
+          setError('');
+        }
+      })
+      .catch((err: Error) => {
+        if (!controller.signal.aborted) {
+          setError(err.message || 'Could not load order analytics.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [range.start, range.end]);
+
+  const hasOrders = ordersSeries.some((point) => point.orders > 0);
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -40,7 +64,10 @@ export default function AnalysisPage() {
             return;
           }
           setError('');
-          setRange({ start: startDate, end: endDate });
+          if (startDate !== range.start || endDate !== range.end) {
+            setLoading(true);
+            setRange({ start: startDate, end: endDate });
+          }
         }}
       >
         <div className="flex flex-col items-end gap-4 sm:flex-row">
@@ -76,7 +103,7 @@ export default function AnalysisPage() {
         <h2 id="orders-volume" className="mb-6 text-lg font-bold text-gray-900 dark:text-white">Orders Volume</h2>
         <div className="relative h-96 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={emptyOrders} margin={{ top: 10, right: 24, left: 24, bottom: 0 }}>
+            <LineChart data={hasOrders ? ordersSeries : []} margin={{ top: 10, right: 24, left: 24, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#9CA3AF" opacity={0.35} />
               <XAxis
                 dataKey="date"
@@ -87,14 +114,25 @@ export default function AnalysisPage() {
                 tick={{ fill: '#9CA3AF', fontSize: 12 }}
                 tickLine={false}
               />
-              <YAxis width={0} domain={[0, 4]} ticks={[0, 1, 2, 3, 4]} tick={false} tickLine={false} axisLine={false} />
+              <YAxis allowDecimals={false} width={hasOrders ? 32 : 0} domain={hasOrders ? [0, 'auto'] : [0, 4]} tick={hasOrders} tickLine={false} axisLine={false} />
+              {hasOrders && (
+                <Tooltip
+                  labelFormatter={(value) => axisDateFormat.format(Number(value))}
+                  formatter={(value) => [value, 'Orders']}
+                />
+              )}
+              {hasOrders && (
+                <Line type="monotone" dataKey="orders" stroke="#EA580C" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+              )}
             </LineChart>
           </ResponsiveContainer>
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <p className="rounded-lg bg-white/90 px-3 py-2 text-sm text-gray-600 dark:bg-gray-900/90 dark:text-gray-300">
-              No order data to display.
-            </p>
-          </div>
+          {!loading && !hasOrders && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <p className="rounded-lg bg-white/90 px-3 py-2 text-sm text-gray-600 dark:bg-gray-900/90 dark:text-gray-300">
+                No order data to display.
+              </p>
+            </div>
+          )}
         </div>
       </section>
     </div>

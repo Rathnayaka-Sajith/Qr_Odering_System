@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, Search } from 'lucide-react';
 import { AdminSkeleton, SkeletonBlock } from '@/components/admin/AdminSkeleton';
+import { advanceAdminOrderItem, fetchAdminOrders, markAdminOrderCashPaid } from '@/lib/admin-client';
 import { nextOrderStatus, orderStatusLabels, type AdminOrder, type OrderStatus } from '@/lib/admin-orders';
 import type { PaymentMethod, PaymentStatus } from '@/generated/prisma/enums';
 
@@ -31,12 +32,9 @@ export default function OrdersPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/admin/orders', { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error('Could not load orders. Try refreshing.');
-        const data = await response.json();
-        if (!Array.isArray(data.orders)) throw new Error('The orders response was invalid.');
-        if (!controller.signal.aborted) setOrders(data.orders);
+    fetchAdminOrders(controller.signal)
+      .then((loadedOrders) => {
+        if (!controller.signal.aborted) setOrders(loadedOrders);
       })
       .catch((error: Error) => {
         if (!controller.signal.aborted) setError(error.message);
@@ -51,14 +49,7 @@ export default function OrdersPage() {
     setUpdating(item.id);
     setUpdateError('');
     try {
-      const response = await fetch('/api/admin/orders', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: item.id, status: item.status }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not update the item.');
-      const status: OrderStatus = data.status;
+      const status = await advanceAdminOrderItem(item.id, item.status);
       setOrders(current => current?.map(order => order.id === orderId
         ? { ...order, items: order.items.map(row => row.id === item.id ? { ...row, status } : row) }
         : order) ?? null);
@@ -74,13 +65,7 @@ export default function OrdersPage() {
     setUpdating(orderId);
     setUpdateError('');
     try {
-      const response = await fetch('/api/admin/orders', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'mark-cash-paid', id: orderId }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not record the cash payment.');
+      await markAdminOrderCashPaid(orderId);
       setOrders(current => current?.map(order => order.id === orderId && order.bill
         ? { ...order, bill: { ...order.bill, status: 'PAID' } }
         : order) ?? null);

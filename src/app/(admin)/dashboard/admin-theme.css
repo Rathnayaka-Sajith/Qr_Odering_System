@@ -1,0 +1,34 @@
+/* Admin per-restaurant theme overrides driven by CSS custom properties on [data-admin-theme="custom"]. */
+
+[data-admin-theme="custom"] aside {
+  border-color: color-mix(in srgb, var(--admin-primary) 20%, transparent) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--admin-secondary) 93%, transparent) 0%, rgba(11, 17, 32, 0.96) 100%) !important;
+}
+
+[data-admin-theme="custom"] aside a[aria-current="page"],
+[data-admin-theme="custom"] aside .bg-orange-500\/10,
+[data-admin-theme="custom"] aside .bg-orange-600 {
+  background-color: color-mix(in srgb, var(--admin-primary) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--admin-accent) 40%, transparent) !important;
+  color: #ffffff !important;
+}
+
+[data-admin-theme="custom"] .bg-orange-500,
+[data-admin-theme="custom"] .bg-orange-600 {
+  background-color: var(--admin-primary) !important;
+}
+
+[data-admin-theme="custom"] .hover\:bg-orange-600:hover,
+[data-admin-theme="custom"] .hover\:bg-orange-400:hover {
+  background-color: var(--admin-accent) !important;
+}
+
+[data-admin-theme="custom"] .text-orange-500,
+[data-admin-theme="custom"] .text-orange-400,
+[data-admin-theme="custom"] .text-orange-600 {
+  color: var(--admin-accent) !important;
+}
+
+[data-admin-theme="custom"] .border-orange-500 {
+  border-color: var(--admin-primary) !important;
+}

@@ -5,6 +5,7 @@ import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Lock, Mail, Save, AlertCircle } from 'lucide-react';
+import { fetchAdminProfile, updateAdminPassword, updateAdminProfileInfo } from '@/lib/admin-client';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -25,14 +26,12 @@ export default function ProfilePage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/admin/profile')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data?.profile) throw new Error('Profile unavailable');
+    fetchAdminProfile()
+      .then((profile) => {
         if (active) {
           setLoadState('ready');
-          setName(data.profile.name || '');
-          setEmail(data.profile.email || '');
+          setName(profile.name || '');
+          setEmail(profile.email || '');
         }
       })
       .catch(() => { if (active) setLoadState('error'); });
@@ -46,21 +45,12 @@ export default function ProfilePage() {
     setSaveError('');
     setIsSaved(false);
     try {
-      const res = await fetch('/api/admin/profile', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setSaveError(data.error || 'Failed to update profile.');
-        return;
-      }
+      await updateAdminProfileInfo(name, email);
       router.refresh();
       setIsSaved(true);
       setTimeout(() => setIsSaved(false), 3000);
-    } catch {
-      setSaveError('Network error while updating profile.');
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Failed to update profile.');
     }
   };
 
@@ -73,23 +63,14 @@ export default function ProfilePage() {
       return;
     }
     try {
-      const res = await fetch('/api/admin/profile', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setSaveError(data.error || 'Failed to update password.');
-        return;
-      }
+      await updateAdminPassword(currentPassword, newPassword);
       setIsSaved(true);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       setTimeout(() => setIsSaved(false), 3000);
-    } catch {
-      setSaveError('Network error while updating password.');
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Failed to update password.');
     }
   };
 

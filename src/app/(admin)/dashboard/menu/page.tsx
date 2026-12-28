@@ -5,6 +5,12 @@ import { AdminSkeleton } from '@/components/admin/AdminSkeleton';
 import { useState, useEffect } from 'react';
 import { Plus, Search } from 'lucide-react';
 import type { AdminMenuItem } from '@/lib/admin-data';
+import {
+  deleteAdminMenuItem,
+  fetchAdminMenuItems,
+  saveAdminMenuItem,
+  toggleAdminMenuItemSoldOut,
+} from '@/lib/admin-client';
 import MenuTable from '@/components/admin/MenuTable';
 import MenuItemFormModal from '@/components/admin/MenuItemFormModal';
 import { useNav } from '@/context/NavContext';
@@ -21,13 +27,11 @@ export default function MenuManagementPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/admin/menu')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!Array.isArray(data?.items)) throw new Error('Invalid response');
+    fetchAdminMenuItems()
+      .then((loadedItems) => {
         if (active) {
           setLoadState('ready');
-          setItems(data.items);
+          setItems(loadedItems);
         }
       })
       .catch(() => { if (active) setLoadState('error'); });
@@ -67,15 +71,10 @@ export default function MenuManagementPage() {
     if (!confirm(`Are you sure you want to delete "${item.name}"?`)) return;
     setActionError('');
     try {
-      const res = await fetch(`/api/admin/menu/${item.id}`, { method: 'DELETE' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setActionError(data.error || `Could not delete "${item.name}".`);
-        return;
-      }
+      await deleteAdminMenuItem(item.id);
       setItems((prev) => prev.filter((i) => i.id !== item.id));
-    } catch {
-      setActionError(`Network error while deleting "${item.name}".`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : `Could not delete "${item.name}".`);
     }
   };
 
@@ -86,14 +85,7 @@ export default function MenuManagementPage() {
       prev.map((i) => (i.id === item.id ? { ...i, soldOut: nextSoldOut } : i))
     );
     try {
-      const res = await fetch(`/api/admin/menu/${item.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ soldOut: nextSoldOut }),
-      });
-      if (!res.ok) {
-        throw new Error('Request failed');
-      }
+      await toggleAdminMenuItemSoldOut(item.id, nextSoldOut);
     } catch {
       setItems((prev) =>
         prev.map((i) => (i.id === item.id ? { ...i, soldOut: item.soldOut } : i))
@@ -102,39 +94,20 @@ export default function MenuManagementPage() {
     }
   };
 
-  const handleSave = async (data: Partial<AdminMenuItem>) => {
+  const handleSave = async (data: Partial<AdminMenuItem>): Promise<boolean> => {
     setActionError('');
     try {
-      if (editingItem) {
-        const res = await fetch(`/api/admin/menu/${editingItem.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
-        });
-        const result = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setActionError(result.error || 'Failed to update menu item.');
-          return;
-        }
-        setItems((prev) => prev.map((i) => (i.id === editingItem.id ? result.item : i)));
-      } else {
-        const res = await fetch('/api/admin/menu', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
-        });
-        const result = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setActionError(result.error || 'Failed to create menu item.');
-          return;
-        }
-        setItems((prev) => [...prev, result.item]);
-      }
-    } catch {
-      setActionError('Network error while saving menu item.');
+      const saved = await saveAdminMenuItem(editingItem?.id, data);
+      setItems((prev) =>
+        editingItem ? prev.map((i) => (i.id === editingItem.id ? saved : i)) : [...prev, saved]
+      );
+      setIsModalOpen(false);
+      setEditingItem(null);
+      return true;
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to save menu item.');
+      return false;
     }
-    setIsModalOpen(false);
-    setEditingItem(null);
   };
 
   const handleAddNew = () => {
