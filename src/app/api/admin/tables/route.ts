@@ -2,6 +2,9 @@ import { currentAdmin, unauthorized } from '@/lib/admin-session';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import {
+  DEFAULT_TABLE_LOCATION,
+  DEFAULT_TABLE_SEATS,
+  DEFAULT_TABLE_SHAPE,
   mapDbTableToUi,
   mapUiTableStatus,
   parseTableNumber,
@@ -30,7 +33,10 @@ export async function POST(request: NextRequest) {
   try {
     const admin = await currentAdmin();
     if (!admin) return unauthorized();
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+    }
     const restaurantId = admin.RestaurantID;
 
     let tableNumber = parseTableNumber(body.name) ?? (typeof body.tableNumber === 'number' ? body.tableNumber : null);
@@ -68,9 +74,9 @@ export async function POST(request: NextRequest) {
         TableNumber: tableNumber,
         QRCodeString: qrUrl.toString(),
         Status: mapUiTableStatus(body.status),
-        Seats: Number(body.seats) > 0 ? Number(body.seats) : 4,
-        Shape: body.shape || 'Square',
-        Location: body.location || 'Main Hall',
+        Seats: Number(body.seats) > 0 ? Number(body.seats) : DEFAULT_TABLE_SEATS,
+        Shape: body.shape || DEFAULT_TABLE_SHAPE,
+        Location: body.location || DEFAULT_TABLE_LOCATION,
       },
     });
 

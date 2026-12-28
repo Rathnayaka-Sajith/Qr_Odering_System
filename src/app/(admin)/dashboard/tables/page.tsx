@@ -43,6 +43,7 @@ export default function TablesPage() {
   const [viewingQR, setViewingQR] = useState<RestaurantTable | null>(null);
   const [downloadingQR, setDownloadingQR] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
   const isAnyModalOpen = isModalOpen || Boolean(viewingQR);
@@ -74,6 +75,7 @@ export default function TablesPage() {
   };
 
   const handleSave = async (updatedTable: Partial<RestaurantTable>) => {
+    setSaveError('');
     try {
       if (editingTable) {
         const res = await fetch(`/api/admin/tables/${editingTable.id}`, {
@@ -81,23 +83,27 @@ export default function TablesPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(updatedTable),
         });
-        if (res.ok) {
-          const data = await res.json();
-          setTables((prev) => prev.map((t) => (t.id === editingTable.id ? data.table : t)));
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setSaveError(data.error || 'Failed to update table.');
+          return;
         }
+        setTables((prev) => prev.map((t) => (t.id === editingTable.id ? data.table : t)));
       } else {
         const res = await fetch('/api/admin/tables', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(updatedTable),
         });
-        if (res.ok) {
-          const data = await res.json();
-          setTables((prev) => [...prev, data.table]);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setSaveError(data.error || 'Failed to create table.');
+          return;
         }
+        setTables((prev) => [...prev, data.table]);
       }
-    } catch (err) {
-      console.error('Failed to save table:', err);
+    } catch {
+      setSaveError('Network error while saving table.');
     }
     setIsModalOpen(false);
   };
@@ -115,8 +121,8 @@ export default function TablesPage() {
     }
   };
 
-  const handlePrintQR = (id: string) => {
-    alert(`QR Code print simulated for Table ${id}`);
+  const handlePrintQR = () => {
+    window.print();
   };
 
   // Restrict to 3 rows of 3 columns = 9 items max per page
@@ -138,6 +144,7 @@ export default function TablesPage() {
         </button>
       </div>
 
+      {saveError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{saveError}</p>}
       {!viewingQR && downloadError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{downloadError}</p>}
       {loadState === 'loading' && <AdminSkeleton view="tables" />}
       {loadState === 'error' && <p role="alert">Could not load tables. Refresh to try again.</p>}
@@ -259,7 +266,7 @@ export default function TablesPage() {
                 onEdit={() => handleEdit(table)}
                 onDownloadQR={handleDownloadQR}
                 downloadingQR={downloadingQR}
-                onPrintQR={() => handlePrintQR(table.id)}
+                onPrintQR={handlePrintQR}
                 onViewQR={() => {
                   setDownloadError('');
                   setViewingQR(table);

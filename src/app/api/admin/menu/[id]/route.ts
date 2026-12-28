@@ -1,7 +1,9 @@
 import { currentAdmin, unauthorized } from '@/lib/admin-session';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { DEFAULT_MENU_CATEGORY, mapDbMenuToUi } from '@/lib/admin-api';
+import { mapDbMenuToUi } from '@/lib/admin-api';
+
+const DEFAULT_MENU_CATEGORY = 'Main Course';
 
 function isPrismaNotFound(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2025';
