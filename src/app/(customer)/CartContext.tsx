@@ -75,10 +75,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       );
       if (existing) {
         return prev.map((i) =>
-          i.id === item.id
-            ? { ...item, quantity: Math.min(CART_LIMITS.MAX_QUANTITY, i.quantity + 1) }
           i.id === item.id && (i.guestId || "g1") === targetGuestId
-            ? { ...item, guestId: targetGuestId, quantity: Math.min(50, i.quantity + 1) }
+            ? {
+                ...item,
+                guestId: targetGuestId,
+                quantity: Math.min(CART_LIMITS.MAX_QUANTITY, i.quantity + 1),
+              }
             : i
         );
       }
