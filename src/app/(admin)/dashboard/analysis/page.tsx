@@ -31,7 +31,6 @@ export default function AnalysisPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
     fetchAdminOrderAnalysis(range.start, range.end, controller.signal)
       .then((series) => {
         if (!controller.signal.aborted) {
@@ -65,7 +64,10 @@ export default function AnalysisPage() {
             return;
           }
           setError('');
-          setRange({ start: startDate, end: endDate });
+          if (startDate !== range.start || endDate !== range.end) {
+            setLoading(true);
+            setRange({ start: startDate, end: endDate });
+          }
         }}
       >
         <div className="flex flex-col items-end gap-4 sm:flex-row">
